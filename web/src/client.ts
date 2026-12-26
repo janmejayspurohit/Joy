@@ -40,6 +40,7 @@ const PTY_RECONNECTING = 'The terminal daemon is reconnecting.';
 const PTY_LIST_TIMEOUT_MS = 2000;
 const PTY_REPLAY_TIMEOUT_MS = 3000;
 const PTY_REPLAY_STALLED = 'A terminal pane did not reconnect.';
+const PTY_REDRAW_MS = 150;
 const PTY_HIDDEN_BACKLOG_CHARS = 1024 * 1024;
 const PREVIEW_CONFIRM_TIMEOUT_MS = 15_000;
 const PREVIEW_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -388,6 +389,17 @@ class CoreClient {
     if (!view || (view.size?.cols === cols && view.size.rows === rows)) return;
     view.size = { cols, rows };
     if (view.state === 'live') this.send({ t: 'pty', op: 'resize', id, cols, rows });
+  }
+
+  // The kept history can lack what a full-screen program drew only once. A change of size makes it draw everything again.
+  redrawPty(id: string): void {
+    const view = this.#ptyViews.get(id);
+    if (view?.state !== 'live' || !view.size) return;
+    this.send({ t: 'pty', op: 'resize', id, cols: view.size.cols, rows: Math.max(1, view.size.rows - 1) });
+    // Sent together, the two sizes would look like no change to the program.
+    setTimeout(() => {
+      if (this.#ptyViews.get(id) === view && view.state === 'live') this.send({ t: 'pty', op: 'resize', id, ...view.size });
+    }, PTY_REDRAW_MS);
   }
 
   attachPty(id: string, write: PtyView['write'], size?: PtySize, status?: PtyView['status']): () => void {

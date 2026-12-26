@@ -3,7 +3,7 @@ import { TERMINAL_METRICS_INTERVAL, type TerminalMetrics } from './terminalMetri
 import './terminalStatus.css';
 
 const HISTORY_SIZE = 50;
-const LINE_WIDTH = 3.3;
+const LINE_WIDTH = 2;
 const MIB = 1024 ** 2;
 const GIB = MIB * 1024;
 type Metric = 'cpu' | 'memory' | 'receive' | 'send';

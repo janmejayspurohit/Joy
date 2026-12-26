@@ -71,6 +71,7 @@ export function TermView({ id, typeface, colors, focused, listUnavailable }: { i
         parsingReplay = false;
         if (term.current === t) setConnection(connection);
         parsed();
+        if (t.buffer.active.type === 'alternate') core.redrawPty(id);
       });
     }, { cols: t.cols, rows: t.rows }, updateConnection);
     t.onData((data) => {

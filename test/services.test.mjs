@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -107,10 +107,28 @@ scenario(async () => {
   await until(async () => await count('.term-pane') && (await terminals()).length).catch(() => undefined);
   result.graphs = await count('.terminal-metric canvas');
   result.panes = await count('.term-pane');
+  const [id] = await terminals();
   result.terminals = (await terminals()).length;
+  await terminals({ op: 'write', id, data: process.env.PROGRAM + '\\r' });
+  const screen = () => webContents.executeJavaScript('document.querySelector(".xterm-rows")?.textContent ?? ""');
+  const shows = (text) => until(async () => (await screen()).includes(text)).then(() => true, () => false);
+  result.drawn = await shows('update 40000');
+  webContents.reload();
+  result.replayed = await shows('update 40000');
+  result.redrawn = await shows('drawn once');
   services.stop({ keepTerminals: false });
   await wait(300);
 });
+`;
+
+// Like Claude Code, it draws its frame once and then only what changes, until the terminal's size changes.
+const FULL_SCREEN_PROGRAM = `
+const frame = () => process.stdout.write('\\x1b[3;1Hdrawn once');
+process.stdout.write('\\x1b[?1049h');
+frame();
+process.stdout.on('resize', frame);
+for (let i = 1; i <= 40000; i += 1) process.stdout.write('\\x1b[1;1Hupdate ' + i + ' '.repeat(60));
+setInterval(() => {}, 1000);
 `;
 
 async function runInElectron(t, steps, env = {}) {
@@ -141,8 +159,11 @@ test('Core and the terminals survive the restarts they should, and a quit ends e
   });
 });
 
-test('the built window draws its graphs and opens a terminal', { timeout: 40000 }, async (t) => {
+test('the built window draws its graphs, and a full-screen program is whole again after a reload', { timeout: 40000 }, async (t) => {
   await buildApp();
-  const { result, errors } = await runInElectron(t, WINDOW);
-  assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1 }, errors);
+  const program = join(mkdtempSync(join(tmpdir(), 'joy-program-')), 'program.mjs');
+  t.after(() => rmSync(dirname(program), { recursive: true, force: true }));
+  writeFileSync(program, FULL_SCREEN_PROGRAM);
+  const { result, errors } = await runInElectron(t, WINDOW, { PROGRAM: `'${process.execPath}' '${program}'` });
+  assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true }, errors);
 });
