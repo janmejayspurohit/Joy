@@ -34,6 +34,7 @@ declare global {
     joyEar?: {
       start: (id: string) => void;
       stop: (id: string) => void;
+      record?: () => void;
       on: (fn: (line: EarLine) => void) => () => void;
       microphones?: () => Promise<Microphones | undefined>;
       setMicrophone?: (id: string | null) => void;

@@ -1,5 +1,7 @@
-import { app, BrowserWindow, dialog, globalShortcut, Menu, shell, ipcMain, session, systemPreferences, type MessageBoxOptions } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, shell, ipcMain, session, systemPreferences, Tray, type MessageBoxOptions } from 'electron';
 import { Console } from 'node:console';
+import { randomUUID } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { Stayup } from './stayup.ts';
@@ -13,11 +15,12 @@ import type { SpaceShortcutState } from '../web/src/voice/spaceKeys.ts';
 import { AWAKE_DURATIONS, type AwakeDuration, type AwakeState } from '../web/src/awake.ts';
 import type { City } from '../core/settings.ts';
 import type { Conditions } from '../web/src/weather/conditions.ts';
-import { JOY_HOME, LOG_DIR, ensureDirs } from '../core/paths.ts';
+import { HOME, JOY_HOME, LOG_DIR, ensureDirs } from '../core/paths.ts';
 import { APP_ORIGIN, devUiOrigin, externalLink, isJoyPage, isJoySender } from './desktopPolicy.ts';
 import { findFiles, openFile } from './files.ts';
 import { quitActivity } from './quitActivity.ts';
 import { leaveFullScreenSpace, restoreAwakeDuration, restoreWindowPlacement, saveAwakeDuration, saveWindowPlacement } from './windowPlacement.ts';
+import { Recording } from './recording.ts';
 import { RotatingLog } from './rotatingLog.ts';
 import { Services, type CoreLink } from './services.ts';
 import { saveTerminalResume, trackTerminalResume } from './terminalResume.ts';
@@ -164,7 +167,8 @@ function showMain(): void {
   win.focus();
 }
 
-type EarSession = { id: string; process: ChildProcess; stopping: boolean; finished: boolean; failed: boolean; deadline?: ReturnType<typeof setTimeout> };
+type EarLineSink = (line: Record<string, unknown>) => void;
+type EarSession = { id: string; send: EarLineSink; process: ChildProcess; stopping: boolean; finished: boolean; failed: boolean; deadline?: ReturnType<typeof setTimeout> };
 
 let ear: EarSession | undefined;
 let microphoneId: string | null = null;
@@ -173,6 +177,10 @@ const EAR_STOP_MS = 3000;
 const MAX_EAR_LINE = 256 * 1024;
 const spaceShortcut = new SpaceShortcutMonitor(
   function gesture(message) {
+    if (recording) {
+      if (message === 'double-space') stopEar(recording.id);
+      return;
+    }
     if (!quitting && win && !win.isFocused()) win.webContents.send('ear-space-shortcut', message);
   },
   function status(state) {
@@ -209,18 +217,23 @@ function readEarLine(line: string): Record<string, unknown> | undefined {
 function earFailed(session: EarSession, text: string): void {
   if (ear !== session || session.failed) return;
   session.failed = true;
-  earSend(session.id, { type: 'error', text, final: false });
+  session.send({ type: 'error', text, final: false });
 }
 
 ipcMain.on('ear-start', function onEarStart(event, id: unknown): void {
   if (quitting || !fromWindow(event) || !isDictationId(id)) return;
   if (ear) {
-    earSend(id, { type: 'error', text: 'The microphone is still finishing.', final: false });
+    stopEar(recording?.id);
+    earSend(id, { type: 'error', text: recording ? 'Joy is saving your recording. Try again in a moment.' : 'The microphone is still finishing.', final: false });
     earSend(id, { type: 'status', text: 'exited', final: false });
     return;
   }
+  startEar(id, (line) => earSend(id, line));
+});
+
+function startEar(id: string, send: EarLineSink): void {
   const p = spawn(EAR, microphoneId ? ['--microphone', microphoneId] : [], { stdio: ['ignore', 'pipe', 'ignore'] });
-  const session: EarSession = { id, process: p, stopping: false, finished: false, failed: false };
+  const session: EarSession = { id, send, process: p, stopping: false, finished: false, failed: false };
   ear = session;
   spaceShortcut.resetTaps();
   let buf = '';
@@ -243,7 +256,7 @@ ipcMain.on('ear-start', function onEarStart(event, id: unknown): void {
         return;
       }
       if (line.type === 'status' && line.text === 'stopped') session.finished = true;
-      earSend(id, line);
+      send(line);
     }
     buf = buf.slice(from);
     if (buf.length > MAX_EAR_LINE) {
@@ -257,9 +270,9 @@ ipcMain.on('ear-start', function onEarStart(event, id: unknown): void {
     if (ear !== session) return;
     if (code !== 0 || !session.stopping || !session.finished || buf.length) earFailed(session, 'The microphone stopped before finishing. What you said was kept.');
     ear = undefined;
-    earSend(id, { type: 'status', text: 'exited', final: false });
+    send({ type: 'status', text: 'exited', final: false });
   });
-});
+}
 
 function stopEar(id: string | undefined, immediate = false): void {
   const session = ear;
@@ -275,6 +288,50 @@ function stopEar(id: string | undefined, immediate = false): void {
   session.process.kill('SIGTERM');
 }
 
+const RECORDINGS_DIR = join(HOME, 'Documents', 'Joy Recordings');
+const RECORDING_NOTE_MS = 5000;
+let recording: { id: string; saved: Promise<void> } | undefined;
+
+// Joy is off screen while it records, so the menu bar shows that it is listening.
+function startRecording(): void {
+  if (quitting || ear || recording) return;
+  const id = randomUUID();
+  const words = new Recording(RECORDINGS_DIR, join(JOY_HOME, 'recordings'));
+  const note = new Tray(nativeImage.createEmpty());
+  note.setTitle('● Recording');
+  note.setToolTip('Double-tap space or click here to stop and save');
+  note.on('click', function stop(): void { stopEar(id); });
+  const { promise: exited, resolve: exit } = Promise.withResolvers<void>();
+  let problem: string | undefined;
+  recording = { id, saved: exited.then(save) };
+  startEar(id, function hear(line): void {
+    if (line.type === 'text') words.hear(String(line.text), line.final === true);
+    else if (line.type === 'error') problem = String(line.text);
+    else if (line.text === 'exited') exit();
+  });
+
+  async function save(): Promise<void> {
+    let path: string | undefined;
+    try { path = await words.finish(); }
+    catch (error) { problem = `Joy could not save the recording: ${(error as Error).message}`; }
+    recording = undefined;
+    if (problem) void dialog.showMessageBox({ type: 'warning', message: 'The recording stopped early', detail: path ? `${problem}\n\nSaved in ${path}` : problem });
+    note.setTitle(path ? 'Recording saved' : 'Nothing recorded');
+    note.setToolTip(path ?? '');
+    note.removeAllListeners('click');
+    if (path) note.on('click', function reveal(): void { shell.showItemInFolder(path); });
+    setTimeout(function remove(): void { note.destroy(); }, RECORDING_NOTE_MS).unref();
+  }
+}
+
+async function showRecordings(): Promise<void> {
+  await mkdir(RECORDINGS_DIR, { recursive: true });
+  await shell.openPath(RECORDINGS_DIR);
+}
+
+ipcMain.on('ear-record', function onEarRecord(event): void {
+  if (fromWindow(event)) startRecording();
+});
 ipcMain.on('ear-stop', function onEarStop(event, id: unknown): void {
   if (fromWindow(event) && isDictationId(id)) stopEar(id);
 });
@@ -304,6 +361,8 @@ async function finishQuit(): Promise<void> {
 }
 
 async function saveWindow(): Promise<void> {
+  stopEar(recording?.id);
+  await recording?.saved;
   if (win && !win.isDestroyed() && isJoyPage(win.webContents.getURL(), UI_ORIGIN)) {
     await Promise.all([
       placementLoaded ? saveWindowPlacement(win) : undefined,
@@ -455,6 +514,8 @@ function installMenu(): void {
     { label: 'File', submenu: [
       { label: 'Close Terminal', accelerator: 'CommandOrControl+W', click: function one() { closeTerminals('one'); } },
       { label: 'Close All Terminals', accelerator: 'CommandOrControl+Shift+W', click: function all() { closeTerminals('all'); } },
+      { type: 'separator' },
+      { label: 'Show Recordings', click: function recordings() { void showRecordings(); } },
     ] },
     { role: 'editMenu' },
     { role: 'viewMenu' },

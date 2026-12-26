@@ -12,7 +12,7 @@ const OPEN_DIALOG = 'dialog[open], [aria-modal="true"]';
 // Terminal dictation shows its transcript in the overlay, so there is no text field to update.
 function noField(): void {}
 
-const TELEPROMPTER_BANDS = [0, 1, 2, 3];
+const TELEPROMPTER_BANDS = [0, 1, 2, 3, 4];
 const LINE_RISE_MS = 260;
 
 function Teleprompter({ text }: { text: string }): ReactElement {
@@ -149,10 +149,17 @@ export function TerminalVoice({ focusedId }: { focusedId?: string }): ReactEleme
     return window.joyEar?.onSpaceShortcut?.(function gesture(press) {
       const current = getPhase();
       if (current === 'listening') stopAndSend();
-      if (current !== 'idle' || press !== 'double-space' || !focused.current || document.querySelector(OPEN_DIALOG)) return;
-      const pane = document.querySelector(`.term-pane[data-pane-id="${CSS.escape(focused.current)}"]`);
-      const target = getTerminalDictationTarget(pane?.querySelector('.xterm-helper-textarea') ?? null);
+      if (current !== 'idle' || press !== 'double-space') return;
+      // Without a terminal in sight, what is said goes to a file instead.
+      if (document.hidden) {
+        window.joyEar?.record?.();
+        return;
+      }
+      if (document.querySelector(OPEN_DIALOG)) return;
+      const pane = focused.current && document.querySelector(`.term-pane[data-pane-id="${CSS.escape(focused.current)}"]`);
+      const target = pane ? getTerminalDictationTarget(pane.querySelector('.xterm-helper-textarea')) : undefined;
       if (target) start('', target);
+      else window.joyEar?.record?.();
     });
   }, [getPhase, start, stopAndSend]);
 

@@ -137,7 +137,7 @@ export function PreviewFeedbackComposer({ value, onChange, onSubmit, images, onR
       if (!editor.current?.closest('dialog[open]')) return;
       const current = getPhase();
       if (current === 'listening') stopAndSend();
-      else if (current === 'idle' && gesture === 'double-space') toggleMic();
+      else if (current === 'idle' && gesture === 'double-space' && !document.hidden) toggleMic();
     });
     window.addEventListener('keydown', shortcut, true);
     window.addEventListener('blur', resetTaps);

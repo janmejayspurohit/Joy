@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -142,6 +142,47 @@ for (let i = 1; i <= 40000; i += 1) process.stdout.write('\\x1b[1;1Hupdate ' + i
 setInterval(() => {}, 1000);
 `;
 
+// Runs the real app without showing its window, and notes what it puts in the menu bar.
+const OFF_SCREEN = `
+const Module = require('node:module');
+const { appendFileSync } = require('node:fs');
+const electron = require('electron');
+class BrowserWindow extends electron.BrowserWindow {
+  constructor(options) {
+    super({ ...options, show: false });
+    // A window that was never shown counts as visible to its page.
+    this.webContents.on('dom-ready', () => { void this.webContents.executeJavaScript("Object.defineProperty(document, 'hidden', { value: true }); 0"); });
+  }
+  show() {}
+  focus() {}
+}
+class Tray {
+  setTitle(title) { appendFileSync(process.env.MENU_BAR, title + '\\n'); }
+  setToolTip() {}
+  on() {}
+  removeAllListeners() {}
+  destroy() {}
+}
+const load = Module._load;
+Module._load = (name, ...rest) => name === 'electron' ? { ...electron, BrowserWindow, Tray, globalShortcut: { register() {}, unregisterAll() {} } } : load(name, ...rest);
+electron.app.dock.hide();
+require('./main.cjs');
+`;
+
+// Double-taps space twice, a second apart. In between, it hears one phrase and is stopped in the middle of the next.
+const EAR = `#!/bin/bash
+case "$1" in
+  --watch-space) echo ready; sleep 0.5; echo space; echo double-space; sleep 1; echo space; echo double-space; exec cat > /dev/null ;;
+  --*) echo '{}' ;;
+  *)
+    trap 'echo "{\\"type\\":\\"text\\",\\"text\\":\\"The second phrase.\\",\\"final\\":true}"; echo "{\\"type\\":\\"status\\",\\"text\\":\\"stopped\\",\\"final\\":false}"; exit 0' TERM
+    echo '{"type":"status","text":"listening","final":false}'
+    echo '{"type":"text","text":"The first phrase.","final":true}'
+    echo '{"type":"text","text":"The sec","final":false}'
+    while :; do sleep 0.05; done ;;
+esac
+`;
+
 async function runInElectron(t, steps, env = {}) {
   const home = mkdtempSync(join(tmpdir(), 'joy-services-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
@@ -177,4 +218,32 @@ test('the built window draws its graphs, a full-screen program is whole again af
   writeFileSync(program, FULL_SCREEN_PROGRAM);
   const { result, errors } = await runInElectron(t, WINDOW, { PROGRAM: `'${process.execPath}' '${program}'` });
   assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true, linesMoveUp: true }, errors);
+});
+
+test('double-tapping space while Joy is off screen records to a file, and doing it again saves it', { timeout: 40000 }, async (t) => {
+  await buildApp();
+  const root = mkdtempSync(join(tmpdir(), 'joy-off-screen-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const [app, home, menuBar] = ['app', 'home', 'menu-bar.txt'].map((name) => join(root, name));
+  mkdirSync(join(app, 'bin'), { recursive: true });
+  mkdirSync(home);
+  for (const name of readdirSync(APP_DIR)) if (name !== 'package.json' && name !== 'bin') symlinkSync(join(APP_DIR, name), join(app, name));
+  for (const name of readdirSync(join(APP_DIR, 'bin'))) if (name !== 'joy-ear') symlinkSync(join(APP_DIR, 'bin', name), join(app, 'bin', name));
+  writeFileSync(join(app, 'bin', 'joy-ear'), EAR);
+  chmodSync(join(app, 'bin', 'joy-ear'), 0o755);
+  writeFileSync(join(app, 'off-screen.cjs'), OFF_SCREEN);
+  writeFileSync(join(app, 'package.json'), '{"name":"joy","main":"off-screen.cjs"}');
+
+  const run = spawn(electron, [app], { env: { ...process.env, HOME: home, JOY_HOME: join(home, '.joy'), MENU_BAR: menuBar }, stdio: 'ignore' });
+  const closed = new Promise((resolve) => { run.once('close', resolve); });
+  const shown = () => { try { return readFileSync(menuBar, 'utf8').trim().split('\n'); } catch { return []; } };
+  for (let i = 0; i < 200 && shown().length < 2; i += 1) await new Promise((resolve) => { setTimeout(resolve, 50); });
+  run.kill('SIGTERM');
+  await closed;
+  assert.deepEqual(shown(), ['● Recording', 'Recording saved']);
+  const saved = join(home, 'Documents', 'Joy Recordings');
+  const files = readdirSync(saved);
+  assert.equal(files.length, 1);
+  assert.match(files[0], /^\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.txt$/);
+  assert.equal(readFileSync(join(saved, files[0]), 'utf8'), 'The first phrase. The second phrase.\n');
 });

@@ -53,6 +53,7 @@ const awake = {
 const ear = {
   start: function start(id: string): void { ipcRenderer.send('ear-start', id); },
   stop: function stop(id: string): void { ipcRenderer.send('ear-stop', id); },
+  record: function record(): void { ipcRenderer.send('ear-record'); },
   on: function on(fn: (line: unknown) => void): () => void { return listen('ear', fn); },
   microphones: function microphones(): Promise<Microphones | undefined> { return ipcRenderer.invoke('microphones'); },
   setMicrophone: function setMicrophone(id: string | null): void { ipcRenderer.send('ear-microphone', id); },

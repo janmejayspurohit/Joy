@@ -89,7 +89,7 @@
       color-mix(in srgb, var(--accent) 0.4%, transparent) 90%,
       transparent),
     color-mix(in srgb, var(--veil) 50%, transparent);
-  backdrop-filter: blur(28px);
+  backdrop-filter: blur(5px);
 }
 :root[data-theme="light"] .term-pane > .term-dictation-status[data-animate] { --veil: var(--plane); }
 .term-dictation-stars {
@@ -144,7 +144,7 @@
   flex-direction: column;
   align-items: center;
   gap: 0.875rem;
-  inline-size: min(52rem, 100%);
+  inline-size: min(78rem, 100%);
   max-block-size: 100%;
   text-align: center;
   overflow-wrap: anywhere;
@@ -165,12 +165,12 @@
 }
 
 /* A teleprompter: the newest line stays above the card and older lines move up.
-   The four newest lines are clear. Each of the three above has its own band, which shows its line fainter and more blurred. */
+   The six newest lines are clear. Each of the four above has its own band, which shows its line fainter and more blurred. */
 .term-dictation-transcript {
   display: flex;
   flex-direction: column-reverse;
   inline-size: 100%;
-  block-size: 7lh;
+  block-size: 10lh;
   min-block-size: 0;
   overflow: hidden;
   color: var(--ink);
@@ -178,10 +178,11 @@
   text-shadow: 0 1px 5px var(--plane);
 }
 .term-dictation-transcript > div { position: relative; flex: none; block-size: 1lh; overflow: hidden; }
-.term-dictation-transcript > :nth-child(1) { --below: 0; block-size: 4lh; }
-.term-dictation-transcript > :nth-child(2) { --below: 4; opacity: 0.8; filter: blur(0.7px); }
-.term-dictation-transcript > :nth-child(3) { --below: 5; opacity: 0.62; filter: blur(1.4px); }
-.term-dictation-transcript > :nth-child(4) { --below: 6; opacity: 0.45; filter: blur(2.2px); }
+.term-dictation-transcript > :nth-child(1) { --below: 0; block-size: 6lh; }
+.term-dictation-transcript > :nth-child(2) { --below: 6; opacity: 0.85; filter: blur(0.6px); }
+.term-dictation-transcript > :nth-child(3) { --below: 7; opacity: 0.7; filter: blur(1.1px); }
+.term-dictation-transcript > :nth-child(4) { --below: 8; opacity: 0.55; filter: blur(1.7px); }
+.term-dictation-transcript > :nth-child(5) { --below: 9; opacity: 0.4; filter: blur(2.4px); }
 .term-dictation-transcript p { position: absolute; inset-inline: 0; inset-block-end: calc(var(--below) * -1lh); margin: 0; white-space: pre-line; }
 
 @media (forced-colors: active) {
