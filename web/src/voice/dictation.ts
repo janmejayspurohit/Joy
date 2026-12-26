@@ -22,7 +22,7 @@ type Session = {
   deliver?: Deliver;
 };
 
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+export const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const REVEAL_INTERVAL_MS = 40;
 const MAX_PREVIEW_STEPS = 6;
 

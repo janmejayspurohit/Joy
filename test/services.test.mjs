@@ -116,6 +116,17 @@ scenario(async () => {
   webContents.reload();
   result.replayed = await shows('update 40000');
   result.redrawn = await shows('drawn once');
+
+  let dictation;
+  ipcMain.on('ear-start', (_event, id) => { dictation = id; });
+  webContents.send('ear-space-shortcut', 'double-space');
+  await until(async () => dictation);
+  const box = (selector) => webContents.executeJavaScript('(({ top, bottom, height }) => ({ top, bottom, height }))(document.querySelector(' + JSON.stringify(selector) + ').getBoundingClientRect())');
+  const card = await box('.term-dictation-card');
+  webContents.send('ear', { id: dictation, type: 'text', final: false, text: 'words that wrap over many lines '.repeat(60) });
+  const transcript = await box('.term-dictation-transcript');
+  await until(async () => { const words = await box('.term-dictation-transcript p'); return words.top < transcript.top && words.bottom === transcript.bottom; });
+  result.linesMoveUp = transcript.bottom < card.top && (await box('.term-dictation-card')).top === card.top;
   services.stop({ keepTerminals: false });
   await wait(300);
 });
@@ -159,11 +170,11 @@ test('Core and the terminals survive the restarts they should, and a quit ends e
   });
 });
 
-test('the built window draws its graphs, and a full-screen program is whole again after a reload', { timeout: 40000 }, async (t) => {
+test('the built window draws its graphs, a full-screen program is whole again after a reload, and dictated lines move up', { timeout: 40000 }, async (t) => {
   await buildApp();
   const program = join(mkdtempSync(join(tmpdir(), 'joy-program-')), 'program.mjs');
   t.after(() => rmSync(dirname(program), { recursive: true, force: true }));
   writeFileSync(program, FULL_SCREEN_PROGRAM);
   const { result, errors } = await runInElectron(t, WINDOW, { PROGRAM: `'${process.execPath}' '${program}'` });
-  assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true }, errors);
+  assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true, linesMoveUp: true }, errors);
 });

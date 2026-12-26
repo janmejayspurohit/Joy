@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactElement, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { core } from '../client.ts';
 import { clearRecoveredDictation, getTerminalDictationTarget, readRecoveredDictation, subscribeRecoveredDictation, terminalSpaceTaps } from '../terminals/terminalDictation.ts';
 import { DictationStars } from './DictationStars.tsx';
-import { useDictation } from './dictation.ts';
+import { REDUCED_MOTION, useDictation } from './dictation.ts';
 import { MicWaveform } from './MicWaveform.tsx';
 import { plainDictationKey } from './spaceKeys.ts';
 
@@ -11,6 +11,29 @@ const OPEN_DIALOG = 'dialog[open], [aria-modal="true"]';
 
 // Terminal dictation shows its transcript in the overlay, so there is no text field to update.
 function noField(): void {}
+
+const TELEPROMPTER_BANDS = [0, 1, 2, 3];
+const LINE_RISE_MS = 260;
+
+function Teleprompter({ text }: { text: string }): ReactElement {
+  const bands = useRef<HTMLDivElement>(null);
+  const height = useRef(0);
+  useLayoutEffect(function raiseLines() {
+    const copies = [...bands.current?.querySelectorAll('p') ?? []];
+    const next = copies[0]?.offsetHeight ?? 0;
+    const added = next - height.current;
+    height.current = next;
+    if (added <= 0 || window.matchMedia(REDUCED_MOTION).matches) return;
+    for (const copy of copies) {
+      copy.animate({ transform: [`translateY(${added}px)`, 'none'] }, { duration: LINE_RISE_MS, easing: 'ease-out' });
+    }
+  }, [text]);
+  return (
+    <div ref={bands} className="term-dictation-transcript">
+      {TELEPROMPTER_BANDS.map((band) => <div key={band} aria-hidden={band > 0}><p>{text}</p></div>)}
+    </div>
+  );
+}
 
 function VoiceOverlay({ listening, text, transcript, waveform }: {
   listening: boolean; text: string; transcript: string; waveform: RefObject<HTMLSpanElement | null>;
@@ -38,7 +61,7 @@ function VoiceOverlay({ listening, text, transcript, waveform }: {
     <div className="term-dictation-status" data-listening={listening ? '' : undefined} data-animate={active ? '' : undefined}>
       {active && <DictationStars />}
       <div className="term-dictation-layout">
-        {transcript && <div className="term-dictation-transcript"><p>{transcript}</p></div>}
+        <Teleprompter text={transcript} />
         <div className="term-dictation-card">
           {active && <MicWaveform barsRef={waveform} />}
           <div role="status">{text}</div>

@@ -75,27 +75,23 @@
   pointer-events: none;
 }
 .term-pane > .term-dictation-status[data-animate] {
-  --room: color-mix(in srgb, var(--plane) 65%, #07162e);
+  --veil: color-mix(in srgb, var(--plane) 65%, #07162e);
   container-type: size;
-  /* The glow's stops follow a bell curve, so it has no visible edge. Around it the room falls to the plane color. */
+  /* The glow's stops follow a bell curve, so it has no visible edge. */
   background:
-    radial-gradient(44% 52% at center,
-      color-mix(in srgb, var(--accent) 22.5%, transparent),
-      color-mix(in srgb, var(--accent) 20.6%, transparent) 15%,
-      color-mix(in srgb, var(--accent) 15.3%, transparent) 30%,
-      color-mix(in srgb, var(--accent) 9.6%, transparent) 45%,
-      color-mix(in srgb, var(--accent) 5%, transparent) 60%,
-      color-mix(in srgb, var(--accent) 2.1%, transparent) 75%,
-      color-mix(in srgb, var(--accent) 0.8%, transparent) 90%,
+    radial-gradient(34% 40% at center,
+      color-mix(in srgb, var(--accent) 11%, transparent),
+      color-mix(in srgb, var(--accent) 10%, transparent) 15%,
+      color-mix(in srgb, var(--accent) 7.5%, transparent) 30%,
+      color-mix(in srgb, var(--accent) 4.7%, transparent) 45%,
+      color-mix(in srgb, var(--accent) 2.4%, transparent) 60%,
+      color-mix(in srgb, var(--accent) 1%, transparent) 75%,
+      color-mix(in srgb, var(--accent) 0.4%, transparent) 90%,
       transparent),
-    radial-gradient(75% 80% at center,
-      color-mix(in srgb, var(--room) 62%, transparent),
-      color-mix(in srgb, var(--room) 86%, transparent) 45%,
-      color-mix(in srgb, var(--plane) 97%, transparent) 85%);
-  /* Colored rows behind it, such as a diff, have to melt into the glow. */
-  backdrop-filter: blur(56px);
+    color-mix(in srgb, var(--veil) 50%, transparent);
+  backdrop-filter: blur(28px);
 }
-:root[data-theme="light"] .term-pane > .term-dictation-status[data-animate] { --room: var(--plane); }
+:root[data-theme="light"] .term-pane > .term-dictation-status[data-animate] { --veil: var(--plane); }
 .term-dictation-stars {
   --star-color: color-mix(in srgb, var(--ink) 43%, transparent);
   position: absolute;
@@ -168,30 +164,30 @@
   font: 0.75rem/1.4 var(--sans);
 }
 
+/* A teleprompter: the newest line stays above the card and older lines move up.
+   The four newest lines are clear. Each of the three above has its own band, which shows its line fainter and more blurred. */
 .term-dictation-transcript {
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
+  flex-direction: column-reverse;
   inline-size: 100%;
+  block-size: 7lh;
   min-block-size: 0;
-  max-block-size: 7lh;
   overflow: hidden;
   color: var(--ink);
   font: 1rem/1.5 var(--sans);
   text-shadow: 0 1px 5px var(--plane);
-  mask-image: linear-gradient(to top,
-    #000 0 3lh,
-    rgb(0 0 0 / 82%) 3lh 4lh,
-    rgb(0 0 0 / 67%) 4lh 5lh,
-    rgb(0 0 0 / 51%) 5lh 6lh,
-    rgb(0 0 0 / 35%) 6lh 7lh);
 }
-.term-dictation-transcript > p { flex-shrink: 0; margin: 0; white-space: pre-line; }
+.term-dictation-transcript > div { position: relative; flex: none; block-size: 1lh; overflow: hidden; }
+.term-dictation-transcript > :nth-child(1) { --below: 0; block-size: 4lh; }
+.term-dictation-transcript > :nth-child(2) { --below: 4; opacity: 0.8; filter: blur(0.7px); }
+.term-dictation-transcript > :nth-child(3) { --below: 5; opacity: 0.62; filter: blur(1.4px); }
+.term-dictation-transcript > :nth-child(4) { --below: 6; opacity: 0.45; filter: blur(2.2px); }
+.term-dictation-transcript p { position: absolute; inset-inline: 0; inset-block-end: calc(var(--below) * -1lh); margin: 0; white-space: pre-line; }
 
 @media (forced-colors: active) {
   .term-pane > .term-dictation-status[data-animate] { background: none; }
   .term-dictation-stars { display: none; }
-  .term-dictation-transcript { mask-image: none; }
+  .term-dictation-transcript > div { opacity: 1; filter: none; }
 }
 
 .term-pane:has(> .term-dictation-status[data-listening]) .xterm-cursor { position: relative; }
