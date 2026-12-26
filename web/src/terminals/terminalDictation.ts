@@ -7,7 +7,7 @@ export type TerminalDictationTarget = {
   insert: (text: string, submit?: boolean) => boolean;
   onDetach: (fn: () => void) => () => void;
 };
-type RegisteredTarget = TerminalDictationTarget & { acceptsInput: () => boolean; space: () => void };
+type RegisteredTarget = TerminalDictationTarget & { acceptsInput: () => boolean; eraseSpace: () => void };
 const targets = new WeakMap<EventTarget, RegisteredTarget>();
 let recoveredDictation = '';
 const recoveryListeners = new Set<() => void>();
@@ -43,8 +43,8 @@ export function registerTerminalDictationTarget(terminal: Pick<Terminal, 'textar
   const target: RegisteredTarget = {
     element,
     acceptsInput,
-    space(): void {
-      if (acceptsInput()) terminal.input(' ', true);
+    eraseSpace(): void {
+      if (acceptsInput()) terminal.input('\x7f', true);
     },
     insert(text, submit = false): boolean {
       const transcript = text.replace(/[\s\p{Cc}]+/gu, ' ').trim();
@@ -73,39 +73,29 @@ export function getTerminalDictationTarget(target: EventTarget | null): Terminal
   return terminal?.acceptsInput() ? terminal : undefined;
 }
 
-type SpaceTaps = { handle: (event: KeyboardEvent, target: TerminalDictationTarget) => void; flush: () => void; cancel: () => void };
+type SpaceTaps = { handle: (event: KeyboardEvent, target: TerminalDictationTarget) => void; reset: () => void };
 
+// The first space is typed at once. A second one soon after takes it back and starts dictation.
 export function terminalSpaceTaps(start: (target: TerminalDictationTarget) => void): SpaceTaps {
-  let pending: { at: number; target: TerminalDictationTarget; timer: ReturnType<typeof setTimeout> } | undefined;
+  let first: { at: number; target: TerminalDictationTarget } | undefined;
 
-  function cancel(): void {
-    clearTimeout(pending?.timer);
-    pending = undefined;
-  }
-
-  function flush(): void {
-    if (!pending) return;
-    const first = pending.target;
-    cancel();
-    const registered = targets.get(first.element);
-    if (registered === first) registered.space();
-  }
+  function reset(): void { first = undefined; }
 
   function handle(event: KeyboardEvent, target: TerminalDictationTarget): void {
     if (event.repeat) {
-      flush();
+      reset();
       return;
     }
+    if (first?.target !== target || event.timeStamp - first.at > TERMINAL_DOUBLE_SPACE_INTERVAL_MS) {
+      first = { at: event.timeStamp, target };
+      return;
+    }
+    reset();
     event.preventDefault();
     event.stopPropagation();
-    if (pending?.target === target && event.timeStamp - pending.at <= TERMINAL_DOUBLE_SPACE_INTERVAL_MS) {
-      cancel();
-      start(target);
-      return;
-    }
-    flush();
-    pending = { target, at: event.timeStamp, timer: setTimeout(flush, TERMINAL_DOUBLE_SPACE_INTERVAL_MS) };
+    targets.get(target.element)?.eraseSpace();
+    start(target);
   }
 
-  return { handle, flush, cancel };
+  return { handle, reset };
 }

@@ -113,7 +113,7 @@ export function TerminalVoice({ focusedId }: { focusedId?: string }): ReactEleme
     function onKey(event: KeyboardEvent): void {
       const key = plainDictationKey(event);
       if (!key || document.querySelector(OPEN_DIALOG)) {
-        taps.flush();
+        taps.reset();
         return;
       }
       const target = getTerminalDictationTarget(event.target);
@@ -131,18 +131,17 @@ export function TerminalVoice({ focusedId }: { focusedId?: string }): ReactEleme
         return;
       }
       if (key === 'space' && target && getPhase() === 'idle') taps.handle(event, target);
-      else taps.flush();
+      else taps.reset();
     }
     window.addEventListener('keydown', onKey, true);
-    window.addEventListener('blur', taps.flush);
-    window.addEventListener('pointerdown', taps.flush, true);
-    document.addEventListener('focusin', taps.flush);
+    window.addEventListener('blur', taps.reset);
+    window.addEventListener('pointerdown', taps.reset, true);
+    document.addEventListener('focusin', taps.reset);
     return function cleanup(): void {
       window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('blur', taps.flush);
-      window.removeEventListener('pointerdown', taps.flush, true);
-      document.removeEventListener('focusin', taps.flush);
-      taps.cancel();
+      window.removeEventListener('blur', taps.reset);
+      window.removeEventListener('pointerdown', taps.reset, true);
+      document.removeEventListener('focusin', taps.reset);
     };
   }, [available, getPhase, getTerminalTarget, start, stopAndSend]);
 
