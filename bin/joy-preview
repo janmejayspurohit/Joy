@@ -1,0 +1,2 @@
+#!/bin/zsh -f
+ELECTRON_RUN_AS_NODE=1 exec "${JOY_EXEC:-${0:A:h:h:h:h}/MacOS/Joy}" "${0:A:h:h}/preview.mjs" "$@"

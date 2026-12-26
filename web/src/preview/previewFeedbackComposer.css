@@ -1,0 +1,24 @@
+.composer { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; padding: 8px 8px 8px 16px; border-radius: 22px; background: var(--surface); border: 1px solid var(--grid); box-shadow: var(--glow); transition: border-color 0.2s, box-shadow 0.2s; }
+.composer:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--grid)); box-shadow: var(--glow), 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }
+.composer.listening { border-color: var(--accent); box-shadow: var(--charge); }
+/* Flex gives the text a definite height, which the spacer's percentage needs. */
+.composer-body { display: flex; max-block-size: min(12rem, 25vh); overflow-y: auto; }
+.composer-text { flex: 1; min-width: 0; display: flow-root; }
+/* Holds the buttons at the bottom right while the text wraps around them. */
+.composer-spacer { float: right; width: 1px; height: calc(100% - 38px); }
+.composer-actions { float: right; clear: right; position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; max-width: calc(100% - 6px); margin-inline-start: 6px; background: var(--surface); }
+.composer-slot { display: contents; }
+/* Stacked while empty, so the caret sits on top of the placeholder. */
+.composer-slot[data-empty="true"] { display: grid; }
+.composer-slot[data-empty="true"] > * { grid-area: 1 / 1; min-width: 0; }
+.composer-field { min-block-size: clamp(2.375rem, 8vh, 4.5rem); padding: 8px 0; line-height: 1.5; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.composer-placeholder { padding: 8px 0; line-height: 1.5; color: var(--ink-3); pointer-events: none; overflow-wrap: anywhere; }
+.composer-images { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 4px 0 0; list-style: none; }
+.composer-images li { position: relative; }
+.composer-images img { display: block; inline-size: 72px; block-size: 48px; border: 1px solid var(--grid); border-radius: var(--r-sm); object-fit: cover; }
+.composer-images button { position: absolute; inset: -6px -6px auto auto; min-height: 20px; inline-size: 20px; padding: 0; line-height: 1; }
+.composer-status { padding-inline-end: 8px; color: var(--ink-2); font-size: 12px; }
+.mic { position: relative; width: 38px; height: 38px; padding: 0; }
+.mic.on { background: var(--accent); border-color: var(--accent); color: var(--plane); }
+.send { width: 38px; height: 38px; padding: 0; }
+@media (forced-colors: active) { .composer { border: 1px solid CanvasText; } }

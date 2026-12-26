@@ -1,0 +1,47 @@
+{
+  "name": "joy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "package": "node scripts/package.mjs",
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && install-electron",
+    "update": "JOY_SIGN_ID=\"Joy Signing\" npm run package && dist/Joy.app/Contents/Resources/app/bin/joy restart window",
+    "test": "node --test --test-timeout=20000 \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@fontsource/cascadia-code": "6.0.0",
+    "@fontsource/chakra-petch": "5.3.1",
+    "@fontsource/fira-code": "6.0.0",
+    "@fontsource/geist-mono": "6.0.0",
+    "@fontsource/ibm-plex-mono": "6.0.0",
+    "@fontsource/source-code-pro": "6.0.0",
+    "@fontsource/ubuntu-mono": "6.0.0",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-search": "0.16.0",
+    "@xterm/xterm": "6.0.0",
+    "electron": "45.8.2",
+    "node-pty": "1.1.0",
+    "pdfjs-dist": "6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.2",
+    "@vitejs/plugin-react": "6.3.1",
+    "esbuild": "0.28.2",
+    "vite": "8.4.4"
+  }
+}

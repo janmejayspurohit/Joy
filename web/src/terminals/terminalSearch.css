@@ -1,0 +1,40 @@
+.terminal-search {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 12px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-inline-size: calc(100% - 24px);
+  padding: 4px;
+  border: 1px solid var(--grid);
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  box-shadow: var(--glow);
+  font-size: 0.875rem;
+}
+
+.terminal-search-field { flex: 1 1 8rem; max-inline-size: 11rem; min-inline-size: 0; }
+.terminal-search-field input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 24px;
+  padding-inline: 6px;
+  border: 1px solid var(--grid);
+  border-radius: var(--r-sm);
+  background: var(--sunken);
+}
+.terminal-search-field input::placeholder, .terminal-search output { color: var(--ink-2); }
+.terminal-search output { font-variant-numeric: tabular-nums; }
+.terminal-search output:empty { display: none; }
+.terminal-search button {
+  inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  line-height: 1;
+}
+.term-pane .xterm-find-result-decoration { pointer-events: none; }

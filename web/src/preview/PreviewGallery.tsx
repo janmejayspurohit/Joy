@@ -1,0 +1,329 @@
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type ReactElement } from 'react';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { PreviewFeedbackComposer } from './PreviewFeedbackComposer.tsx';
+import { MAX_IMAGE_BYTES, MAX_IMAGES } from '../../../core/previewLimits.ts';
+import './previewGallery.css';
+
+export type VisualFile = { id: string; name: string; kind: 'image' | 'animation' | 'pdf' | 'video' | 'html' | 'markdown' | 'document' };
+export type VisualPreview = { id: string; files: VisualFile[] };
+export type PreviewDraft = { index: number; selected: Set<string>; feedback: string; images: File[] };
+
+type GalleryProps = {
+  preview: VisualPreview;
+  onClose: (draft?: PreviewDraft) => void;
+  initialDraft?: PreviewDraft;
+  onConfirm: (fileIds: string[], feedback: string | undefined, images: File[]) => Promise<void>;
+  mediaUrl: (id: string) => string;
+};
+
+const kinds: Record<VisualFile['kind'], string> = {
+  image: 'Image',
+  animation: 'Animation',
+  pdf: 'PDF',
+  video: 'Video',
+  html: 'Interactive preview',
+  markdown: 'Markdown',
+  document: 'Word document',
+};
+
+const HTML_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'";
+const MARKDOWN_COMPONENTS: Components = {
+  a({ children }) { return <span>{children}</span>; },
+  img({ alt }) { return <span>{alt}</span>; },
+};
+const HTML_ESCAPE = 'joy.visual-preview.escape';
+const HTML_KEYS = `addEventListener('keydown', (event) => {
+  if (!event.isTrusted || event.defaultPrevented || event.key !== 'Escape' || event.isComposing || event.repeat) return;
+  event.preventDefault();
+  parent.postMessage(${JSON.stringify(HTML_ESCAPE)}, '*');
+});`;
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+
+// Pages that style their own scrollbars still win, because their styles come later.
+function scrollbarStyle(): string {
+  const theme = getComputedStyle(document.documentElement);
+  return `<style>html{scrollbar-width:thin;scrollbar-color:${theme.getPropertyValue('--ink-3')} ${theme.getPropertyValue('--plane')}}</style>`;
+}
+
+function hasFiles(event: DragEvent): boolean {
+  return event.dataTransfer.types.includes('Files');
+}
+
+const PdfPage = lazy(() => import('./PdfPage.tsx')
+  .then(({ PdfPage }) => ({ default: PdfPage }))
+  .catch(() => ({ default: UnavailablePreview })));
+
+function UnavailablePreview(): ReactElement {
+  return <p role="status">This preview couldn’t be loaded.</p>;
+}
+
+function TextPreview({ src, name, kind, onClose }: {
+  src: string; name: string; kind: 'html' | 'markdown' | 'document'; onClose: () => void;
+}): ReactElement {
+  const [html, setHtml] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+
+  useEffect(function closeFromFocusedFrame() {
+    if (kind === 'markdown') return undefined;
+    function receive(event: MessageEvent<unknown>): void {
+      if (event.data === HTML_ESCAPE && event.origin === 'null' && document.activeElement === frame.current
+        && event.source === frame.current?.contentWindow) onClose();
+    }
+    window.addEventListener('message', receive);
+    return function stop(): void { window.removeEventListener('message', receive); };
+  }, [kind, onClose]);
+
+  useEffect(function readText() {
+    const abort = new AbortController();
+    void fetch(src, { signal: abort.signal, credentials: 'omit', redirect: 'error' }).then(async (response) => {
+      if (!response.ok) throw new Error('Preview is unavailable.');
+      const source = await response.text();
+      if (abort.signal.aborted) return;
+      if (kind === 'markdown') { setHtml(source); return; }
+      const nonce = crypto.randomUUID();
+      const script = kind === 'document' ? `'nonce-${nonce}'` : "'unsafe-inline'";
+      setHtml(`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${HTML_POLICY}; script-src ${script}"><script nonce="${nonce}">${HTML_KEYS}</script>${scrollbarStyle()}${source}`);
+    }).catch(() => {
+      if (!abort.signal.aborted) setFailed(true);
+    });
+    return function cancel(): void { abort.abort(); };
+  }, [kind, src]);
+
+  if (failed) return <UnavailablePreview />;
+  if (html === undefined) return <p role="status">Loading preview…</p>;
+  if (kind === 'markdown') {
+    return <article className="md visual-preview-markdown">
+      <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>{html}</ReactMarkdown>
+    </article>;
+  }
+  return <iframe ref={frame} className="visual-preview-frame" title={name} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={html} />;
+}
+
+function PreviewMedia({ file, src, onClose }: { file: VisualFile; src: string; onClose: () => void }): ReactElement {
+  const [failed, setFailed] = useState(false);
+  const [playing, setPlaying] = useState(false);
+
+  if (failed) return <UnavailablePreview />;
+  switch (file.kind) {
+    case 'pdf':
+      return <Suspense fallback={<p role="status">Loading PDF…</p>}><PdfPage src={src} name={file.name} /></Suspense>;
+    case 'html':
+    case 'markdown':
+    case 'document':
+      return <TextPreview src={src} name={file.name} kind={file.kind} onClose={onClose} />;
+    case 'video':
+      return <video aria-labelledby="visual-preview-file" className="visual-preview-video" src={src}
+        controls playsInline preload="metadata" onError={() => setFailed(true)} />;
+    case 'animation':
+      return <div className="visual-preview-animation">
+        {playing && <img src={src} alt={file.name} onError={() => setFailed(true)} />}
+        <button type="button" onClick={() => setPlaying(!playing)}>{playing ? 'Stop animation' : 'Play animation'}</button>
+      </div>;
+    case 'image':
+      return <img className="visual-preview-image" src={src} alt={file.name} onError={() => setFailed(true)} />;
+  }
+}
+
+function GalleryChoice({ file, src, current, selected, saving, onNavigate, onToggle }: {
+  file: VisualFile; src: string; current: boolean; selected: boolean; saving: boolean;
+  onNavigate: () => void; onToggle: () => void;
+}): ReactElement {
+  const option = useRef<HTMLDivElement>(null);
+  const [broken, setBroken] = useState(false);
+  useEffect(function reveal() {
+    if (current) option.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [current]);
+
+  return <div ref={option} className="visual-preview-option">
+    <button type="button" className="visual-preview-choice" aria-current={current || undefined}
+      title={file.name} onClick={onNavigate}>
+      {file.kind === 'image' && !broken && <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />}
+      <span className="visual-preview-choice-label">
+        <span className="visual-preview-choice-kind">{kinds[file.kind]}</span>
+        <span className="visual-preview-choice-name">{file.name}</span>
+      </span>
+    </button>
+    <label className="visual-preview-mark">
+      <input type="checkbox" checked={selected} disabled={saving} onChange={onToggle} />
+      <span className="sr-only">Select {file.name}</span>
+    </label>
+  </div>;
+}
+
+function PreviewDialog({ preview, onClose, initialDraft, onConfirm, mediaUrl }: GalleryProps): ReactElement {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const confirmationPending = useRef(false);
+  const title = useId();
+  const [index, setIndex] = useState(initialDraft?.index ?? 0);
+  const [selected, setSelected] = useState(() => initialDraft?.selected ?? new Set<string>());
+  const [feedback, setFeedback] = useState(initialDraft?.feedback ?? '');
+  const [images, setImages] = useState(initialDraft?.images ?? []);
+  const [dictating, setDictating] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [selectionError, setSelectionError] = useState('');
+  const file = preview.files[index] ?? preview.files[0];
+  const count = preview.files.length;
+  const canSubmit = selected.size > 0 || images.length > 0 || Boolean(feedback.trim());
+  const allSelected = selected.size === count;
+
+  useLayoutEffect(function open() {
+    const element = dialog.current;
+    if (!element) return undefined;
+    const returnFocus = document.activeElement;
+    element.showModal();
+    return function restoreFocus(): void {
+      element.close();
+      if (returnFocus instanceof HTMLElement && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
+    };
+  }, []);
+
+  function move(direction: number): void {
+    setIndex((position) => Math.max(0, Math.min(count - 1, position + direction)));
+  }
+
+  function close(): void {
+    if (!dictating && !confirmationPending.current) onClose({ index, selected, feedback, images });
+  }
+
+  function toggleSelection(id: string): void {
+    if (confirmationPending.current) return;
+    setSelectionError('');
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll(checked: boolean): void {
+    if (confirmationPending.current) return;
+    setSelectionError('');
+    setSelected(new Set(checked ? preview.files.map(({ id }) => id) : []));
+  }
+
+  function changeFeedback(value: string): void {
+    setFeedback(value);
+    setSelectionError('');
+  }
+
+  function addImages(files: FileList): void {
+    if (confirmationPending.current) return;
+    const added = Array.from(files).filter(({ type }) => IMAGE_TYPES.includes(type));
+    const next = [...images, ...added];
+    if (added.length < files.length) setSelectionError('Only PNG, JPEG, GIF and WebP images can be attached.');
+    else if (next.length > MAX_IMAGES || next.reduce((total, { size }) => total + size, 0) > MAX_IMAGE_BYTES) {
+      setSelectionError(`Attach up to ${MAX_IMAGES} images, ${MAX_IMAGE_BYTES / 1024 ** 2} MB in all.`);
+    } else {
+      setSelectionError('');
+      setImages(next);
+    }
+  }
+
+  async function confirmSelection(value = feedback): Promise<void> {
+    const note = value.trim();
+    if ((!selected.size && !note && !images.length) || confirmationPending.current) return;
+    const element = dialog.current;
+    confirmationPending.current = true;
+    setSaving(true);
+    setSelectionError('');
+    try {
+      await onConfirm(preview.files.filter(({ id }) => selected.has(id)).map(({ id }) => id), note || undefined, images);
+    } catch (error) {
+      if (dialog.current === element && element?.open) {
+        setSelectionError(error instanceof Error ? error.message : 'Couldn’t submit your response. Try again.');
+      }
+      return;
+    } finally {
+      confirmationPending.current = false;
+      if (dialog.current === element && element?.open) setSaving(false);
+    }
+    if (dialog.current === element && element?.open) onClose();
+  }
+
+  return (
+    <dialog ref={dialog} className="visual-preview" aria-labelledby={title}
+      onCancel={(event) => { event.preventDefault(); close(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) close(); }}
+      onKeyDown={(event) => {
+        if (count < 2 || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        if (event.target instanceof Element && event.target.closest('video, input, textarea, select, [contenteditable]')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        move(event.key === 'ArrowLeft' ? -1 : 1);
+      }}
+      onPaste={(event) => {
+        if (!event.clipboardData.files.length) return;
+        event.preventDefault();
+        addImages(event.clipboardData.files);
+      }}
+      onDragEnter={(event) => { if (hasFiles(event)) setDragging(true); }}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+      onDragOver={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+      }}
+      onDrop={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setDragging(false);
+        addImages(event.dataTransfer.files);
+      }}>
+      <div className="preview-panel" data-dictating={dictating ? '' : undefined} data-dragging={dragging ? '' : undefined}>
+        <header>
+          <div className="visual-preview-heading">
+            <h2 id={title}>Preview in Joy</h2>
+            <p id="visual-preview-file" title={file.name}>{file.name}</p>
+          </div>
+          {count > 1 && <output className="visual-preview-position" aria-live="polite">{index + 1} of {count}</output>}
+          <button type="button" onClick={close} aria-disabled={saving || dictating || undefined}>Close</button>
+        </header>
+        <div className="visual-preview-stage" data-kind={file.kind}>
+          <PreviewMedia key={file.id} file={file} src={mediaUrl(file.id)} onClose={close} />
+          {count > 1 && <>
+            <button type="button" className="preview-nav previous" onClick={() => move(-1)} aria-disabled={index === 0}>
+              <svg className="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15.5 5-7 7 7 7" /></svg>
+              <span className="sr-only">Previous preview</span>
+            </button>
+            <button type="button" className="preview-nav next" onClick={() => move(1)} aria-disabled={index === count - 1}>
+              <svg className="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8.5 5 7 7-7 7" /></svg>
+              <span className="sr-only">Next preview</span>
+            </button>
+          </>}
+        </div>
+        <div className="visual-preview-choices">
+          <div className="preview-strip visual-preview-strip"
+            onWheel={(event) => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY; }}>
+            {preview.files.map((candidate, position) => (
+              <GalleryChoice key={candidate.id} file={candidate} src={mediaUrl(candidate.id)}
+                current={position === index} selected={selected.has(candidate.id)} saving={saving}
+                onNavigate={() => setIndex(position)} onToggle={() => toggleSelection(candidate.id)} />
+            ))}
+          </div>
+          <label className="visual-preview-select-all">
+            <input type="checkbox" checked={allSelected} disabled={saving}
+              ref={(element) => { if (element) element.indeterminate = selected.size > 0 && !allSelected; }}
+              onChange={(event) => toggleAll(event.currentTarget.checked)} />
+            <span>Select All</span>
+          </label>
+        </div>
+        <footer>
+          <div className="visual-preview-selection"><output aria-live="polite">{selected.size} selected</output></div>
+          <PreviewFeedbackComposer value={feedback} onChange={changeFeedback}
+            onSubmit={confirmSelection} images={images} onRemoveImage={(image) => setImages(images.filter(other => other !== image))} disabled={saving} canSubmit={canSubmit} onDictationActive={setDictating} />
+          {selectionError && <p className="visual-preview-selection-error" role="status">{selectionError}</p>}
+        </footer>
+      </div>
+    </dialog>
+  );
+}
+
+export function PreviewGallery(props: GalleryProps): ReactElement | null {
+  if (!props.preview.files.length) return null;
+  return <PreviewDialog key={props.preview.id} {...props} />;
+}

@@ -1,0 +1,493 @@
+import { app, BrowserWindow, dialog, globalShortcut, Menu, shell, ipcMain, session, systemPreferences, type MessageBoxOptions } from 'electron';
+import { Console } from 'node:console';
+import { isAbsolute, join } from 'node:path';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { Stayup } from './stayup.ts';
+import { checkPermissions, fixPermission, listMicrophones } from './permissions.ts';
+import { SpaceShortcutMonitor } from './spaceShortcut.ts';
+import { ConditionsService, searchCities } from './conditions.ts';
+import { readTerminalMetrics } from './terminalMetrics.ts';
+import { PERMISSIONS, type Microphones, type Permission, type Permissions } from '../web/src/permissions.ts';
+import type { TerminalMetrics } from '../web/src/terminals/terminalMetrics.ts';
+import type { SpaceShortcutState } from '../web/src/voice/spaceKeys.ts';
+import { AWAKE_DURATIONS, type AwakeDuration, type AwakeState } from '../web/src/awake.ts';
+import type { City } from '../core/settings.ts';
+import type { Conditions } from '../web/src/weather/conditions.ts';
+import { JOY_HOME, LOG_DIR, ensureDirs } from '../core/paths.ts';
+import { APP_ORIGIN, devUiOrigin, externalLink, isJoyPage, isJoySender } from './desktopPolicy.ts';
+import { findFiles, openFile } from './files.ts';
+import { quitActivity } from './quitActivity.ts';
+import { leaveFullScreenSpace, restoreAwakeDuration, restoreWindowPlacement, saveAwakeDuration, saveWindowPlacement } from './windowPlacement.ts';
+import { RotatingLog } from './rotatingLog.ts';
+import { Services, type CoreLink } from './services.ts';
+import { saveTerminalResume, trackTerminalResume } from './terminalResume.ts';
+import { registerUiScheme, serveUi } from './uiProtocol.ts';
+
+if (process.env.JOY_DEVTOOLS === '1') {
+  app.commandLine.appendSwitch('remote-debugging-port', '9333');
+  app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1');
+}
+app.setName('Joy');
+ensureDirs();
+app.setPath('userData', join(JOY_HOME, 'browser'));
+registerUiScheme();
+
+const COMMAND = /^--joy-command=(restart-core|restart-window|stop)$/;
+const APP_DIR = app.getAppPath();
+const BIN_DIR = join(APP_DIR, 'bin');
+const UI_ORIGIN = !app.isPackaged && process.env.JOY_UI_URL ? devUiOrigin(process.env.JOY_UI_URL) : APP_ORIGIN;
+let link: CoreLink | undefined;
+let win: BrowserWindow | undefined;
+let quitting = false;
+let confirmingQuit = false;
+let windowCloseRequested = false;
+let awakeLoaded = false;
+let placementLoaded = false;
+const stayup = new Stayup(join(BIN_DIR, 'stayup'), function publish(state) {
+  win?.webContents.send('awake-state', state);
+}, () => systemPreferences.isTrustedAccessibilityClient(false));
+const conditions = new ConditionsService(join(BIN_DIR, 'joy-locate'), function publish(next) { win?.webContents.send('weather-conditions', next); });
+
+if (!app.requestSingleInstanceLock()) {
+  app.exit(0);
+} else if (readCommand(process.argv)) {
+  console.error('Joy is not running.');
+  app.exit(1);
+}
+globalThis.console = new Console(new RotatingLog(join(LOG_DIR, 'joy.log')));
+const services = new Services(APP_DIR);
+
+function readCommand(argv: string[]): string | undefined {
+  return argv.map((arg) => COMMAND.exec(arg)?.[1]).find(Boolean);
+}
+
+function createWindow({ port, token, openFullScreen }: CoreLink): BrowserWindow {
+  const window = new BrowserWindow({
+    width: 1560, height: 980, minWidth: 980, minHeight: 640,
+    title: 'Joy', titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 11 },
+    backgroundColor: '#000000',
+    // Created in full screen, the window gets its own Space at once. Shown first, it would pull macOS to the desktop.
+    ...(openFullScreen && { fullscreen: true, show: false }),
+    webPreferences: {
+      preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false,
+      additionalArguments: [`--joy-ui-origin=${UI_ORIGIN}`, `--joy-port=${port}`, `--joy-token=${token}`],
+    },
+  });
+  win = window;
+  window.on('enter-full-screen', function entered(): void { if (win === window) window.webContents.send('window-full-screen', true); });
+  window.on('leave-full-screen', function left(): void { if (win === window) window.webContents.send('window-full-screen', false); });
+  window.on('close', function close(event): void {
+    if (quitting) return;
+    event.preventDefault();
+    if (windowCloseRequested) return;
+    windowCloseRequested = true;
+    setImmediate(function requestQuit(): void { app.quit(); });
+  });
+  function placeWindow(): void {
+    void restoreWindowPlacement(window).then(function placed(): void { placementLoaded = true; });
+  }
+  window.webContents.on('did-finish-load', function restorePlacement(): void {
+    if (quitting || win !== window || !isJoyPage(window.webContents.getURL(), UI_ORIGIN)) return;
+    window.webContents.removeListener('did-finish-load', restorePlacement);
+    if (openFullScreen) {
+      window.once('leave-full-screen', placeWindow);
+      window.show();
+    } else placeWindow();
+    void restoreAwakeDuration(window).then(function restoreAwake(duration): void {
+      if (quitting || win !== window || window.isDestroyed() || awakeLoaded) return;
+      awakeLoaded = true;
+      stayup.set(duration);
+    });
+  });
+  loadPage(window);
+  trackTerminalResume(window);
+  // Holding ⌘W to close the last terminal would otherwise repeat and quit Joy.
+  window.webContents.on('before-input-event', function ignoreHeldClose(event, input): void {
+    if (input.type === 'keyDown' && input.isAutoRepeat && input.meta && input.key.toLowerCase() === 'w') event.preventDefault();
+  });
+  window.webContents.on('render-process-gone', function rendererGone(_event, details) {
+    console.warn('Joy renderer exited:', details.reason, details.exitCode);
+    if (!quitting && details.reason !== 'clean-exit') window.webContents.reload();
+  });
+  window.webContents.on('context-menu', function imageMenu(_event, params) {
+    if (params.mediaType !== 'image' || !params.hasImageContents) return;
+    Menu.buildFromTemplate([{ label: 'Copy Image', click: function copy(): void { if (win === window) window.webContents.copyImageAt(params.x, params.y); } }]).popup();
+  });
+  window.once('closed', function gone(): void {
+    if (win !== window) return;
+    win = undefined;
+    if (!quitting) stopEar(ear?.id);
+  });
+  return window;
+}
+
+function loadPage(window: BrowserWindow): void {
+  const contents = window.webContents;
+  contents.on('will-frame-navigate', function navigate(event): void {
+    if (!event.isMainFrame || !isJoyPage(event.url, UI_ORIGIN)) event.preventDefault();
+  });
+  contents.on('will-redirect', function redirect(event): void {
+    if (!event.isMainFrame || !isJoyPage(event.url, UI_ORIGIN)) event.preventDefault();
+  });
+  contents.setWindowOpenHandler(function open({ url }): Electron.WindowOpenHandlerResponse {
+    const link = externalLink(url);
+    if (link && isJoyPage(contents.getURL(), UI_ORIGIN)) {
+      void shell.openExternal(link).catch(function failed(): void { console.warn('Joy could not open the external link.'); });
+    }
+    return { action: 'deny' };
+  });
+  let retryDelay = 100;
+  function load(): void {
+    if (window.isDestroyed() || quitting) return;
+    void window.loadURL(`${UI_ORIGIN}/`).catch(function retry(): void {
+      const delay = retryDelay;
+      retryDelay = Math.min(retryDelay * 2, 1000);
+      setTimeout(load, delay);
+    });
+  }
+  load();
+}
+
+function fromWindow(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean {
+  return !!win && !win.isDestroyed() && isJoySender(event, win.webContents, UI_ORIGIN);
+}
+
+function showMain(): void {
+  if (quitting || windowCloseRequested || !link) return;
+  if (!win || win.isDestroyed()) {
+    win = createWindow(link);
+    // A full-screen window shows itself once its page has loaded.
+    if (link.openFullScreen) return;
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+type EarSession = { id: string; process: ChildProcess; stopping: boolean; finished: boolean; failed: boolean; deadline?: ReturnType<typeof setTimeout> };
+
+let ear: EarSession | undefined;
+let microphoneId: string | null = null;
+const EAR = join(BIN_DIR, 'joy-ear');
+const EAR_STOP_MS = 3000;
+const MAX_EAR_LINE = 256 * 1024;
+const spaceShortcut = new SpaceShortcutMonitor(
+  function gesture(message) {
+    if (!quitting && win && !win.isFocused()) win.webContents.send('ear-space-shortcut', message);
+  },
+  function status(state) {
+    win?.webContents.send('ear-space-state', state);
+    console.info('Joy background dictation shortcut:', state);
+  },
+);
+
+function earSend(id: string, line: Record<string, unknown>): void {
+  win?.webContents.send('ear', { ...line, id });
+}
+
+function isDictationId(id: unknown): id is string {
+  return typeof id === 'string' && /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(id);
+}
+
+function readEarLine(line: string): Record<string, unknown> | undefined {
+  try {
+    const value: unknown = JSON.parse(line);
+    if (!value || typeof value !== 'object' || !('type' in value)) return undefined;
+    const { type } = value;
+    if (type === 'waveform' && 'levels' in value && Array.isArray(value.levels) && value.levels.length === 12 &&
+        value.levels.every((level: unknown) => typeof level === 'number' && Number.isFinite(level) && level >= 0 && level <= 1)) {
+      return { type, levels: value.levels };
+    }
+    if (!('text' in value) || typeof value.text !== 'string' || !('final' in value) || typeof value.final !== 'boolean') return undefined;
+    if (type === 'text' || type === 'error' || (type === 'status' && ['downloading speech model', 'listening', 'stopped'].includes(value.text))) {
+      return { type, text: value.text, final: value.final };
+    }
+    return undefined;
+  } catch { return undefined; }
+}
+
+function earFailed(session: EarSession, text: string): void {
+  if (ear !== session || session.failed) return;
+  session.failed = true;
+  earSend(session.id, { type: 'error', text, final: false });
+}
+
+ipcMain.on('ear-start', function onEarStart(event, id: unknown): void {
+  if (quitting || !fromWindow(event) || !isDictationId(id)) return;
+  if (ear) {
+    earSend(id, { type: 'error', text: 'The microphone is still finishing.', final: false });
+    earSend(id, { type: 'status', text: 'exited', final: false });
+    return;
+  }
+  const p = spawn(EAR, microphoneId ? ['--microphone', microphoneId] : [], { stdio: ['ignore', 'pipe', 'ignore'] });
+  const session: EarSession = { id, process: p, stopping: false, finished: false, failed: false };
+  ear = session;
+  spaceShortcut.resetTaps();
+  let buf = '';
+  p.stdout?.setEncoding('utf8');
+  p.stdout?.on('data', function data(d: string) {
+    if (ear !== session || session.failed) return;
+    buf += d;
+    let from = 0;
+    for (let i = buf.indexOf('\n'); i >= 0; i = buf.indexOf('\n', from)) {
+      const line = i - from <= MAX_EAR_LINE ? readEarLine(buf.slice(from, i)) : undefined;
+      if (!line) {
+        earFailed(session, 'The microphone sent an invalid response. What you said was kept.');
+        p.kill('SIGKILL');
+        return;
+      }
+      from = i + 1;
+      if (line.type === 'error') {
+        earFailed(session, String(line.text));
+        p.kill('SIGKILL');
+        return;
+      }
+      if (line.type === 'status' && line.text === 'stopped') session.finished = true;
+      earSend(id, line);
+    }
+    buf = buf.slice(from);
+    if (buf.length > MAX_EAR_LINE) {
+      earFailed(session, 'The microphone sent an invalid response. What you said was kept.');
+      p.kill('SIGKILL');
+    }
+  });
+  p.on('error', function failed() { earFailed(session, 'Joy could not run the microphone helper.'); });
+  p.on('close', function closed(code) {
+    clearTimeout(session.deadline);
+    if (ear !== session) return;
+    if (code !== 0 || !session.stopping || !session.finished || buf.length) earFailed(session, 'The microphone stopped before finishing. What you said was kept.');
+    ear = undefined;
+    earSend(id, { type: 'status', text: 'exited', final: false });
+  });
+});
+
+function stopEar(id: string | undefined, immediate = false): void {
+  const session = ear;
+  if (!session || session.id !== id) return;
+  if (immediate) { session.process.kill('SIGKILL'); return; }
+  if (session.stopping) return;
+  session.stopping = true;
+  spaceShortcut.resetTaps();
+  session.deadline = setTimeout(function stopStalledHelper() {
+    earFailed(session, 'The microphone took too long to finish. What you said was kept.');
+    session.process.kill('SIGKILL');
+  }, EAR_STOP_MS).unref();
+  session.process.kill('SIGTERM');
+}
+
+ipcMain.on('ear-stop', function onEarStop(event, id: unknown): void {
+  if (fromWindow(event) && isDictationId(id)) stopEar(id);
+});
+
+app.on('before-quit', function quit(event): void {
+  if (quitting) return;
+  event.preventDefault();
+  if (confirmingQuit) return;
+  confirmingQuit = true;
+  void finishQuit().catch(function failed(): void {
+    console.warn('Joy could not complete the quit request.');
+  }).finally(function dismiss(): void {
+    confirmingQuit = false;
+    windowCloseRequested = false;
+  });
+});
+
+async function finishQuit(): Promise<void> {
+  if (!windowCloseRequested && !await confirmQuitIfActive()) return;
+  if (quitting) return;
+  await saveWindow();
+  if (win) await leaveFullScreenSpace(win);
+  if (quitting) return;
+  console.info('Joy is quitting through the app lifecycle.');
+  stopHelpers(false);
+  app.quit();
+}
+
+async function saveWindow(): Promise<void> {
+  if (win && !win.isDestroyed() && isJoyPage(win.webContents.getURL(), UI_ORIGIN)) {
+    await Promise.all([
+      placementLoaded ? saveWindowPlacement(win) : undefined,
+      awakeLoaded ? saveAwakeDuration(win, stayup.state().duration) : undefined,
+      saveTerminalResume(win),
+    ]);
+  }
+  session.defaultSession.flushStorageData();
+}
+
+async function restartWindow(): Promise<void> {
+  await saveWindow();
+  if (win) await leaveFullScreenSpace(win);
+  if (quitting) return;
+  stopHelpers(true);
+  app.relaunch({ args: process.argv.slice(1).filter((arg) => !COMMAND.test(arg)) });
+  app.exit(0);
+}
+
+function quitWithoutAsking(): void {
+  if (windowCloseRequested || quitting) return;
+  windowCloseRequested = true;
+  app.quit();
+}
+
+async function confirmQuitIfActive(): Promise<boolean> {
+  const activity = ear ? 'active' : await quitActivity();
+  if (quitting) return false;
+  if (activity === 'idle' && !ear) return true;
+  const options: MessageBoxOptions = {
+    type: 'warning', message: 'Quit Joy?',
+    detail: activity === 'unknown' ? 'Joy could not check for running work. Quitting ends open terminal sessions.' : 'Quitting ends running terminal sessions and stops active work.',
+    buttons: ['Keep Running', 'Quit Joy'], defaultId: 0, cancelId: 0,
+  };
+  const { response } = await (win?.isVisible() && !win.isMinimized() ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
+  return response === 1;
+}
+
+function stopHelpers(keepTerminals: boolean): void {
+  quitting = true;
+  services.stop({ keepTerminals });
+  conditions.stop();
+  spaceShortcut.stop();
+  stopEar(ear?.id, true);
+  stayup.set(null);
+}
+
+ipcMain.handle('ear-space-state', function shortcutState(event): SpaceShortcutState | undefined {
+  if (quitting || !fromWindow(event)) return undefined;
+  spaceShortcut.start(EAR);
+  return spaceShortcut.state;
+});
+ipcMain.handle('weather-conditions', function currentConditions(event): Conditions | undefined {
+  if (quitting || !fromWindow(event)) return undefined;
+  conditions.start();
+  return conditions.current;
+});
+const MAX_CITY_CHARS = 100;
+function isCity(value: unknown): value is City {
+  if (typeof value !== 'object' || value === null) return false;
+  const { latitude, longitude } = value as Partial<City>;
+  return typeof latitude === 'number' && Math.abs(latitude) <= 90 && typeof longitude === 'number' && Math.abs(longitude) <= 180;
+}
+ipcMain.on('weather-city', function onWeatherCity(event, city: unknown): void {
+  if (!quitting && fromWindow(event) && (city === null || isCity(city))) conditions.setCity(city);
+});
+ipcMain.handle('city-search', function onCitySearch(event, name: unknown): Promise<City[]> | undefined {
+  if (quitting || !fromWindow(event) || typeof name !== 'string' || name.length > MAX_CITY_CHARS) return undefined;
+  return searchCities(name);
+});
+ipcMain.handle('window-full-screen', function windowFullScreen(event): boolean | undefined {
+  return fromWindow(event) ? win?.isFullScreen() : undefined;
+});
+ipcMain.handle('terminal-metrics', function terminalMetrics(event): Promise<TerminalMetrics> | undefined {
+  if (!fromWindow(event) || !win?.isVisible() || win.isMinimized()) return undefined;
+  return readTerminalMetrics();
+});
+
+const MAX_LINK_PATHS = 200;
+const MAX_PATH_CHARS = 4096;
+function isPath(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= MAX_PATH_CHARS && !value.includes('\0');
+}
+function filePosition(value: unknown): number | undefined {
+  return Number.isSafeInteger(value) && Number(value) > 0 ? Number(value) : undefined;
+}
+ipcMain.handle('find-files', function onFindFiles(event, cwd: unknown, paths: unknown): Promise<(string | undefined)[]> | undefined {
+  if (!fromWindow(event) || typeof cwd !== 'string' || !Array.isArray(paths) || paths.length > MAX_LINK_PATHS || !paths.every(isPath)) return undefined;
+  return findFiles(cwd, paths);
+});
+ipcMain.on('open-file', function onOpenFile(event, path: unknown, line: unknown, column: unknown): void {
+  if (!fromWindow(event) || !isPath(path) || !isAbsolute(path)) return;
+  void openFile(path, filePosition(line), filePosition(column), function reveal(file): void { shell.showItemInFolder(file); });
+});
+ipcMain.on('app-icon', function onAppIcon(event, name: unknown): void {
+  if (fromWindow(event) && (name === 'sharingan' || name === 'rasengan')) app.dock?.setIcon(join(APP_DIR, 'icons', `${name}.png`));
+});
+
+// Whatever gave up for lack of a permission starts again here once it is granted.
+async function currentPermissions(): Promise<Permissions> {
+  const permissions = await checkPermissions(BIN_DIR);
+  if (permissions.inputMonitoring === 'granted' && spaceShortcut.state === 'permission') spaceShortcut.start(EAR);
+  if (permissions.location === 'granted' && conditions.current && conditions.current.source !== 'device') conditions.relocate();
+  return permissions;
+}
+ipcMain.on('ear-microphone', function onMicrophone(event, id: unknown): void {
+  if (fromWindow(event) && (id === null || typeof id === 'string')) microphoneId = id;
+});
+ipcMain.handle('microphones', function onMicrophones(event): Promise<Microphones | undefined> | undefined {
+  return !quitting && fromWindow(event) ? listMicrophones(BIN_DIR) : undefined;
+});
+ipcMain.handle('permissions', function onPermissions(event): Promise<Permissions> | undefined {
+  return !quitting && fromWindow(event) ? currentPermissions() : undefined;
+});
+ipcMain.handle('permission-fix', async function onPermissionFix(event, name: unknown): Promise<Permissions | undefined> {
+  if (quitting || !fromWindow(event) || typeof name !== 'string' || !Object.hasOwn(PERMISSIONS, name)) return undefined;
+  await fixPermission(BIN_DIR, name as Permission);
+  return currentPermissions();
+});
+ipcMain.on('main-quit', function onMainQuit(event): void {
+  if (!fromWindow(event)) return;
+  console.info('Joy quit requested with no terminals open.');
+  app.quit();
+});
+
+function isAwakeDuration(duration: unknown): duration is AwakeDuration | null {
+  return duration === null || AWAKE_DURATIONS.some(function matches(option): boolean { return option === duration; });
+}
+ipcMain.handle('awake-state', function awakeState(event): AwakeState | undefined {
+  return fromWindow(event) ? stayup.state() : undefined;
+});
+ipcMain.on('awake-set', function setAwake(event, duration: unknown, onlyWhileActive?: unknown): void {
+  if (quitting || !fromWindow(event) || !isAwakeDuration(duration)) return;
+  if (onlyWhileActive === true && stayup.state().duration === null) return;
+  // The key presses fail silently without this permission; asking shows the macOS prompt.
+  if (duration !== null) systemPreferences.isTrustedAccessibilityClient(true);
+  awakeLoaded = true;
+  stayup.set(duration);
+});
+
+function closeTerminals(scope: 'one' | 'all'): void {
+  if (win?.isFocused()) win.webContents.send('terminal-close', scope);
+}
+
+// Replaces the default menu so ⌘W and ⇧⌘W close terminal panes; ⌘W with none left quits Joy.
+function installMenu(): void {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    { label: 'File', submenu: [
+      { label: 'Close Terminal', accelerator: 'CommandOrControl+W', click: function one() { closeTerminals('one'); } },
+      { label: 'Close All Terminals', accelerator: 'CommandOrControl+Shift+W', click: function all() { closeTerminals('all'); } },
+    ] },
+    { role: 'editMenu' },
+    { role: 'viewMenu' },
+    { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }] },
+  ]));
+}
+
+app.whenReady().then(function ready() {
+  installMenu();
+  serveUi(join(APP_DIR, 'web'));
+  services.start().then(function started(core): void {
+    link = core;
+    showMain();
+  }, function failed(error: Error): void {
+    console.error(error.message);
+    dialog.showErrorBox('Joy could not start', `${error.message} See ${LOG_DIR}.`);
+    app.exit(1);
+  });
+  globalShortcut.register('CommandOrControl+Shift+J', showMain);
+});
+
+app.on('second-instance', function again(_event, argv): void {
+  const command = readCommand(argv);
+  if (command === 'restart-core') services.restartCore();
+  else if (command === 'restart-window') void restartWindow();
+  else if (command === 'stop') quitWithoutAsking();
+  else showMain();
+});
+app.on('activate', showMain);
+// Coming back from System Settings, the coffee button's warning may no longer be true.
+app.on('browser-window-focus', function recheckAwake(): void {
+  if (stayup.state().duration !== null) win?.webContents.send('awake-state', stayup.state());
+});
+app.on('window-all-closed', function keep() { return undefined; });
+app.on('will-quit', function cleanup() { globalShortcut.unregisterAll(); });
+process.on('SIGTERM', quitWithoutAsking);

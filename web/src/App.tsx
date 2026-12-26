@@ -1,0 +1,267 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react';
+import { core, useCore, type PtyInfo } from './client.ts';
+import { terminalStack } from './fonts.ts';
+import type { SettingsTab } from './settings/Settings.tsx';
+import { PendingPreviewList } from './preview/PendingPreviewList.tsx';
+import type { PreviewDraft } from './preview/PreviewGallery.tsx';
+import { Sidebar } from './Sidebar.tsx';
+import { Terminals } from './terminals/Terminals.tsx';
+import { focusTerminal, openTerminal, requestTerminalOpen, splitTerminal } from './terminals/terminalCommands.ts';
+import { lostTerminals, readTerminalWorkspace, terminalStartupPlan, type SavedTerminal } from './terminals/terminalSession.ts';
+import { terminalColors } from './terminalColors.ts';
+import { applyTheme, resolveTheme } from './themes.ts';
+import { useConditions } from './weather/WeatherBar.tsx';
+
+const TERMINAL_RESTORE_SETTLE_MS = 3000;
+const SIDEBAR_KEY = 'joy.side';
+const PreviewGallery = lazy(() => import('./preview/PreviewGallery.tsx').then(({ PreviewGallery }) => ({ default: PreviewGallery })));
+
+function previewMediaUrl(id: string): string { return core.previewMediaUrl(id); }
+
+function preventFileNavigation(event: DragEvent): void {
+  if (event.defaultPrevented || !event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'none';
+}
+
+export function App(): ReactElement {
+  const snap = useCore();
+  const [previewTarget, setPreviewTarget] = useState<string>();
+  const previewDrafts = useRef(new Map<string, PreviewDraft>());
+  const handledPreviewNotice = useRef<string>(undefined);
+  const [SettingsDialog, setSettingsDialog] = useState<typeof import('./settings/Settings.tsx').Settings>();
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>();
+  const showSettings = Boolean(SettingsDialog);
+  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR_KEY) === 'open');
+  const [nativeFull, setNativeFull] = useState(false);
+  const [workspaceReady, setWorkspaceReady] = useState(false);
+  const [restoringWorkspace, setRestoringWorkspace] = useState(false);
+  const [savedWorkspace] = useState(() => readTerminalWorkspace(localStorage));
+  const startedWorkspace = useRef(false);
+  const pendingTerminals = useRef(new Map<string, SavedTerminal>());
+  const liveTerminalIds = useRef(new Set<string>());
+  const restoreFocus = useRef(savedWorkspace.focusedId);
+  const [systemDark, setSystemDark] = useState(window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const conditions = useConditions();
+  const s = snap.settings;
+  const theme = useMemo(() => resolveTheme(s?.mode ?? 'system', s?.theme ?? 'graphite', s?.accent ?? 'electric'), [s?.mode, s?.theme, s?.accent, systemDark]);
+  const cwd = snap.home;
+
+  useEffect(function connect() { core.connect(); }, []);
+  useEffect(function openAfterDictation() {
+    const id = snap.previewNotice;
+    if (!id || id === handledPreviewNotice.current) return undefined;
+    function open(): void {
+      handledPreviewNotice.current = id;
+      setPreviewTarget((current) => {
+        if (!snap.previews.some(preview => preview.id === id)) return current;
+        if (current === 'list' || snap.previews.some(preview => preview.id === current)) return current;
+        return id;
+      });
+    }
+    function recording(): boolean {
+      return document.querySelector('.term-dictation-status') !== null;
+    }
+    if (!recording()) {
+      open();
+      return undefined;
+    }
+    const observer = new MutationObserver(function dictationFinished() {
+      if (recording()) return;
+      observer.disconnect();
+      open();
+    });
+    observer.observe(document.body, { subtree: true, childList: true });
+    return function cancel(): void { observer.disconnect(); };
+  }, [snap.previewNotice, snap.previews]);
+  useEffect(function prunePreviewDrafts() {
+    const drafts = previewDrafts.current;
+    drafts.forEach((_draft, id) => {
+      if (!snap.previews.some(preview => preview.id === id)) drafts.delete(id);
+    });
+  }, [snap.previews]);
+  useEffect(function watchNativeFullScreen() { return window.joy?.onFullScreen?.(setNativeFull); }, []);
+  useEffect(function watchScheme() {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const fn = (): void => setSystemDark(mq.matches);
+    mq.addEventListener('change', fn);
+    return () => mq.removeEventListener('change', fn);
+  }, []);
+  const colors = useMemo(() => terminalColors(theme, s?.terminalColors, s?.customTerminalColors), [theme, s?.terminalColors, s?.customTerminalColors]);
+  useEffect(function paint() { applyTheme(theme); }, [theme]);
+  useEffect(function paintTerminals() {
+    document.documentElement.style.setProperty('--terminal', colors.background);
+    document.documentElement.style.setProperty('--terminal-ink', colors.foreground);
+  }, [colors]);
+  const icon = snap.settings?.icon;
+  const city = s?.city;
+  useEffect(function placeWeather() { if (city !== undefined) window.joy?.setCity?.(city); }, [city]);
+  const microphone = s?.microphone;
+  useEffect(function hearFrom() { if (microphone !== undefined) window.joyEar?.setMicrophone?.(microphone?.id ?? null); }, [microphone]);
+  useEffect(function showIcon() { if (icon) window.joy?.setIcon?.(icon); }, [icon]);
+  useEffect(function rememberSidebar() { localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? 'open' : 'collapsed'); }, [sidebarOpen]);
+
+  const finishRestore = useCallback(function finishRestore(): void {
+    const wanted = restoreFocus.current;
+    if (wanted && core.snap.ptys.some(pty => pty.id === wanted)) focusTerminal(wanted);
+    setRestoringWorkspace(false);
+    setWorkspaceReady(true);
+  }, []);
+
+  const restoreWorkspace = useCallback(function restoreWorkspace(saved: ReturnType<typeof readTerminalWorkspace>): void {
+    restoreFocus.current = saved.focusedId;
+    setRestoringWorkspace(true);
+    saved.terminals.forEach((terminal) => pendingTerminals.current.set(terminal.id, terminal));
+    pendingTerminals.current.forEach(requestTerminalOpen);
+  }, []);
+
+  const isRestoringTerminal = useCallback(function isRestoringTerminal(id: string): boolean {
+    return pendingTerminals.current.has(id);
+  }, []);
+
+  useEffect(function watchRestore() {
+    const pending = pendingTerminals.current;
+
+    function receiveList(terms: readonly PtyInfo[] | undefined): void {
+      if (!terms) return;
+      const previous = liveTerminalIds.current;
+      liveTerminalIds.current = new Set(terms.filter(({ exit }) => exit === undefined).map(({ id }) => id));
+      if (!startedWorkspace.current) return;
+      if (previous.size && !terms.length) {
+        const saved = readTerminalWorkspace(localStorage);
+        const terminals = lostTerminals(saved, previous);
+        if (terminals.length) { restoreWorkspace({ ...saved, terminals }); return; }
+      }
+      if (!pending.size) return;
+      terms.forEach(({ id }) => pending.delete(id));
+      if (pending.size) pending.forEach(requestTerminalOpen);
+      else finishRestore();
+    }
+
+    function receiveOpen(term: PtyInfo | undefined): void {
+      if (!term) return;
+      const { id, exit } = term;
+      if (exit === undefined) liveTerminalIds.current.add(id);
+      if (!pending.has(id)) return;
+      // Leave the pending ID visible to the pane focus listener during this event.
+      queueMicrotask(() => { if (pending.delete(id) && !pending.size) finishRestore(); });
+    }
+
+    function retryOpen(id: string | undefined): void {
+      if (!id) return;
+      const terminal = pending.get(id);
+      if (!terminal) return;
+      if (snap.home && terminal.cwd !== snap.home) {
+        const fallback = { id, cwd: snap.home };
+        pending.set(id, fallback);
+        core.clearError();
+        requestTerminalOpen(fallback);
+        return;
+      }
+      pending.delete(id);
+      if (!pending.size) finishRestore();
+    }
+
+    return core.onPty((message) => {
+      switch (message.ev) {
+      case 'list': receiveList(message.terms); break;
+      case 'opened': receiveOpen(message.term); break;
+      case 'closed':
+      case 'exit': if (message.id) liveTerminalIds.current.delete(message.id); break;
+      case 'error': retryOpen(message.id); break;
+      }
+    });
+  }, [finishRestore, restoreWorkspace, snap.home]);
+
+  useEffect(function settleRestore(): (() => void) | undefined {
+    if (!restoringWorkspace) return undefined;
+    const timer = window.setTimeout(() => {
+      pendingTerminals.current.clear();
+      finishRestore();
+    }, TERMINAL_RESTORE_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [finishRestore, restoringWorkspace]);
+
+  useEffect(function startWorkspace() {
+    const pending = pendingTerminals.current;
+    if (startedWorkspace.current) return;
+    const plan = terminalStartupPlan(snap, savedWorkspace);
+    if (!plan) return;
+    startedWorkspace.current = true;
+    snap.ptys.forEach(({ id, exit }) => {
+      if (exit === undefined) liveTerminalIds.current.add(id);
+    });
+    if (plan.kind === 'restore') {
+      restoreWorkspace({ terminals: plan.terminals, focusedId: savedWorkspace.focusedId });
+      return;
+    }
+    if (plan.kind === 'default') {
+      const id = openTerminal(cwd);
+      pending.set(id, { id, cwd });
+      setRestoringWorkspace(true);
+      return;
+    }
+    if (plan.kind === 'reuse' && plan.focusedId) focusTerminal(plan.focusedId);
+    setWorkspaceReady(true);
+  }, [restoreWorkspace, savedWorkspace, snap.connected, snap.ptyListReady, snap.ptys, cwd]);
+
+  useEffect(function workspaceKeys() {
+    function onKey(e: KeyboardEvent): void {
+      if (e.defaultPrevented || e.isComposing || !e.metaKey || e.ctrlKey || e.altKey || showSettings) return;
+      const key = e.key.toLowerCase();
+      const sidebarKey = key === 'enter' && e.shiftKey;
+      if (!sidebarKey && key !== 'e' && key !== 'd') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      if (sidebarKey) setSidebarOpen((open) => !open);
+      else if (snap.connected) splitTerminal(e.shiftKey ? 'column' : 'row', snap.ptys, cwd);
+    }
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [snap.connected, snap.ptys, cwd, showSettings]);
+
+  async function openSettings(tab?: SettingsTab): Promise<void> {
+    try {
+      const { Settings } = await import('./settings/Settings.tsx');
+      setSettingsTab(tab);
+      setSettingsDialog(() => Settings);
+    } catch (error: unknown) {
+      console.warn('Joy could not open settings', error);
+    }
+  }
+
+  function toggleSidebar(): void { setSidebarOpen(!sidebarOpen); }
+
+  const nativeWindow = Boolean(window.joy) && !nativeFull;
+  const visiblePreview = snap.previews.find(preview => preview.id === previewTarget);
+  return (
+    <div className="app" data-native-window={nativeWindow ? '' : undefined} onDragOver={preventFileNavigation} onDrop={preventFileNavigation}>
+      {nativeWindow && <div className="window-grip" aria-hidden="true" />}
+      {snap.lastError && <div className="banner" role="alert">{snap.lastError}<button type="button" className="tiny" onClick={() => core.clearError()}>Dismiss</button></div>}
+      <main className="main" data-sidebar-open={sidebarOpen ? '' : undefined}>
+        <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} font={terminalStack(s?.terminalFont)} fontSize={s?.terminalFontSize ?? 13} colors={colors} cwd={cwd} full={!sidebarOpen} toggleFull={toggleSidebar} />
+        <Sidebar open={sidebarOpen} toggle={toggleSidebar} connected={snap.connected} conditions={conditions}
+          previews={snap.previews.length} openPreviews={() => setPreviewTarget(snap.previews.length === 1 ? snap.previews[0].id : 'list')}
+          settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} />
+      </main>
+      {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} initialTab={settingsTab} onClose={() => setSettingsDialog(undefined)} />}
+      {previewTarget === 'list' && snap.previews.length > 0 && (
+        <PendingPreviewList previews={snap.previews} onOpen={setPreviewTarget} onClose={() => setPreviewTarget(undefined)} />
+      )}
+      {visiblePreview && <Suspense fallback={null}>
+        <PreviewGallery preview={visiblePreview} mediaUrl={previewMediaUrl} initialDraft={previewDrafts.current.get(visiblePreview.id)}
+          onClose={(draft) => {
+            if (draft) previewDrafts.current.set(visiblePreview.id, draft);
+            else previewDrafts.current.delete(visiblePreview.id);
+            setPreviewTarget(undefined);
+          }}
+          onConfirm={async (fileIds, feedback, images) => {
+            await core.confirmPreview(visiblePreview.id, fileIds, feedback, images);
+            previewDrafts.current.delete(visiblePreview.id);
+            setPreviewTarget((current) => current === visiblePreview.id ? undefined : current);
+          }} />
+      </Suspense>}
+    </div>
+  );
+}

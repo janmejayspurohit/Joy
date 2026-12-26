@@ -1,0 +1,494 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { chmodSync, constants, lstatSync, unlinkSync } from 'node:fs';
+import { mkdtemp, open, realpath, stat, writeFile } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createConnection, createServer, type Socket } from 'node:net';
+import { tmpdir } from 'node:os';
+import { basename, dirname, extname, isAbsolute, join, sep } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { UI_ORIGIN } from './origin.ts';
+import { identifyPreviewDocument, MAX_DOCX_BYTES, MAX_MARKDOWN_BYTES, renderWordPreview, type PreviewDocumentKind } from './previewDocuments.ts';
+import { MAX_IMAGE_BYTES, MAX_IMAGES } from './previewLimits.ts';
+
+export type PreviewKind = 'image' | 'animation' | 'pdf' | 'video' | 'html' | PreviewDocumentKind;
+export type PreviewFile = { id: string; name: string; kind: PreviewKind };
+export type PreviewGallery = { id: string; files: PreviewFile[] };
+export type PreviewSelection =
+  | { status: 'pending' | 'dismissed' | 'unavailable' }
+  | { status: 'selected'; files: { position: number; name: string }[]; feedback?: string; images?: string[] }
+  | { status: 'feedback'; feedback: string; images?: string[] };
+export type PreviewAnswer = (result: PreviewSelection, gallery: PreviewGallery) => void | Promise<void>;
+
+type Media = { kind: PreviewKind; mime: string };
+type FileStamp = { dev: number; ino: number; size: number; ctimeMs: number };
+type Asset = Media & FileStamp & { path: string; expires: number };
+type Range = { start: number; end: number };
+type Submission = { ids: ReadonlySet<string>; feedback: string; images: string };
+type FeedbackImage = { data: Buffer; extension: string };
+type PendingPreview = {
+  gallery: PreviewGallery;
+  expires: number;
+  answer?: PreviewAnswer;
+  sending?: { submission: Submission; done: Promise<boolean> };
+};
+type SavedSelection = { result: PreviewSelection; expires: number; delivers: boolean; submission?: Submission };
+
+const MAX_FILES = 12;
+const MAX_ASSETS = 4 * MAX_FILES;
+const MAX_REQUEST_BYTES = 32 * 1024;
+const MAX_FEEDBACK_LENGTH = 2000;
+const MAX_ASSET_AGE_MS = 12 * 60 * 60_000;
+export const PREVIEW_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const OPEN_ASSET = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+const MAX_BYTES: Record<PreviewKind, number> = {
+  image: 10 * 1024 ** 2, animation: 24 * 1024 ** 2, pdf: 64 * 1024 ** 2,
+  video: 256 * 1024 ** 2, html: 8 * 1024 ** 2, markdown: MAX_MARKDOWN_BYTES, document: MAX_DOCX_BYTES,
+};
+const SVG_START = /^(?:\s|<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->)*<svg(?=[\s>])/i;
+
+function thumbnailType(head: Buffer): Media | undefined {
+  const magic = head.toString('latin1', 0, 12);
+  if (magic.startsWith('\x89PNG\r\n\x1a\n')) {
+    for (let offset = 8; offset + 8 <= head.length;) {
+      const chunk = head.toString('ascii', offset + 4, offset + 8);
+      if (chunk === 'acTL') return { kind: 'animation', mime: 'image/png' };
+      if (chunk === 'IDAT') break;
+      offset += head.readUInt32BE(offset) + 12;
+    }
+    return { kind: 'image', mime: 'image/png' };
+  }
+  if (magic.startsWith('\xff\xd8\xff')) return { kind: 'image', mime: 'image/jpeg' };
+  if (/^GIF8[79]a/.test(magic)) return { kind: 'animation', mime: 'image/gif' };
+  if (magic.startsWith('RIFF') && magic.endsWith('WEBP')) {
+    const animated = head.toString('ascii', 12, 16) === 'VP8X' && Boolean(head[20] & 2);
+    return { kind: animated ? 'animation' : 'image', mime: 'image/webp' };
+  }
+  return undefined;
+}
+
+function identify(path: string, head: Buffer): Media | undefined {
+  const document = identifyPreviewDocument(path, head);
+  if (document || head.length < 4) return document;
+  const thumbnail = thumbnailType(head);
+  if (thumbnail) return thumbnail;
+  if (head.toString('ascii', 0, 5) === '%PDF-') return { kind: 'pdf', mime: 'application/pdf' };
+  const extension = extname(path).toLowerCase();
+  const text = head.toString('utf8').trimStart();
+  if (extension === '.svg' && SVG_START.test(text)) return { kind: 'image', mime: 'image/svg+xml' };
+  if ((extension === '.html' || extension === '.htm') && /^</.test(text) && !text.includes('\0')) {
+    return { kind: 'html', mime: 'text/html; charset=utf-8' };
+  }
+  if (extension === '.webm' && head.readUInt32BE(0) === 0x1a45dfa3) return { kind: 'video', mime: 'video/webm' };
+  const atom = head.toString('ascii', 4, 8);
+  if (extension === '.mp4' && atom === 'ftyp') return { kind: 'video', mime: 'video/mp4' };
+  if (extension === '.mov' && ['ftyp', 'wide', 'free', 'moov', 'mdat'].includes(atom)) {
+    return { kind: 'video', mime: 'video/quicktime' };
+  }
+  return undefined;
+}
+
+function readImages(encoded: readonly unknown[]): FeedbackImage[] | undefined {
+  if (encoded.length > MAX_IMAGES) return undefined;
+  const images = encoded.flatMap((value) => {
+    const data = Buffer.from(typeof value === 'string' ? value : '', 'base64');
+    const type = data.length < 12 ? undefined : thumbnailType(data);
+    return type ? [{ data, extension: type.mime.replace('image/', '') }] : [];
+  });
+  const size = images.reduce((total, { data }) => total + data.length, 0);
+  return images.length === encoded.length && size <= MAX_IMAGE_BYTES ? images : undefined;
+}
+
+// The answer goes to a program in a terminal, which can only be given paths. macOS clears this folder by itself.
+async function saveImages(images: readonly FeedbackImage[]): Promise<string[]> {
+  const folder = await mkdtemp(join(tmpdir(), 'joy-feedback-'));
+  return Promise.all(images.map(async ({ data, extension }, index) => {
+    const path = join(folder, `image-${index + 1}.${extension}`);
+    await writeFile(path, data, { mode: 0o600 });
+    return path;
+  }));
+}
+
+function requestedRange(header: string, size: number): Range | undefined {
+  const matches = /^bytes=(\d*)-(\d*)$/i.exec(header);
+  if (!matches || (!matches[1] && !matches[2])) return undefined;
+  const first = matches[1] ? Number(matches[1]) : undefined;
+  const last = matches[2] ? Number(matches[2]) : undefined;
+  if (first === undefined) {
+    if (!last || !Number.isSafeInteger(last)) return undefined;
+    return { start: Math.max(0, size - last), end: size - 1 };
+  }
+  const end = last === undefined ? size - 1 : Math.min(last, size - 1);
+  if (!Number.isSafeInteger(first) || (last !== undefined && !Number.isSafeInteger(last)) || first > end) return undefined;
+  return { start: first, end };
+}
+
+function sameFile(first: FileStamp, second: FileStamp): boolean {
+  return first.dev === second.dev && first.ino === second.ino && first.size === second.size && first.ctimeMs === second.ctimeMs;
+}
+
+function sameSubmission(first: Submission, second: Submission): boolean {
+  return first.feedback === second.feedback && first.images === second.images && first.ids.size === second.ids.size
+    && [...first.ids].every(id => second.ids.has(id));
+}
+
+export class PreviewRegistry {
+  #assets = new Map<string, Asset>();
+  #selections = new Map<string, SavedSelection>();
+  #pending = new Map<string, PendingPreview>();
+  #expiryListeners = new Set<() => void>();
+  #expiryTimer?: ReturnType<typeof setTimeout>;
+  readonly #roots: readonly string[];
+
+  constructor(roots: readonly string[]) {
+    this.#roots = roots;
+  }
+
+  current(): PreviewGallery | undefined {
+    return this.pending()[0];
+  }
+
+  pending(): PreviewGallery[] {
+    this.#prune();
+    return [...this.#pending.values()].reverse().map(({ gallery }) => gallery);
+  }
+
+  onExpiry(listener: () => void): () => void {
+    this.#expiryListeners.add(listener);
+    this.#scheduleExpiry();
+    return () => {
+      this.#expiryListeners.delete(listener);
+      this.#scheduleExpiry();
+    };
+  }
+
+  dismiss(id: string): void {
+    this.#prune();
+    const current = this.#pending.get(id);
+    if (!current || current.sending) return;
+    this.#rememberSelection(id, { result: { status: 'dismissed' }, expires: current.expires, delivers: Boolean(current.answer) });
+    this.#remove(current);
+    this.#scheduleExpiry();
+  }
+
+  selection(id: string): PreviewSelection {
+    this.#prune();
+    const saved = this.#selections.get(id);
+    if (saved) return saved.result;
+    return { status: this.#pending.has(id) ? 'pending' : 'unavailable' };
+  }
+
+  async select(id: string, fileIds: readonly unknown[], rawFeedback?: unknown, rawImages: unknown = []): Promise<boolean> {
+    if (fileIds.length > MAX_FILES) return false;
+    if (rawFeedback !== undefined && (typeof rawFeedback !== 'string' || rawFeedback.length > MAX_FEEDBACK_LENGTH)) return false;
+    const feedback = typeof rawFeedback === 'string' ? rawFeedback.trim() : '';
+    const ids = new Set(fileIds.filter((value): value is string => typeof value === 'string'));
+    const images = Array.isArray(rawImages) ? readImages(rawImages) : undefined;
+    if (!images || ids.size !== fileIds.length || (!ids.size && !feedback && !images.length)) return false;
+    const digest = createHash('sha256');
+    images.forEach(({ data }) => digest.update(`${data.length}:`).update(data));
+    const submission = { ids, feedback, images: digest.digest('hex') };
+    this.#prune();
+    const saved = this.#selections.get(id);
+    if (saved) return saved.submission !== undefined && sameSubmission(saved.submission, submission);
+    const current = this.#pending.get(id);
+    if (!current) return false;
+    if (current.sending) return sameSubmission(current.sending.submission, submission) && current.sending.done;
+
+    const files = current.gallery.files.flatMap(({ id: fileId, name }, index) => ids.has(fileId) ? [{ position: index + 1, name }] : []);
+    if (files.length !== ids.size) return false;
+    const done = Promise.resolve().then(async () => {
+      const paths = images.length ? await saveImages(images) : [];
+      const attached = paths.length ? { images: paths } : {};
+      const result: PreviewSelection = files.length
+        ? { status: 'selected', files, ...(feedback ? { feedback } : {}), ...attached }
+        : { status: 'feedback', feedback, ...attached };
+      await current.answer?.(result, current.gallery);
+      this.#rememberSelection(id, { result, expires: current.expires, delivers: Boolean(current.answer), submission });
+      this.#remove(current);
+      return true;
+    }).finally(() => {
+      current.sending = undefined;
+      this.#prune();
+      this.#scheduleExpiry();
+    });
+    current.sending = { submission, done };
+    return done;
+  }
+
+  #rememberSelection(id: string, saved: SavedSelection): void {
+    if (saved.expires <= Date.now()) return;
+    if (this.#selections.size >= MAX_ASSETS) {
+      const oldest = this.#selections.keys().next().value;
+      if (oldest !== undefined) this.#selections.delete(oldest);
+    }
+    this.#selections.set(id, saved);
+  }
+
+  #remove(current: PendingPreview): void {
+    this.#pending.delete(current.gallery.id);
+    current.gallery.files.forEach(file => this.#assets.delete(file.id));
+  }
+
+  #prune(): void {
+    const now = Date.now();
+    const pending = this.#pending.size;
+    this.#selections.forEach((entry, key) => { if (entry.expires <= now) this.#selections.delete(key); });
+    this.#pending.forEach(entry => { if (entry.expires <= now && !entry.sending) this.#remove(entry); });
+    if (this.#pending.size !== pending) {
+      this.#scheduleExpiry();
+      this.#expiryListeners.forEach(listener => listener());
+    }
+  }
+
+  #scheduleExpiry(): void {
+    clearTimeout(this.#expiryTimer);
+    this.#expiryTimer = undefined;
+    if (!this.#expiryListeners.size) return;
+    let deadline = Infinity;
+    this.#pending.forEach(entry => { if (!entry.sending) deadline = Math.min(deadline, entry.expires); });
+    if (!Number.isFinite(deadline)) return;
+    this.#expiryTimer = setTimeout(() => {
+      this.#expiryTimer = undefined;
+      this.#prune();
+      if (!this.#expiryTimer) this.#scheduleExpiry();
+    }, Math.max(1, deadline - Date.now())).unref();
+  }
+
+  delivers(id: string): boolean {
+    return Boolean(this.#pending.get(id)?.answer || this.#selections.get(id)?.delivers);
+  }
+
+  async open(files: readonly string[], answer?: PreviewAnswer): Promise<PreviewGallery> {
+    if (!Array.isArray(files) || !files.length || files.length > MAX_FILES || files.some(path => typeof path !== 'string' || !isAbsolute(path))) {
+      throw new Error(`Select between 1 and ${MAX_FILES} local files using absolute paths.`);
+    }
+    const roots = (await Promise.allSettled(this.#roots.map(root => realpath(root))))
+      .flatMap(result => result.status === 'fulfilled' ? [result.value + sep] : []);
+    const items = await Promise.all(files.map(path => this.#inspect(path, roots)));
+    this.#prune();
+    if (this.#assets.size + items.length > MAX_ASSETS) throw new Error('Answer a pending preview before opening another.');
+    const expires = Date.now() + MAX_ASSET_AGE_MS;
+    const gallery = items.map(({ name, asset }) => {
+      const id = randomUUID();
+      this.#assets.set(id, { ...asset, expires });
+      return { id, name, kind: asset.kind };
+    });
+    const result = { id: randomUUID(), files: gallery };
+    this.#pending.set(result.id, { gallery: result, expires, answer });
+    this.#scheduleExpiry();
+    return result;
+  }
+
+  async #inspect(path: string, roots: string[]): Promise<{ name: string; asset: Omit<Asset, 'expires'> }> {
+    const name = basename(path).replace(/\p{C}/gu, '').trim() || 'Preview';
+    try {
+      const canonical = await realpath(path);
+      if (!roots.some(root => canonical.startsWith(root))) {
+        throw new Error('Use a file in your code or temporary folder.');
+      }
+      const snapshot = await stat(canonical);
+      if (!snapshot.isFile() || snapshot.size === 0 || snapshot.size > MAX_BYTES.video) {
+        throw new Error('This file is empty, too large, or unavailable.');
+      }
+      const handle = await open(canonical, OPEN_ASSET);
+      try {
+        const opened = await handle.stat();
+        if (!sameFile(snapshot, opened) || canonical !== await realpath(canonical)) {
+          throw new Error('The file changed while opening. Try again.');
+        }
+        const header = Buffer.alloc(Math.min(opened.size, 8192));
+        const { bytesRead } = await handle.read(header, 0, header.length, 0);
+        const media = identify(canonical, header.subarray(0, bytesRead));
+        if (!media) throw new Error('This file type cannot be previewed.');
+        if (opened.size > MAX_BYTES[media.kind]) throw new Error('This file is too large to preview.');
+        const { dev, ino, size, ctimeMs } = opened;
+        return { name, asset: { ...media, path: canonical, dev, ino, size, ctimeMs } };
+      } finally {
+        await handle.close();
+      }
+    } catch (error) {
+      const message = (error as NodeJS.ErrnoException).code ? 'This file cannot be opened.' : (error as Error).message;
+      throw new Error(`${name}: ${message}`);
+    }
+  }
+
+  async serve(id: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const origin = request.headers.origin;
+    if (origin && !UI_ORIGIN.test(origin)) { response.writeHead(403).end(); return; }
+    if (origin) {
+      response.setHeader('Access-Control-Allow-Origin', origin);
+      response.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length, Content-Encoding');
+    }
+    response.setHeader('Vary', 'Origin');
+    if (request.method === 'OPTIONS') {
+      response.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, HEAD', 'Access-Control-Allow-Headers': 'Range' }).end();
+      return;
+    }
+    if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405).end(); return; }
+    const asset = this.#assets.get(id);
+    if (!asset || asset.expires <= Date.now()) { response.writeHead(404).end(); return; }
+    const range = request.headers.range && asset.kind !== 'document' ? requestedRange(request.headers.range, asset.size) : undefined;
+    if (request.headers.range && asset.kind !== 'document' && !range) {
+      response.writeHead(416, { 'Content-Range': `bytes */${asset.size}` }).end();
+      return;
+    }
+    try {
+      const handle = await open(asset.path, OPEN_ASSET);
+      try {
+        const file = await handle.stat();
+        if (!file.isFile() || !sameFile(file, asset)) {
+          response.writeHead(404).end();
+          return;
+        }
+        if (asset.kind === 'document') {
+          await serveWordDocument(handle, asset, request.method, response);
+          return;
+        }
+        const start = range?.start ?? 0;
+        const end = range?.end ?? (asset.size - 1);
+        const headers: Record<string, string | number> = {
+          'Content-Type': asset.mime,
+          'Content-Length': end - start + 1,
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'no-referrer',
+          'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+        };
+        if (asset.kind === 'html' || asset.mime === 'image/svg+xml') headers['Content-Disposition'] = 'attachment';
+        if (range) headers['Content-Range'] = `bytes ${start}-${end}/${asset.size}`;
+        response.writeHead(range ? 206 : 200, headers);
+        if (request.method === 'HEAD') response.end();
+        else await pipeline(handle.createReadStream({ start, end, autoClose: false }), response);
+      } finally {
+        await handle.close();
+      }
+    } catch {
+      if (response.destroyed) return;
+      if (response.headersSent) response.destroy();
+      else response.writeHead(404).end();
+    }
+  }
+}
+
+async function serveWordDocument(handle: Awaited<ReturnType<typeof open>>, asset: Asset, method: string, response: ServerResponse): Promise<void> {
+  const contents = Buffer.alloc(asset.size);
+  const { bytesRead } = await handle.read(contents, 0, contents.length, 0);
+  if (bytesRead !== contents.length || !sameFile(await handle.stat(), asset)) {
+    response.writeHead(404).end();
+    return;
+  }
+  const controller = new AbortController();
+  function cancel(): void { controller.abort(); }
+  response.once('close', cancel);
+  try {
+    const html = await renderWordPreview(contents, controller.signal);
+    if (response.destroyed) return;
+    response.writeHead(200, {
+      'Content-Type': asset.mime,
+      'Content-Length': html.length,
+      'Content-Disposition': 'attachment',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+    });
+    response.end(method === 'HEAD' ? undefined : html);
+  } finally {
+    response.off('close', cancel);
+  }
+}
+
+function socketUnavailable(path: string): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    const peer = createConnection(path);
+    peer.setTimeout(500);
+    peer.once('connect', () => { peer.destroy(); resolve(false); });
+    peer.once('timeout', () => { peer.destroy(); resolve(false); });
+    peer.once('error', (error: NodeJS.ErrnoException) => {
+      resolve(error.code === 'ECONNREFUSED' || error.code === 'ENOENT');
+    });
+  });
+}
+
+async function prepareSocket(path: string): Promise<void> {
+  const folder = lstatSync(dirname(path));
+  const uid = process.getuid?.();
+  if (!folder.isDirectory() || folder.uid !== uid || (folder.mode & 0o077)) {
+    throw new Error('Joy preview requires a private control directory.');
+  }
+  const current = lstatSync(path, { throwIfNoEntry: false });
+  if (!current) return;
+  if (!current.isSocket() || current.uid !== uid || !await socketUnavailable(path)) {
+    throw new Error('Joy preview control is already in use.');
+  }
+  const after = lstatSync(path, { throwIfNoEntry: false });
+  if (!after) return;
+  if (current.ino !== after.ino || current.dev !== after.dev) throw new Error('Joy preview control is already in use.');
+  unlinkSync(path);
+}
+
+export async function startPreviewControl(path: string, registry: PreviewRegistry, publish: (preview: PreviewGallery) => void, claim?: (origin: unknown) => PreviewAnswer | undefined): Promise<{ close: () => Promise<void> }> {
+  await prepareSocket(path);
+  const connections = new Set<Socket>();
+  const server = createServer(function connect(peer): void {
+    connections.add(peer);
+    peer.setTimeout(3000, () => peer.destroy());
+    peer.once('error', () => peer.destroy());
+    peer.once('close', () => connections.delete(peer));
+    let request = Buffer.alloc(0);
+    function reply(body: unknown): void { if (!peer.destroyed) peer.end(`${JSON.stringify(body)}\n`); }
+    peer.on('data', function receive(chunk: Buffer): void {
+      if (request.length + chunk.length > MAX_REQUEST_BYTES) {
+        peer.removeListener('data', receive);
+        reply({ ok: false, error: 'Preview request is too large.' });
+        return;
+      }
+      request = Buffer.concat([request, chunk]);
+      const end = request.indexOf(10);
+      if (end < 0) return;
+      peer.removeListener('data', receive);
+      if (end !== request.length - 1) { reply({ ok: false, error: 'Send one preview request at a time.' }); return; }
+      void (async (): Promise<void> => {
+        try {
+          const command: unknown = JSON.parse(request.subarray(0, end).toString('utf8'));
+          const extras = command && typeof command === 'object' ? Object.keys(command).filter((key) => !('files' in command && key === 'origin')) : [];
+          if (!command || typeof command !== 'object' || extras.length !== 1) {
+            throw new Error('Expected a list of files or a selection ID.');
+          }
+          if ('selection' in command && typeof command.selection === 'string' && PREVIEW_ID.test(command.selection)) {
+            reply({ ok: true, ...registry.selection(command.selection), ...(registry.delivers(command.selection) ? { delivers: true } : {}) });
+            return;
+          }
+          if (!('files' in command) || !Array.isArray(command.files)) {
+            throw new Error('Expected a list of files.');
+          }
+          const answer = 'origin' in command ? claim?.(command.origin) : undefined;
+          const preview = await registry.open(command.files, answer);
+          if (peer.destroyed) return;
+          publish(preview);
+          reply({ ok: true, id: preview.id, ...('origin' in command ? { delivers: registry.delivers(preview.id) } : {}) });
+        } catch (error) {
+          reply({ ok: false, error: error instanceof SyntaxError ? 'Invalid preview request.' : (error as Error).message });
+        }
+      })();
+    });
+  });
+  server.maxConnections = 16;
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(path, () => { server.removeListener('error', reject); resolve(); });
+  });
+  try { chmodSync(path, 0o600); }
+  catch (error) { server.close(); throw error; }
+  let closing: Promise<void> | undefined;
+  return {
+    close(): Promise<void> {
+      closing ??= new Promise<void>((resolve) => {
+        connections.forEach(peer => peer.destroy());
+        server.close(() => resolve());
+      });
+      return closing;
+    },
+  };
+}

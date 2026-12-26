@@ -1,0 +1,68 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { SpaceShortcut, SpaceShortcutState } from '../web/src/voice/spaceKeys.ts';
+import type { AppIcon, City } from '../core/settings.ts';
+import type { AwakeDuration } from '../web/src/awake.ts';
+import type { Microphones, Permission, Permissions } from '../web/src/permissions.ts';
+import type { Conditions } from '../web/src/weather/conditions.ts';
+import type { TerminalMetrics } from '../web/src/terminals/terminalMetrics.ts';
+import { isJoyPage } from './desktopPolicy.ts';
+
+function arg(name: string): string {
+  const hit = process.argv.find(function m(a) { return a.startsWith(`--${name}=`); });
+  return hit ? hit.slice(name.length + 3) : '';
+}
+
+function listen<T>(channel: string, fn: (value: T) => void): () => void {
+  const handler = function handler(_event: unknown, value: T): void { fn(value); };
+  ipcRenderer.on(channel, handler);
+  return function off(): void { ipcRenderer.removeListener(channel, handler); };
+}
+
+const joy = {
+  port: Number(arg('joy-port')),
+  token: arg('joy-token'),
+  pathForDroppedFile: function pathForDroppedFile(file: File): string { return webUtils.getPathForFile(file); },
+  conditions: function conditions(): Promise<Conditions | undefined> { return ipcRenderer.invoke('weather-conditions'); },
+  onConditions: function onConditions(fn: (conditions: Conditions) => void): () => void { return listen('weather-conditions', fn); },
+  setCity: function setCity(city: City | null): void { ipcRenderer.send('weather-city', city); },
+  searchCities: function searchCities(name: string): Promise<City[] | undefined> { return ipcRenderer.invoke('city-search', name); },
+  terminalMetrics: function terminalMetrics(): Promise<TerminalMetrics | undefined> { return ipcRenderer.invoke('terminal-metrics'); },
+  onFullScreen: function onFullScreen(fn: (full: boolean) => void): () => void {
+    let awaitingInitial = true;
+    const off = listen<boolean>('window-full-screen', function changed(full) { awaitingInitial = false; fn(full); });
+    void ipcRenderer.invoke('window-full-screen').then(function initial(full: unknown): void {
+      if (awaitingInitial && typeof full === 'boolean') fn(full);
+    }, () => undefined);
+    return function stop(): void { awaitingInitial = false; off(); };
+  },
+  onTerminalClose: function onTerminalClose(fn: (scope: 'one' | 'all') => void): () => void { return listen('terminal-close', fn); },
+  permissions: function permissions(): Promise<Permissions | undefined> { return ipcRenderer.invoke('permissions'); },
+  fixPermission: function fixPermission(name: Permission): Promise<Permissions | undefined> { return ipcRenderer.invoke('permission-fix', name); },
+  setIcon: function setIcon(name: AppIcon): void { ipcRenderer.send('app-icon', name); },
+  quit: function quit(): void { ipcRenderer.send('main-quit'); },
+  findFiles: function findFiles(cwd: string, paths: string[]): Promise<(string | undefined)[]> { return ipcRenderer.invoke('find-files', cwd, paths); },
+  openFile: function openFile(path: string, line?: number, column?: number): void { ipcRenderer.send('open-file', path, line, column); },
+};
+
+const awake = {
+  state: function state(): Promise<unknown> { return ipcRenderer.invoke('awake-state'); },
+  set: function set(duration: AwakeDuration | null, onlyWhileActive?: boolean): void { ipcRenderer.send('awake-set', duration, onlyWhileActive); },
+  onState: function onState(fn: (state: unknown) => void): () => void { return listen('awake-state', fn); },
+};
+
+const ear = {
+  start: function start(id: string): void { ipcRenderer.send('ear-start', id); },
+  stop: function stop(id: string): void { ipcRenderer.send('ear-stop', id); },
+  on: function on(fn: (line: unknown) => void): () => void { return listen('ear', fn); },
+  microphones: function microphones(): Promise<Microphones | undefined> { return ipcRenderer.invoke('microphones'); },
+  setMicrophone: function setMicrophone(id: string | null): void { ipcRenderer.send('ear-microphone', id); },
+  spaceState: function spaceState(): Promise<SpaceShortcutState> { return ipcRenderer.invoke('ear-space-state'); },
+  onSpaceState: function onSpaceState(fn: (state: SpaceShortcutState) => void): () => void { return listen('ear-space-state', fn); },
+  onSpaceShortcut: function onSpaceShortcut(fn: (gesture: SpaceShortcut) => void): () => void { return listen('ear-space-shortcut', fn); },
+};
+
+if (process.isMainFrame && isJoyPage(location.href, arg('joy-ui-origin'))) {
+  contextBridge.exposeInMainWorld('joy', joy);
+  contextBridge.exposeInMainWorld('joyAwake', awake);
+  contextBridge.exposeInMainWorld('joyEar', ear);
+}

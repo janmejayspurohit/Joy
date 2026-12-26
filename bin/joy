@@ -1,0 +1,13 @@
+#!/bin/zsh -f
+# usage: joy [restart [core|window] | stop]
+exe="${JOY_EXEC:-${0:A:h:h:h:h}/MacOS/Joy}"
+app="${0:A:h:h}"
+case "$*" in
+  '') command=() ;;
+  restart|'restart core') command=(--joy-command=restart-core) ;;
+  'restart window') command=(--joy-command=restart-window) ;;
+  stop) command=(--joy-command=stop) ;;
+  *) echo 'usage: joy [restart [core|window] | stop]' >&2; exit 2 ;;
+esac
+if (( ! $#command )) && [[ -z "$JOY_EXEC" ]]; then exec /usr/bin/open "${app:h:h:h}"; fi
+exec "$exe" "$app" $command

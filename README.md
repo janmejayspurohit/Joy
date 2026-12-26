@@ -1,0 +1,47 @@
+# Joy
+
+A macOS terminal with split panes, on-device dictation, live system graphs, weather, visual previews and a stay-awake control.
+
+Runs on Apple silicon with macOS 26 or later.
+
+## Install
+
+Open `Joy.dmg` and drag Joy to Applications. Joy is signed with a personal certificate, so the first time macOS blocks it, allow it in System Settings → Privacy & Security → Open Anyway.
+
+## Build
+
+Needs Node.js 24.22 or later and the Xcode command line tools.
+
+```sh
+npm ci
+npm test
+npm run dev                             # run from source, with its data in ~/.joy-dev
+JOY_SIGN_ID="Joy Signing" npm run package   # dist/Joy.app and dist/Joy.dmg
+npm run update                          # package, then restart the open Joy into it. Terminals keep running.
+```
+
+Without `JOY_SIGN_ID` the app gets an ad hoc signature, and macOS asks for the microphone and location again after every build.
+
+## The `joy` command
+
+Available in every Joy terminal.
+
+| Command | Effect |
+| --- | --- |
+| `joy restart` | Restart Core. Terminals keep running. |
+| `joy restart window` | Restart everything but the terminals, which keep running. |
+| `joy stop` | Quit Joy and end every terminal. |
+
+## How it fits together
+
+| Part | Role |
+| --- | --- |
+| `shell/` | The app itself: window, permissions, dictation, weather. Starts the other two. |
+| `core/` | Settings and previews, and the link between the window and the terminals |
+| `ptyd/` | Owns the shells. A separate process, so they survive window and Core restarts. |
+| `web/` | The interface |
+| `ear/` | Swift helpers for speech and location |
+
+Data lives in `~/.joy`: `joy.db` holds the settings and `logs/` the logs.
+
+Weather data by [Open-Meteo](https://open-meteo.com/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

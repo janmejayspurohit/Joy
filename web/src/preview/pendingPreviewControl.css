@@ -1,0 +1,36 @@
+.pending-preview-control {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  -webkit-app-region: no-drag;
+}
+
+.sidebar:not([data-open]) .pending-preview-control {
+  align-self: center;
+  --icon-button-width: min(30px, 100%);
+}
+
+.pending-preview-control:focus-visible {
+  outline-offset: -2px;
+}
+
+.pending-preview-count {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  min-inline-size: 14px;
+  min-block-size: 14px;
+  padding-inline: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--plane);
+  font: 700 9px/1 var(--mono);
+}
+
+.app-utility .pending-preview-count {
+  position: static;
+  margin-inline-start: auto;
+  padding-inline: 4px;
+}

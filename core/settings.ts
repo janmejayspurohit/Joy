@@ -1,0 +1,56 @@
+import { DatabaseSync } from 'node:sqlite';
+import { privateDbFiles } from './paths.ts';
+
+export type AppIcon = 'sharingan' | 'rasengan';
+
+export type TerminalColors = { background: string; foreground: string; cursor: string; selection: string; ansi: string[] };
+
+export type City = { name: string; latitude: number; longitude: number };
+
+export type Microphone = { id: string; name: string };
+
+export type Settings = {
+  mode: 'system' | 'dark' | 'light';
+  theme: string;
+  accent: string;
+  terminalFont: string;
+  terminalFontSize: number;
+  terminalColors: string;
+  customTerminalColors?: TerminalColors;
+  icon: AppIcon;
+  openFullScreen: boolean;
+  city: City | null;
+  microphone: Microphone | null;
+};
+
+const DEFAULTS: Settings = { mode: 'system', theme: 'graphite', accent: 'electric', terminalFont: 'ptmono', terminalFontSize: 13, terminalColors: 'joy', icon: 'sharingan', openFullScreen: true, city: null, microphone: null };
+
+export class SettingsStore {
+  #db: DatabaseSync;
+  #value: Settings;
+
+  constructor(path: string) {
+    privateDbFiles(path, true);
+    this.#db = new DatabaseSync(path);
+    this.#db.exec('PRAGMA journal_mode=WAL');
+    this.#db.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    privateDbFiles(path);
+    const saved = this.#db.prepare("SELECT v FROM kv WHERE k = 'settings'").get();
+    this.#value = { ...DEFAULTS, ...(JSON.parse(String(saved?.v ?? '{}')) as Partial<Settings>) };
+  }
+
+  get(): Settings {
+    return this.#value;
+  }
+
+  update(patch: Partial<Settings>): Settings {
+    const next = { ...this.#value, ...patch };
+    this.#db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('settings', ?)").run(JSON.stringify(next));
+    this.#value = next;
+    return next;
+  }
+
+  close(): void {
+    this.#db.close();
+  }
+}
