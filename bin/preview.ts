@@ -25,6 +25,7 @@ async function openPreview(paths) {
   const note = response.delivers ? console.log : console.error;
   note(`Preview opened in Joy. Preview ID: ${response.id}`);
   if (response.delivers) {
+    if (response.plan) console.log('To show a new version of this plan, change the same file and run joy-preview on it again.');
     console.log('Joy will send you the answer as a new message on Submit. End your turn; do not wait.');
     return;
   }

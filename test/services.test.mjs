@@ -54,6 +54,29 @@ app.dock?.hide();
 ensureDirs();
 app.setPath('userData', join(process.env.JOY_HOME, 'browser'));
 registerUiScheme();
+async function openWindow() {
+  serveUi(join(process.env.APP_DIR, 'web'));
+  ipcMain.handle('terminal-metrics', readTerminalMetrics);
+  const services = new Services(process.env.APP_DIR);
+  const { port, token } = await services.start();
+  const { webContents } = new BrowserWindow({ show: false, width: 1560, height: 980, webPreferences: {
+    preload: join(process.env.APP_DIR, 'preload.cjs'), contextIsolation: true, sandbox: true,
+    additionalArguments: ['--joy-ui-origin=joy://app', '--joy-port=' + port, '--joy-token=' + token],
+  } });
+  webContents.on('console-message', ({ level, message }) => { if (level === 'error') console.error(message); });
+  await webContents.loadURL('joy://app/');
+  return { services, webContents };
+}
+// Reads and clicks what the window shows, and what each chat was sent.
+function driver(webContents) {
+  const page = (code) => webContents.executeJavaScript(code);
+  return {
+    page,
+    texts: (selector) => page('[...document.querySelectorAll(' + JSON.stringify(selector) + ')].map((e) => e.textContent)'),
+    click: (selector) => until(() => page('(() => { const e = document.querySelector(' + JSON.stringify(selector) + '); e?.click(); return Boolean(e); })()')),
+    heard: (name) => { try { return readFileSync(join(process.env.JOY_HOME, name + '.heard'), 'utf8').trim().split('\\n'); } catch { return []; } },
+  };
+}
 function scenario(steps) {
   app.whenReady().then(steps).catch((error) => { result.error = String(error?.stack ?? error); }).finally(() => {
     writeFileSync(join(process.env.JOY_HOME, 'result.json'), JSON.stringify(result));
@@ -94,16 +117,7 @@ scenario(async () => {
 
 const WINDOW = `
 scenario(async () => {
-  serveUi(join(process.env.APP_DIR, 'web'));
-  ipcMain.handle('terminal-metrics', readTerminalMetrics);
-  const services = new Services(process.env.APP_DIR);
-  const { port, token } = await services.start();
-  const { webContents } = new BrowserWindow({ show: false, width: 1560, height: 980, webPreferences: {
-    preload: join(process.env.APP_DIR, 'preload.cjs'), contextIsolation: true, sandbox: true,
-    additionalArguments: ['--joy-ui-origin=joy://app', '--joy-port=' + port, '--joy-token=' + token],
-  } });
-  webContents.on('console-message', ({ level, message }) => { if (level === 'error') console.error(message); });
-  await webContents.loadURL('joy://app/');
+  const { services, webContents } = await openWindow();
   const count = (selector) => webContents.executeJavaScript('document.querySelectorAll(' + JSON.stringify(selector) + ').length');
   await until(async () => await count('.term-pane') && (await terminals()).length).catch(() => undefined);
   result.graphs = await count('.terminal-metric canvas');
@@ -136,20 +150,8 @@ scenario(async () => {
 // Two chats side by side each open a preview. One is answered twice, and the other chat ends.
 const PREVIEWS = `
 scenario(async () => {
-  serveUi(join(process.env.APP_DIR, 'web'));
-  ipcMain.handle('terminal-metrics', readTerminalMetrics);
-  const services = new Services(process.env.APP_DIR);
-  const { port, token } = await services.start();
-  const { webContents } = new BrowserWindow({ show: false, width: 1560, height: 980, webPreferences: {
-    preload: join(process.env.APP_DIR, 'preload.cjs'), contextIsolation: true, sandbox: true,
-    additionalArguments: ['--joy-ui-origin=joy://app', '--joy-port=' + port, '--joy-token=' + token],
-  } });
-  webContents.on('console-message', ({ level, message }) => { if (level === 'error') console.error(message); });
-  await webContents.loadURL('joy://app/');
-  const page = (code) => webContents.executeJavaScript(code);
-  const texts = (selector) => page('[...document.querySelectorAll(' + JSON.stringify(selector) + ')].map((e) => e.textContent)');
-  const click = (selector) => until(() => page('(() => { const e = document.querySelector(' + JSON.stringify(selector) + '); e?.click(); return Boolean(e); })()'));
-  const heard = (name) => { try { return readFileSync(join(process.env.JOY_HOME, name + '.heard'), 'utf8').trim().split('\\n'); } catch { return []; } };
+  const { services, webContents } = await openWindow();
+  const { page, texts, click, heard } = driver(webContents);
   await until(async () => (await terminals()).length === 1 && (await texts('.term-pane')).length === 1);
   const [left] = await terminals();
   await page("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', metaKey: true, bubbles: true }))");
@@ -196,19 +198,86 @@ scenario(async () => {
 });
 `;
 
+// A chat shows its plan beside its terminal. It is commented on, revised, commented on again and approved.
+const PLAN = `
+scenario(async () => {
+  const { services, webContents } = await openWindow();
+  const { page, texts, click, heard } = driver(webContents);
+  const message = async (count) => { await until(async () => heard('plan').length === count); return heard('plan')[count - 1].replace(/preview [0-9a-f]{8}/, 'preview ID'); };
+  const write = async (field, words) => {
+    await until(() => page("document.querySelector('" + field + " textarea')?.readOnly === false"));
+    await page("document.querySelector('" + field + " textarea').focus()");
+    await webContents.insertText(words);
+  };
+  const submit = () => click('.plan .plan-actions > .primary:not(:disabled)');
+  await until(async () => (await terminals()).length === 1 && (await texts('.term-pane')).length === 1);
+  const [id] = await terminals();
+  await terminals({ op: 'write', id, data: process.env.CHAT + ' plan\\r' });
+  await until(async () => (await texts('.plan [data-line]')).length === 4);
+  const side = () => page("(() => { const [plan, panes, rail] = ['.plan', '.term-panes', '.sidebar'].map((s) => document.querySelector(s).getBoundingClientRect()); return [Math.abs(plan.left - panes.right) < 1, Math.abs(plan.right - rail.left) < 1]; })()");
+  await until(async () => (await side()).every(Boolean));
+  result.beside = await texts('.plan > header > :is(h2, small)');
+  // The header and the buttons are what the pointer finds there, not the terminals behind them.
+  result.onTop = await page("['.plan h2', '.plan .preview-close', '.plan-actions > .primary'].every((s) => { const { left, top, width, height } = document.querySelector(s).getBoundingClientRect(); return document.elementFromPoint(left + width / 2, top + height / 2)?.closest('.plan'); })");
+  result.keepsFocus = await page("Boolean(document.activeElement.closest('.term-pane'))");
+  result.lines = await texts('.plan [data-line]');
+
+  await page("(() => { const words = document.querySelector('[data-line=\\"1\\"]').firstChild; document.getSelection().setBaseAndExtent(words, 7, words, 19); })()");
+  await click('.plan-select');
+  await write('.plan-comment', 'Make it 30.');
+  webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
+  await until(async () => (await texts('.plan-comment-text'))[0] === 'Make it 30.');
+  result.marked = await page("[...CSS.highlights.get('plan-comment')].map(String)");
+  await write('.plan > footer', 'Keep it short.');
+  result.waiting = await texts('.plan output');
+  await submit();
+  result.first = await message(1);
+
+  await until(async () => (await texts('.plan header small'))[0] === 'Version 2');
+  result.changed = await until(async () => { const changed = await texts('.plan-line[data-changed] [data-line]'); return changed.length && changed; });
+  result.stays = await page("document.querySelector('.plan-comment').previousElementSibling.querySelector('[data-line]').textContent");
+  await click('.plan-comment-text');
+  await write('.plan-comment', ' Or 40.');
+  await submit();
+  result.second = await message(2);
+  await click('.plan .preview-close');
+  await until(async () => !(await texts('.plan')).length);
+  await click('.preview-control');
+  await until(async () => (await texts('.preview-card')).length === 1);
+  await click('.preview-card');
+  result.kept = await until(async () => { const kept = await texts('.plan .plan-comment-text'); return kept.length && kept; });
+  await click('.plan-actions > button:not(.primary):not(:disabled)');
+  result.approved = await message(3);
+  await until(async () => !(await texts('.plan')).length);
+  services.stop({ keepTerminals: false });
+  await wait(300);
+});
+`;
+
 // Stands in for Claude: keeps a session file, opens a preview and notes every message it is sent.
+// The one named plan opens a plan, and a new version of it after the first comments.
 const CHAT = `
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 const name = process.argv[2];
-const session = '00000000-0000-4000-8000-00000000000' + (name === 'left' ? 1 : 2);
+const session = '00000000-0000-4000-8000-00000000000' + (name === 'right' ? 2 : 1);
 const started = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(process.pid)], { encoding: 'utf8', env: { LC_ALL: 'C', TZ: 'UTC' } }).trim();
 writeFileSync(join(process.env.CLAUDE_CONFIG_DIR, 'sessions', process.pid + '.json'), JSON.stringify({ pid: process.pid, sessionId: session, kind: 'interactive', procStart: started, status: 'idle' }));
-spawnSync(join(process.env.APP_DIR, 'bin', 'joy-preview'), [1, 2].map((n) => join(process.env.PICTURES, name + '-' + n + '.svg')), { env: { ...process.env, CLAUDE_CODE_SESSION_ID: session }, stdio: 'inherit' });
+const plan = join(process.env.PICTURES, 'plan.md');
+const files = name === 'plan' ? [plan] : [1, 2].map((n) => join(process.env.PICTURES, name + '-' + n + '.svg'));
+const show = () => spawnSync(join(process.env.APP_DIR, 'bin', 'joy-preview'), files, { env: { ...process.env, CLAUDE_CODE_SESSION_ID: session }, stdio: 'inherit' });
+show();
 process.stdout.write('\\x1b[?2004h');
-createInterface({ input: process.stdin }).on('line', (line) => appendFileSync(join(process.env.JOY_HOME, name + '.heard'), line.replace(/\\x1b\\[20[01]~/g, '') + '\\n'));
+let revised = name !== 'plan';
+createInterface({ input: process.stdin }).on('line', (line) => {
+  appendFileSync(join(process.env.JOY_HOME, name + '.heard'), line.replace(/\\x1b\\[20[01]~/g, '') + '\\n');
+  if (revised) return;
+  revised = true;
+  writeFileSync(plan, readFileSync(plan, 'utf8').replace('20', '30'));
+  show();
+});
 `;
 
 // Like Claude Code, it draws its frame once and then only what changes, until the terminal's size changes.
@@ -299,15 +368,20 @@ test('the built window draws its graphs, a full-screen program is whole again af
   assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true, linesMoveUp: true }, errors);
 });
 
-test('previews from two panes stay with their chats, and every answer reaches the chat that asked', { timeout: 40000 }, async (t) => {
-  await buildApp();
+function chatFolder(t) {
   const folder = mkdtempSync('/tmp/joy-chats-');
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   mkdirSync(join(folder, 'sessions'));
   symlinkSync(process.execPath, join(folder, 'claude'));
   writeFileSync(join(folder, 'chat.mjs'), CHAT);
+  return { folder, env: { CLAUDE_CONFIG_DIR: folder, PICTURES: folder, CHAT: `${folder}/claude ${folder}/chat.mjs` } };
+}
+
+test('previews from two panes stay with their chats, and every answer reaches the chat that asked', { timeout: 40000 }, async (t) => {
+  await buildApp();
+  const { folder, env } = chatFolder(t);
   for (const name of ['left-1', 'left-2', 'right-1', 'right-2']) writeFileSync(join(folder, `${name}.svg`), '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" />');
-  const { result, errors } = await runInElectron(t, PREVIEWS, { CLAUDE_CONFIG_DIR: folder, PICTURES: folder, CHAT: `${folder}/claude ${folder}/chat.mjs` });
+  const { result, errors } = await runInElectron(t, PREVIEWS, env);
   assert.deepEqual(result, {
     asked: ['Preview from Pane 1 · ~'],
     panes: [['0%', 'Pane 1', 'left-1.svg and 1 more', 'Waiting'], ['50%', 'This pane', 'right-1.svg and 1 more', 'New']],
@@ -315,6 +389,23 @@ test('previews from two panes stay with their chats, and every answer reaches th
     heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg.'], []],
     left: ['left-1.svg and 1 more'],
     size: [70, 70], emptyIsSmall: true,
+  }, errors);
+});
+
+test('a plan opens beside its chat, takes comments, shows the next version in place and is approved', { timeout: 40000 }, async (t) => {
+  await buildApp();
+  const { folder, env } = chatFolder(t);
+  writeFileSync(join(folder, 'plan.md'), '# Second listener\n\n1. Record 20 sentences\n2. Try **three** listeners\n\nThen pick the best one.\n');
+  const { result, errors } = await runInElectron(t, PLAN, env);
+  assert.deepEqual(result, {
+    beside: ['Plan from this chat · ~'], onTop: true, keepsFocus: true,
+    lines: ['Second listener', 'Record 20 sentences', 'Try three listeners', 'Then pick the best one.'],
+    marked: ['20 sentences'], waiting: ['2 comments to submit'],
+    first: 'My comments on your plan (Joy preview ID): On “20 sentences”: Make it 30. Keep it short.',
+    changed: ['Record 30 sentences'], stays: 'Record 30 sentences',
+    second: 'My comments on your plan (Joy preview ID): On “Record 30 sentences”, instead of “Make it 30.”: Make it 30. Or 40.',
+    kept: ['Make it 30. Or 40.'],
+    approved: 'I approve your plan (Joy preview ID). Go ahead.',
   }, errors);
 });
 

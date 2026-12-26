@@ -13,6 +13,7 @@ export type Snapshot = {
   home: string;
   settings: Settings | undefined;
   previews: PreviewGallery[];
+  // The first file of a preview that just opened. A new version of a plan has a new file.
   previewNotice: string | undefined;
   ptys: PtyInfo[];
   ptyListReady: boolean;
@@ -118,7 +119,7 @@ class CoreClient {
       return;
     }
     if (m.t === 'preview') {
-      this.#set({ previews: readPreviews(m.previews), previewNotice: readPreview(m.preview)?.id });
+      this.#set({ previews: readPreviews(m.previews), previewNotice: readPreview(m.preview)?.files[0].id });
       return;
     }
     if (m.t === 'preview.select.result' && typeof m.request === 'string') {

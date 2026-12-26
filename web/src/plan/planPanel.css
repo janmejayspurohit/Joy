@@ -1,0 +1,90 @@
+.main { --plan-width: clamp(22rem, 38%, 40rem); position: relative; overflow: hidden; }
+.main:has(> .plan) .term-panes { margin-inline-end: var(--plan-width); }
+.main:has(> .plan) .terms > .term-tabs { right: var(--plan-width); }
+/* It lies over the terminals' column, which makes room for it. */
+.plan {
+  z-index: 1;
+  grid-area: 1 / 1;
+  justify-self: end;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  inline-size: var(--plan-width);
+  min-block-size: 0;
+  margin-block-start: var(--terminal-status-height);
+  border: solid var(--grid);
+  border-width: 1px 0 0 1px;
+  border-inline-start-color: color-mix(in srgb, var(--accent) 45%, var(--grid));
+  background: var(--plane);
+  -webkit-app-region: no-drag;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plan { animation: plan-in 0.28s var(--ease); }
+  @keyframes plan-in { from { transform: translateX(100%); } }
+}
+.plan > header { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 22px; border-block-end: 1px solid var(--grid); }
+.plan > header > h2 { min-inline-size: 0; margin: 0; overflow: hidden; color: var(--ink-2); font: 500 12.5px var(--sans); text-overflow: ellipsis; white-space: nowrap; }
+.plan > header > small { flex: none; padding: 1px 9px; border: 1px solid var(--grid); border-radius: 999px; }
+.plan > header > .preview-close { margin-inline-start: auto; }
+
+.plan-page { position: relative; padding: 12px 14px 28px; overflow-y: auto; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+.plan-page.md :is(p, h1, h2, h3, h4, h5, h6, pre, table) { flex: 1; min-inline-size: 0; margin: 0; }
+.plan-page.md h1 { font-size: 22px; }
+.plan-page.md h2 { font-size: 16.5px; }
+.plan-page.md :is(ul, ol) { margin: 0; padding-inline-start: 22px; list-style: none; }
+.plan-page.md li { position: relative; margin: 0; }
+.plan-page.md li::before { position: absolute; inset-inline-start: -14px; content: ''; }
+.plan-page.md ul > li:not(.task-list-item)::before { inset-block-start: 12px; inline-size: 5px; block-size: 5px; border-radius: 50%; background: var(--accent); }
+.plan-page.md ol > li::before {
+  inset: 5px auto auto -21px;
+  inline-size: 19px;
+  block-size: 19px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  content: counter(list-item);
+  font: 600 11px / 19px var(--display);
+  text-align: center;
+}
+.plan-page.md li.task-list-item { margin: 0; }
+
+.plan-line { position: relative; display: flex; gap: 6px; padding: 3px 6px 3px 8px; border-radius: var(--r-sm); color: color-mix(in srgb, var(--ink) 86%, transparent); }
+.plan-line :is(strong, h1, h2, h3, h4, h5, h6) { color: var(--ink); }
+.plan-line:has(> h1) { margin-block-end: 6px; }
+.plan-line:has(> :is(h2, h3, h4, h5, h6)) { margin-block-start: 14px; }
+.plan-line:has(> :is(p, pre, table)) + .plan-line:has(> :is(p, pre, table)) { margin-block-start: 6px; }
+.plan-line:hover { background: var(--raised); }
+.plan-line > small { flex: none; color: var(--good); font-size: 11px; line-height: 22px; user-select: none; }
+.plan-line[data-changed] { background: color-mix(in srgb, var(--good) 10%, transparent); box-shadow: inset 2px 0 var(--good); }
+.plan-line > button { flex: none; inline-size: 26px; min-block-size: 22px; block-size: 22px; padding: 0; border-color: transparent; background: none; color: var(--accent); opacity: 0; }
+.plan-line:hover > button, .plan-line > button:focus-visible { opacity: 1; }
+::highlight(plan-comment) { background-color: color-mix(in srgb, var(--accent) 22%, transparent); text-decoration: underline 2px var(--accent); }
+
+.plan-select { position: absolute; z-index: 1; translate: 0 calc(-100% - 6px); border-color: var(--accent); box-shadow: var(--glow); }
+.plan-select > svg { color: var(--accent); }
+
+.plan-comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 5px 6px 8px 8px;
+  padding: 7px 8px 7px 11px;
+  border: 1px solid var(--grid);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  user-select: none;
+}
+.plan-comment[data-writing] { border-color: var(--accent); box-shadow: 0 0 20px -8px var(--accent); }
+.plan-comment > .spoken-field { flex: 1; }
+.plan-comment > button { flex: none; }
+.plan-comment > .plan-comment-text { flex: 1; min-inline-size: 0; min-block-size: 0; justify-content: flex-start; padding: 0; border: 0; border-radius: 0; background: none; text-align: start; white-space: pre-wrap; cursor: text; }
+.plan-comment > .plan-comment-delete { inline-size: 22px; min-block-size: 22px; padding: 0; border-color: transparent; background: none; color: var(--ink-2); font-size: 16px; }
+.plan-comment > small { color: var(--ink-3); font-size: 11px; line-height: 22px; }
+.plan-comment > small[data-edited] { color: var(--warn); }
+
+.plan > footer { display: grid; gap: 8px; padding: 10px 12px; border-block-start: 1px solid var(--grid); }
+.plan > footer > .spoken-field { padding: 5px 7px 5px 14px; border: 1px solid var(--grid); border-radius: var(--r-md); }
+.plan > footer > .spoken-field:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--grid)); }
+.plan > footer > p { margin: 0; font-size: 12px; }
+.plan-actions { display: flex; align-items: center; gap: 8px; }
+.plan-actions > output { flex: 1; color: var(--ink-2); font-size: 12px; }

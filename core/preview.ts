@@ -9,7 +9,7 @@ import { basename, dirname, extname, isAbsolute, join, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { UI_ORIGIN } from './origin.ts';
 import { identifyPreviewDocument, MAX_DOCX_BYTES, MAX_MARKDOWN_BYTES, renderWordPreview, type PreviewDocumentKind } from './previewDocuments.ts';
-import { MAX_IMAGE_BYTES, MAX_IMAGES } from './previewLimits.ts';
+import { isPlan, MAX_IMAGE_BYTES, MAX_IMAGES } from './previewLimits.ts';
 
 export type PreviewKind = 'image' | 'animation' | 'pdf' | 'video' | 'html' | PreviewDocumentKind;
 export type PreviewFile = { id: string; name: string; kind: PreviewKind };
@@ -17,7 +17,7 @@ export type PreviewResult =
   | { status: 'selected'; files: { position: number; name: string }[]; feedback?: string; images?: string[] }
   | { status: 'feedback'; feedback: string; images?: string[] };
 export type PreviewSelection = { status: 'pending' | 'unavailable' } | PreviewResult;
-export type PreviewGallery = { id: string; files: PreviewFile[]; opened: number; terminal?: string; seen?: true; answer?: PreviewResult };
+export type PreviewGallery = { id: string; files: PreviewFile[]; opened: number; version?: number; terminal?: string; seen?: true; answer?: PreviewResult };
 export type PreviewAnswer = (result: PreviewResult, gallery: PreviewGallery) => void | Promise<void>;
 // Who opened a preview: the process that runs the chat, the terminal it runs in, and how to send it the answer.
 export type PreviewOwner = { pid?: number; terminal?: string; answer?: PreviewAnswer };
@@ -41,7 +41,7 @@ type AnswerListener = (selection: PreviewSelection) => void;
 const MAX_FILES = 12;
 const MAX_PREVIEWS = 100;
 const MAX_REQUEST_BYTES = 32 * 1024;
-const MAX_FEEDBACK_LENGTH = 2000;
+const MAX_FEEDBACK_LENGTH = 20_000;
 const MAX_CONNECTIONS = 2 * MAX_PREVIEWS;
 // For a preview whose chat is unknown. Any other lasts as long as its chat.
 const MAX_ASSET_AGE_MS = 12 * 60 * 60_000;
@@ -300,12 +300,26 @@ export class PreviewRegistry {
       this.#assets.set(id, { ...asset, expires });
       return { id, name, kind: asset.kind };
     });
-    const result = { id: randomUUID(), files: gallery, opened: Date.now(), ...(terminal ? { terminal } : {}) };
-    this.#previews.set(result.id, { gallery: result, expires, chat: pid, answer, waiting: new Set() });
+    const earlier = pid && isPlan(gallery) ? this.#earlierPlan(pid, items[0].asset.path) : undefined;
+    const result = {
+      id: earlier?.gallery.id ?? randomUUID(), files: gallery, opened: Date.now(),
+      ...(earlier ? { version: (earlier.gallery.version ?? 1) + 1 } : {}), ...(terminal ? { terminal } : {}),
+    };
+    if (earlier) {
+      this.#assets.delete(earlier.gallery.files[0].id);
+      this.#previews.delete(result.id);
+    }
+    this.#previews.set(result.id, { gallery: result, expires, chat: pid, answer, waiting: earlier?.waiting ?? new Set() });
     if (pid) this.#watch(pid);
     if (this.#previews.size > MAX_PREVIEWS) this.#remove([this.#oldest()]);
     this.#scheduleExpiry();
     return result;
+  }
+
+  // The same file opened again by the same chat is a new version of its plan.
+  #earlierPlan(chat: number, path: string): Preview | undefined {
+    return [...this.#previews.values()].find((preview) => preview.chat === chat && isPlan(preview.gallery.files)
+      && this.#assets.get(preview.gallery.files[0].id)?.path === path);
   }
 
   #oldest(): Preview {
@@ -507,7 +521,7 @@ export async function startPreviewControl(path: string, registry: PreviewRegistr
           const preview = await registry.open(command.files, owner);
           if (peer.destroyed) return;
           publish(preview);
-          reply({ ok: true, id: preview.id, ...(registry.delivers(preview.id) ? { delivers: true } : {}) });
+          reply({ ok: true, id: preview.id, ...(registry.delivers(preview.id) ? { delivers: true } : {}), ...(isPlan(preview.files) ? { plan: true } : {}) });
         } catch (error) {
           reply({ ok: false, error: error instanceof SyntaxError ? 'Invalid preview request.' : (error as Error).message });
         }

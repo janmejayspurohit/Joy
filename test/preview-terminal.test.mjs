@@ -97,6 +97,22 @@ test('the chat that ran joy-preview is found, with its terminal, and gets each a
   ]);
 });
 
+test('comments sent on a plan while Claude works all arrive, and approving says so', async t => {
+  process.env.JOY_HOME = await folder(t);
+  const { previewOwner } = await import('../core/previewTerminal.ts');
+  const { claude, typed, state } = await claudeChat(t);
+  await state('busy');
+  const { answer } = await previewOwner({ pid: 42, session: { provider: 'claude', id: session }, terminal: 'left' }, claude);
+  const plan = { id: session, files: [{ id: 'file', name: 'plan.md', kind: 'markdown' }], opened: 0 };
+  const comments = { status: 'feedback', feedback: 'On “Step 1”: Shorter.' };
+  answer(comments, plan);
+  answer({ status: 'selected', files: [{ position: 1, name: 'plan.md' }], feedback: 'On “Step 2”: Skip it.' }, { ...plan, answer: comments });
+  await state('idle');
+  await until(() => typed.length);
+  assert.deepEqual(typed.map(([, text]) => text), ['\x1b[200~My comments on your plan (Joy preview 00000000): On “Step 1”: Shorter. '
+    + 'I approve your plan (Joy preview 00000000). Go ahead. On “Step 2”: Skip it.\x1b[201~']);
+});
+
 test('a Codex answer goes to its exact thread after joy-preview has exited, and a failure is reported', async t => {
   const home = await folder(t);
   process.env.JOY_HOME = home;

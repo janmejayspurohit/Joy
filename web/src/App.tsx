@@ -1,7 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react';
+import { isPlan } from '../../core/previewLimits.ts';
+import type { PreviewGallery as PreviewGalleryData } from '../../core/preview.ts';
 import { core, useCore, type PtyInfo } from './client.ts';
 import { terminalTypeface } from './fonts.ts';
 import type { SettingsTab } from './settings/Settings.tsx';
+import type { PlanReview } from './plan/planComments.ts';
 import type { PreviewDraft } from './preview/PreviewGallery.tsx';
 import { PreviewHistory } from './preview/PreviewHistory.tsx';
 import { Sidebar } from './Sidebar.tsx';
@@ -17,6 +20,7 @@ const TERMINAL_RESTORE_SETTLE_MS = 3000;
 const SIDEBAR_KEY = 'joy.side';
 const HISTORY = 'history';
 const PreviewGallery = lazy(() => import('./preview/PreviewGallery.tsx').then(({ PreviewGallery }) => ({ default: PreviewGallery })));
+const PlanPanel = lazy(() => import('./plan/PlanPanel.tsx').then(({ PlanPanel }) => ({ default: PlanPanel })));
 
 function previewMediaUrl(id: string): string { return core.previewMediaUrl(id); }
 
@@ -29,7 +33,9 @@ function preventFileNavigation(event: DragEvent): void {
 export function App(): ReactElement {
   const snap = useCore();
   const [previewTarget, setPreviewTarget] = useState<string>();
+  const [planTarget, setPlanTarget] = useState<string>();
   const previewDrafts = useRef(new Map<string, PreviewDraft>());
+  const planReviews = useRef(new Map<string, PlanReview>());
   const handledPreviewNotice = useRef<string>(undefined);
   const [SettingsDialog, setSettingsDialog] = useState<typeof import('./settings/Settings.tsx').Settings>();
   const [settingsTab, setSettingsTab] = useState<SettingsTab>();
@@ -51,15 +57,14 @@ export function App(): ReactElement {
 
   useEffect(function connect() { core.connect(); }, []);
   useEffect(function openAfterDictation() {
-    const id = snap.previewNotice;
-    if (!id || id === handledPreviewNotice.current) return undefined;
+    const notice = snap.previewNotice;
+    if (!notice || notice === handledPreviewNotice.current) return undefined;
     function open(): void {
-      handledPreviewNotice.current = id;
-      setPreviewTarget((current) => {
-        if (!snap.previews.some(preview => preview.id === id)) return current;
-        if (current === HISTORY || snap.previews.some(preview => preview.id === current)) return current;
-        return id;
-      });
+      handledPreviewNotice.current = notice;
+      const opened = snap.previews.find(({ files }) => files[0].id === notice);
+      if (!opened) return;
+      const setTarget = isPlan(opened.files) ? setPlanTarget : setPreviewTarget;
+      setTarget((current) => current === HISTORY || snap.previews.some(({ id }) => id === current) ? current : opened.id);
     }
     function recording(): boolean {
       return document.querySelector('.term-dictation-status') !== null;
@@ -77,9 +82,8 @@ export function App(): ReactElement {
     return function cancel(): void { observer.disconnect(); };
   }, [snap.previewNotice, snap.previews]);
   useEffect(function prunePreviewDrafts() {
-    const drafts = previewDrafts.current;
-    drafts.forEach((_draft, id) => {
-      if (!snap.previews.some(preview => preview.id === id)) drafts.delete(id);
+    [previewDrafts.current, planReviews.current].forEach((drafts) => {
+      [...drafts.keys()].filter((id) => !snap.previews.some((preview) => preview.id === id)).forEach((id) => drafts.delete(id));
     });
   }, [snap.previews]);
   useEffect(function watchNativeFullScreen() { return window.joy?.onFullScreen?.(setNativeFull); }, []);
@@ -241,10 +245,24 @@ export function App(): ReactElement {
 
   const nativeWindow = Boolean(window.joy) && !nativeFull;
   const visiblePreview = snap.previews.find(preview => preview.id === previewTarget);
-  const unseenPreview = visiblePreview && !visiblePreview.seen ? visiblePreview.id : undefined;
-  useEffect(function markSeen() { if (unseenPreview) core.send({ t: 'preview.seen', id: unseenPreview }); }, [unseenPreview]);
-  const panes = previewTarget ? readPanes(snap.ptys, snap.home) : undefined;
-  const asked = visiblePreview?.terminal && snap.ptys.length > 1 ? panes?.names.get(visiblePreview.terminal) : undefined;
+  const visiblePlan = snap.previews.find(({ id }) => id === planTarget);
+  const looking = previewTarget ? visiblePreview : visiblePlan;
+  const unseenPreview = looking && !looking.seen ? looking.files[0].id : undefined;
+  const lookingAt = looking?.id;
+  useEffect(function markSeen() { if (unseenPreview) core.send({ t: 'preview.seen', id: lookingAt }); }, [unseenPreview, lookingAt]);
+  const panes = previewTarget || visiblePlan ? readPanes(snap.ptys, snap.home) : undefined;
+
+  function askingPane(preview: PreviewGalleryData): string | undefined {
+    const pane = preview.terminal ? panes?.names.get(preview.terminal) : undefined;
+    return pane && `${snap.ptys.length > 1 ? `Pane ${pane.number}` : 'this chat'} · ${pane.folder}`;
+  }
+
+  function openPreview(id: string): void {
+    const plan = snap.previews.some((preview) => preview.id === id && isPlan(preview.files));
+    setPreviewTarget(plan ? undefined : id);
+    if (plan) setPlanTarget(id);
+  }
+
   return (
     <div className="app" data-native-window={nativeWindow ? '' : undefined} onDragOver={preventFileNavigation} onDrop={preventFileNavigation}>
       {nativeWindow && <div className="window-grip" aria-hidden="true" />}
@@ -254,13 +272,17 @@ export function App(): ReactElement {
         <Sidebar open={sidebarOpen} toggle={toggleSidebar} connected={snap.connected} conditions={conditions}
           freshPreviews={snap.previews.filter(({ seen }) => !seen).length} openPreviews={() => setPreviewTarget(HISTORY)}
           settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} />
+        {visiblePlan && <Suspense fallback={null}>
+          <PlanPanel key={visiblePlan.id} plan={visiblePlan} from={askingPane(visiblePlan) ?? 'this chat'} reviews={planReviews.current} mediaUrl={previewMediaUrl}
+            onSubmit={(fileIds, feedback) => core.confirmPreview(visiblePlan.id, fileIds, feedback, [])} onClose={() => setPlanTarget(undefined)} />
+        </Suspense>}
       </main>
       {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} initialTab={settingsTab} onClose={() => setSettingsDialog(undefined)} />}
       {previewTarget === HISTORY && panes && (
-        <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={setPreviewTarget} onClose={() => setPreviewTarget(undefined)} />
+        <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={openPreview} onClose={() => setPreviewTarget(undefined)} />
       )}
       {visiblePreview && <Suspense fallback={null}>
-        <PreviewGallery preview={visiblePreview} from={asked && `Pane ${asked.number} · ${asked.folder}`} mediaUrl={previewMediaUrl} initialDraft={previewDrafts.current.get(visiblePreview.id)}
+        <PreviewGallery preview={visiblePreview} from={snap.ptys.length > 1 ? askingPane(visiblePreview) : undefined} mediaUrl={previewMediaUrl} initialDraft={previewDrafts.current.get(visiblePreview.id)}
           onClose={(draft) => {
             if (draft) previewDrafts.current.set(visiblePreview.id, draft);
             else previewDrafts.current.delete(visiblePreview.id);

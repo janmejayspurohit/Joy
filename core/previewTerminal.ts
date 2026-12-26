@@ -1,8 +1,10 @@
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { processSnapshot } from '../ptyd/assistantSessions.ts';
 import { readAssistantSession, type AssistantSession } from '../ptyd/sessionIdentity.ts';
 import type { ClaudeMessages } from './claudeMessages.ts';
 import type { PreviewAnswer, PreviewGallery, PreviewOwner, PreviewResult } from './preview.ts';
+import { isPlan } from './previewLimits.ts';
 import { findTerminal } from './terminalSessions.ts';
 
 type SendToCodex = (thread: string, text: string) => Promise<void>;
@@ -21,7 +23,15 @@ function queueCodexPreview(thread: string, text: string): Promise<void> {
   });
 }
 
-function answerText(result: PreviewResult, { id, answer: earlier }: PreviewGallery): string {
+function planText({ status, feedback }: PreviewResult, { id, answer: earlier }: PreviewGallery): string {
+  const plan = `your plan (Joy preview ${id.slice(0, 8)})`;
+  const comments = earlier ? 'My new comments on' : 'My comments on';
+  return [status === 'selected' ? `I approve ${plan}. Go ahead.` : `${comments} ${plan}:`, feedback].filter(Boolean).join('\n');
+}
+
+function answerText(result: PreviewResult, gallery: PreviewGallery): string {
+  if (isPlan(gallery.files)) return planText(result, gallery);
+  const { id, answer: earlier } = gallery;
   const preview = `Joy preview ${id.slice(0, 8)}`;
   return [
     earlier ? `My new answer to your ${preview}, instead of my last one:` : `My answer to your ${preview}:`,
@@ -47,7 +57,11 @@ export async function previewOwner({ pid, session, terminal }: Chat, claude: Cla
   let answer: PreviewAnswer | undefined;
   if (session?.provider === 'codex') answer = (result, gallery) => sendToCodex(session.id, answerText(result, gallery));
   if (session?.provider === 'claude' && pid && terminal && await claude.canReach(pid)) {
-    answer = (result, gallery) => claude.send({ pid, terminal }, gallery.id, answerText(result, gallery));
+    answer = (result, gallery) => {
+      // Later comments on a plan add to the earlier ones. A later answer to anything else replaces the one before.
+      const message = isPlan(gallery.files) ? randomUUID() : gallery.id;
+      claude.send({ pid, terminal }, message, answerText(result, gallery));
+    };
   }
   return { pid, terminal, answer };
 }

@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import type { PreviewGallery } from '../../../core/preview.ts';
-import { PictureIcon } from '../icons.tsx';
+import { isPlan } from '../../../core/previewLimits.ts';
+import { PictureIcon, PlanIcon } from '../icons.tsx';
 import { paneIds, paneRects, type Rect } from '../terminals/layout.ts';
 import type { readPanes } from '../terminals/paneNames.ts';
 import { CloseButton } from './CloseButton.tsx';
@@ -12,8 +13,9 @@ type Props = Omit<CardProps, 'preview'> & { previews: PreviewGallery[]; panes: R
 const MAX_PICTURES = 3;
 const WHOLE_WINDOW = { x: 0, y: 0, w: 1, h: 1 };
 
-function status({ answer, seen }: PreviewGallery): { label: string; title?: string } {
+function status({ files, answer, seen }: PreviewGallery): { label: string; title?: string } {
   if (!answer) return { label: seen ? 'Waiting' : 'New' };
+  if (isPlan(files)) return answer.status === 'selected' ? { label: '✓', title: 'You approved this plan' } : { label: 'Sent', title: 'You sent comments' };
   return { label: '✓', title: answer.status === 'selected' ? `You picked ${answer.files.map(({ name }) => name).join(', ')}` : 'You answered' };
 }
 
@@ -22,9 +24,10 @@ function PreviewCard({ preview, mediaUrl, onOpen }: CardProps): ReactElement {
   const name = files.length > 1 ? `${files[0].name} and ${files.length - 1} more` : files[0].name;
   const pictures = files.filter(({ kind }) => kind === 'image').slice(0, MAX_PICTURES);
   const { label, title } = status(preview);
+  const placeholder = isPlan(files) ? <PlanIcon /> : <PictureIcon />;
   return <button type="button" className="preview-card" data-status={label} title={title ? `${name}. ${title}` : name} onClick={() => onOpen(id)}>
     <span className="preview-card-picture">
-      {pictures.length ? pictures.map((file) => <img key={file.id} src={mediaUrl(file.id)} alt="" loading="lazy" decoding="async" />) : <PictureIcon />}
+      {pictures.length ? pictures.map((file) => <img key={file.id} src={mediaUrl(file.id)} alt="" loading="lazy" decoding="async" />) : placeholder}
     </span>
     <span className="preview-card-name">{name}</span>
     <time>{new Date(opened).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>

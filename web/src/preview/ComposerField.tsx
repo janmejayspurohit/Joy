@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
+import { textOffset, textPlace } from '../textPlaces.ts';
 
 export function readDraft(field: HTMLElement): string {
   // Chromium keeps one extra newline after a trailing line break so the caret has somewhere to sit.
@@ -12,25 +13,12 @@ export function caretRange(field: HTMLElement): { start: number; end: number } {
     return { start: end, end };
   }
   const range = selection.getRangeAt(0);
-  const before = document.createRange();
-  before.selectNodeContents(field);
-  before.setEnd(range.startContainer, range.startOffset);
-  const start = before.toString().length;
+  const start = textOffset(field, range.startContainer, range.startOffset);
   return { start, end: start + range.toString().length };
 }
 
 function placeCaret(field: HTMLElement, offset: number): void {
-  const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
-  let left = offset;
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const length = node.textContent?.length ?? 0;
-    if (left <= length) {
-      window.getSelection()?.collapse(node, left);
-      return;
-    }
-    left -= length;
-  }
-  window.getSelection()?.collapse(field, field.childNodes.length);
+  window.getSelection()?.collapse(...textPlace(field, offset));
 }
 
 type Props = {

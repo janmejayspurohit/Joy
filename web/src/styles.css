@@ -90,15 +90,15 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .app[data-native-window] { --window-controls-width: 110px; --window-controls-height: 36px; position: relative; }
 .window-grip { -webkit-app-region: drag; position: absolute; z-index: 7; inset: 0 auto auto 0; width: var(--window-controls-width); height: var(--window-controls-height); }
 .app[data-native-window] > .banner { padding-inline-start: var(--window-controls-width); min-height: var(--window-controls-height); }
-.app[data-native-window]:not(:has(> .banner)) .terms[data-status-bar] { --terminal-status-height: var(--window-controls-height); }
+.app[data-native-window]:not(:has(> .banner)) .main { --terminal-status-height: var(--window-controls-height); }
 .app[data-native-window]:not(:has(> .banner)) .terminal-status { padding-inline-start: var(--window-controls-width); }
 .app[data-native-window]:not(:has(> .banner)) .terms:not([data-status-bar]) { padding-block-start: var(--window-controls-height); }
 .app[data-native-window]:not(:has(> .banner)) .terms:not([data-status-bar]) > .term-tabs { top: var(--window-controls-height); }
 .banner { display: flex; gap: 12px; align-items: center; padding: 8px 16px; background: color-mix(in srgb, var(--bad) 14%, var(--surface)); border-bottom: 1px solid var(--grid); }
-.main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 41px; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.main { --terminal-status-height: 28px; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 41px; grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .main[data-sidebar-open] { grid-template-columns: minmax(0, 1fr) 232px; }
 
-.sidebar { --utility-rail-width: 41px; --icon-button-width: 34px; --sidebar-padding: 4px; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 10px var(--sidebar-padding); border-left: 1px solid transparent; background: color-mix(in srgb, var(--surface) 55%, var(--plane)); }
+.sidebar { grid-area: 1 / 2; --utility-rail-width: 41px; --icon-button-width: 34px; --sidebar-padding: 4px; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 10px var(--sidebar-padding); border-left: 1px solid transparent; background: color-mix(in srgb, var(--surface) 55%, var(--plane)); }
 .sidebar[data-open] { --sidebar-padding: 8px; border-left-color: var(--grid); }
 button.side-toggle { flex: none; align-self: center; width: 32px; height: 32px; min-height: 32px; padding: 0; }
 .sidebar[data-open] button.side-toggle { align-self: flex-start; }
@@ -165,7 +165,7 @@ button.stayup-warning { display: grid; place-items: center; width: var(--icon-bu
 }
 
 /* The tab bar floats over the terminal so hiding it never resizes the running program. */
-.terms { --terminal-top-inset: 6px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; background: var(--sunken); }
+.terms { grid-area: 1 / 1; --terminal-top-inset: 6px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; background: var(--sunken); }
 .terms > .term-tabs { position: absolute; z-index: 4; top: 0; left: 0; right: 0; background: var(--sunken); opacity: 0; clip-path: inset(0 0 calc(100% - var(--terminal-top-inset))); }
 .terms > .term-tabs:hover, .terms > .term-tabs:has(:focus-visible) { opacity: 1; clip-path: none; }
 .term-tabs { display: flex; gap: 6px; align-items: center; padding: 3px 8px; border-bottom: 1px solid var(--grid); overflow-x: auto; }

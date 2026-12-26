@@ -1,5 +1,4 @@
 .terms[data-status-bar] {
-  --terminal-status-height: 28px;
   grid-template-rows: var(--terminal-status-height) minmax(0, 1fr);
   container-type: inline-size;
 }

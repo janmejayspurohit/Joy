@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type ReactElement } from 'react';
-import ReactMarkdown, { type Components } from 'react-markdown';
+import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CloseButton } from './CloseButton.tsx';
+import { MARKDOWN_COMPONENTS } from './markdown.tsx';
 import { PreviewFeedbackComposer } from './PreviewFeedbackComposer.tsx';
 import { MAX_IMAGE_BYTES, MAX_IMAGES } from '../../../core/previewLimits.ts';
 import './previewGallery.css';
@@ -31,10 +32,6 @@ const kinds: Record<VisualFile['kind'], string> = {
 };
 
 const HTML_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'";
-const MARKDOWN_COMPONENTS: Components = {
-  a({ children }) { return <span>{children}</span>; },
-  img({ alt }) { return <span>{alt}</span>; },
-};
 const HTML_ESCAPE = 'joy.visual-preview.escape';
 const HTML_KEYS = `addEventListener('keydown', (event) => {
   if (!event.isTrusted || event.defaultPrevented || event.key !== 'Escape' || event.isComposing || event.repeat) return;

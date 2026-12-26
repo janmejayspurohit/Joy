@@ -84,6 +84,32 @@ test('previews keep their own answers when another opens, and one that was looke
   assert.equal(secondAnswer.mock.callCount(), 0);
 });
 
+test('a plan opened again by its chat becomes its next version, in the same place', async t => {
+  const { home, registry } = await fixture(t);
+  const [chat, other] = [1, 2].map(() => spawn('/bin/sleep', ['30']));
+  t.after(() => { chat.kill(); other.kill(); });
+  const [plan, notes] = ['plan.md', 'notes.md'].map(name => join(home, name));
+  await Promise.all([plan, notes].map(file => writeFile(file, '# Plan')));
+  const answer = t.mock.fn();
+  const first = await registry.open([plan], { pid: chat.pid, answer });
+  assert.equal(first.version, undefined);
+  assert.equal(await registry.select(first.id, [], 'Make it shorter.'), true);
+
+  await writeFile(plan, '# Shorter plan');
+  const second = await registry.open([plan], { pid: chat.pid, answer });
+  assert.deepEqual([second.id, second.version, second.answer, second.seen], [first.id, 2, undefined, undefined]);
+  assert.deepEqual(registry.all(), [second]);
+  assert.equal(await registry.select(first.id, [first.files[0].id]), false, 'the version it replaced cannot be approved');
+  assert.equal(await registry.select(first.id, [second.files[0].id]), true);
+
+  const others = [
+    await registry.open([plan], { pid: other.pid, answer }), await registry.open([notes], { pid: chat.pid, answer }),
+    await registry.open([plan, notes], { pid: chat.pid, answer }), await registry.open([plan], { answer }),
+  ];
+  assert.equal(new Set([first, ...others].map(({ id }) => id)).size, 5);
+  assert.equal((await registry.open([plan], { pid: chat.pid, answer })).version, 3);
+});
+
 test('a chat that ends takes only its own previews with it', async t => {
   const { files, registry } = await fixture(t);
   const [ending, staying] = ['ending', 'staying'].map(() => spawn('/bin/sleep', ['30']));
