@@ -102,6 +102,7 @@
   border-block: 1px solid var(--grid);
 }
 .visual-preview-option {
+  position: relative;
   display: flex;
   flex: 0 0 12rem;
   min-inline-size: 0;
@@ -136,6 +137,16 @@
   color: var(--ink);
   cursor: pointer;
 }
+.visual-preview-picked {
+  position: absolute;
+  inset: -7px auto auto 10px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--plane);
+  font-size: 10px;
+  font-weight: 700;
+}
 .visual-preview-select-all {
   display: flex;
   align-items: center;
@@ -156,6 +167,14 @@
   cursor: inherit;
 }
 :is(.visual-preview-mark, .visual-preview-select-all):has(:disabled) { opacity: 0.6; cursor: default; }
+.past-answers { max-block-size: 8rem; padding: 9px 16px; overflow-y: auto; background: var(--surface); font-size: 13px; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+.past-answers > h3 { margin: 0; color: var(--ink-2); font-size: 12px; }
+.past-answers > ol { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 6px 0 0; padding: 0; list-style: none; }
+.past-answers li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+.past-answers li:not(:first-child) { opacity: 0.6; }
+.past-answers time { color: var(--ink-3); font-size: 12px; }
+.past-answers p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.past-answers b { color: var(--accent); font-weight: 600; }
 .visual-preview-selection { display: flex; align-items: center; gap: 8px; justify-self: end; margin-inline-start: auto; }
 .visual-preview footer output { color: var(--ink-2); font-size: 12px; }
 .visual-preview button[aria-disabled="true"] { opacity: 0.45; cursor: default; }

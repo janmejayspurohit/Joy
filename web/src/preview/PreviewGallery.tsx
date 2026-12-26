@@ -3,12 +3,14 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CloseButton } from './CloseButton.tsx';
 import { MARKDOWN_COMPONENTS } from './markdown.tsx';
+import { PastAnswers } from './PastAnswers.tsx';
 import { PreviewFeedbackComposer } from './PreviewFeedbackComposer.tsx';
+import type { StoredAnswer } from '../../../core/preview.ts';
 import { MAX_IMAGE_BYTES, MAX_IMAGES } from '../../../core/previewLimits.ts';
 import './previewGallery.css';
 
 export type VisualFile = { id: string; name: string; kind: 'image' | 'animation' | 'pdf' | 'video' | 'html' | 'markdown' | 'document' };
-export type VisualPreview = { id: string; files: VisualFile[] };
+export type VisualPreview = { id: string; files: VisualFile[]; answers?: StoredAnswer[] };
 export type PreviewDraft = { index: number; selected: Set<string>; feedback: string; images: File[] };
 
 type GalleryProps = {
@@ -126,8 +128,8 @@ function PreviewMedia({ file, src, onClose }: { file: VisualFile; src: string; o
   }
 }
 
-function GalleryChoice({ file, src, current, selected, saving, onNavigate, onToggle }: {
-  file: VisualFile; src: string; current: boolean; selected: boolean; saving: boolean;
+function GalleryChoice({ file, src, current, selected, picked, saving, onNavigate, onToggle }: {
+  file: VisualFile; src: string; current: boolean; selected: boolean; picked: boolean; saving: boolean;
   onNavigate: () => void; onToggle: () => void;
 }): ReactElement {
   const option = useRef<HTMLDivElement>(null);
@@ -149,6 +151,7 @@ function GalleryChoice({ file, src, current, selected, saving, onNavigate, onTog
       <input type="checkbox" checked={selected} disabled={saving} onChange={onToggle} />
       <span className="sr-only">Select {file.name}</span>
     </label>
+    {picked && <span className="visual-preview-picked">You picked this</span>}
   </div>;
 }
 
@@ -168,6 +171,8 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
   const count = preview.files.length;
   const canSubmit = selected.size > 0 || images.length > 0 || Boolean(feedback.trim());
   const allSelected = selected.size === count;
+  const last = preview.answers?.[0].result;
+  const picks = last?.status === 'selected' ? last.files.map(({ position }) => position) : [];
 
   useLayoutEffect(function open() {
     const element = dialog.current;
@@ -301,7 +306,7 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
             onWheel={(event) => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY; }}>
             {preview.files.map((candidate, position) => (
               <GalleryChoice key={candidate.id} file={candidate} src={mediaUrl(candidate.id)}
-                current={position === index} selected={selected.has(candidate.id)} saving={saving}
+                current={position === index} selected={selected.has(candidate.id)} picked={picks.includes(position + 1)} saving={saving}
                 onNavigate={() => setIndex(position)} onToggle={() => toggleSelection(candidate.id)} />
             ))}
           </div>
@@ -312,6 +317,7 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
             <span>Select All</span>
           </label>
         </div>
+        {preview.answers && <PastAnswers answers={preview.answers} />}
         <footer>
           <div className="visual-preview-selection"><output aria-live="polite">{selected.size} selected</output></div>
           <PreviewFeedbackComposer value={feedback} onChange={changeFeedback}

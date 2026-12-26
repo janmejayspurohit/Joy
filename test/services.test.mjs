@@ -170,9 +170,11 @@ scenario(async () => {
   result.panes = await page("[...document.querySelectorAll('.preview-panes > section')].map((e) => [e.style.left, e.querySelector('h3').textContent.split(' · ')[0], e.querySelector('.preview-card-name').textContent, e.querySelector('.preview-card-status').textContent])");
   result.scrolls = await page("[...document.querySelectorAll('.preview-history, .preview-history *')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY)).length");
 
-  const answer = async (choice) => {
+  const answer = async (choice, words) => {
     await click('.preview-panes > section:first-child .preview-card');
     await click('.visual-preview-option:nth-child(' + choice + ') input');
+    await page("document.querySelector('.visual-preview [contenteditable]').focus()");
+    if (words) await webContents.insertText(words);
     await click('.visual-preview .send:not(:disabled)');
     await until(async () => !(await texts('.visual-preview')).length);
   };
@@ -180,9 +182,15 @@ scenario(async () => {
   await until(async () => heard('left').length === 1);
   await click('.preview-control');
   result.ticked = await page("document.querySelectorAll('.visual-preview input:checked').length");
-  await answer(2);
+  await answer(2, 'Make it bigger.');
   await until(async () => heard('left').length === 2);
   result.heard = [heard('left').map((line) => line.replace(/preview [0-9a-f]{8}/, 'preview ID')), heard('right').filter(Boolean)];
+
+  await click('.preview-control');
+  await click('.preview-panes > section:first-child .preview-card');
+  result.answered = [await until(async () => { const past = await texts('.past-answers p'); return past.length && past; }), await texts('.visual-preview-option:has(.visual-preview-picked) .visual-preview-choice-name')];
+  result.blank = await page("!document.querySelector('.visual-preview input:checked') && !document.querySelector('.visual-preview [contenteditable]').textContent");
+  await click('.visual-preview .preview-close');
 
   const size = () => page("(() => { const { width, height } = document.querySelector('.preview-history').getBoundingClientRect(); return [width / innerWidth, height / innerHeight].map((share) => Math.round(share * 100)); })()");
   await terminals({ op: 'close', id: right });
@@ -386,7 +394,8 @@ test('previews from two panes stay with their chats, and every answer reaches th
     asked: ['Preview from Pane 1 · ~'],
     panes: [['0%', 'Pane 1', 'left-1.svg and 1 more', 'Waiting'], ['50%', 'This pane', 'right-1.svg and 1 more', 'New']],
     scrolls: 0, ticked: 0,
-    heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg.'], []],
+    heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg. Make it bigger.'], []],
+    answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true,
     left: ['left-1.svg and 1 more'],
     size: [70, 70], emptyIsSmall: true,
   }, errors);

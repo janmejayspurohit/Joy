@@ -5,6 +5,7 @@ import { PictureIcon, PlanIcon } from '../icons.tsx';
 import { paneIds, paneRects, type Rect } from '../terminals/layout.ts';
 import type { readPanes } from '../terminals/paneNames.ts';
 import { CloseButton } from './CloseButton.tsx';
+import { shortTime } from './shortTime.ts';
 import './previewHistory.css';
 
 type CardProps = { preview: PreviewGallery; mediaUrl: (id: string) => string; onOpen: (id: string) => void };
@@ -13,7 +14,8 @@ type Props = Omit<CardProps, 'preview'> & { previews: PreviewGallery[]; panes: R
 const MAX_PICTURES = 3;
 const WHOLE_WINDOW = { x: 0, y: 0, w: 1, h: 1 };
 
-function status({ files, answer, seen }: PreviewGallery): { label: string; title?: string } {
+function status({ files, answers, seen }: PreviewGallery): { label: string; title?: string } {
+  const answer = answers?.[0].result;
   if (!answer) return { label: seen ? 'Waiting' : 'New' };
   if (isPlan(files)) return answer.status === 'selected' ? { label: '✓', title: 'You approved this plan' } : { label: 'Sent', title: 'You sent comments' };
   return { label: '✓', title: answer.status === 'selected' ? `You picked ${answer.files.map(({ name }) => name).join(', ')}` : 'You answered' };
@@ -30,7 +32,7 @@ function PreviewCard({ preview, mediaUrl, onOpen }: CardProps): ReactElement {
       {pictures.length ? pictures.map((file) => <img key={file.id} src={mediaUrl(file.id)} alt="" loading="lazy" decoding="async" />) : placeholder}
     </span>
     <span className="preview-card-name">{name}</span>
-    <time>{new Date(opened).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
+    <time>{shortTime(opened)}</time>
     <span className="preview-card-status">{label}</span>
   </button>;
 }
@@ -79,7 +81,7 @@ export function PreviewHistory({ previews, panes: { tabs, names, focused }, medi
     };
   }, []);
 
-  const ordered = [...previews.filter(({ answer }) => !answer), ...previews.filter(({ answer }) => answer)];
+  const ordered = [...previews.filter(({ answers }) => !answers), ...previews.filter(({ answers }) => answers)];
   const elsewhere = ordered.filter(({ terminal }) => !terminal || !names.has(terminal));
   const pages = tabs.map((tab) => ({ id: paneIds(tab)[0], panes: paneIds(tab), rects: paneRects(tab) }))
     .filter((page) => page.panes.includes(focused ?? '') || ordered.some(({ terminal }) => terminal && page.panes.includes(terminal)));

@@ -17,7 +17,9 @@ export type PreviewResult =
   | { status: 'selected'; files: { position: number; name: string }[]; feedback?: string; images?: string[] }
   | { status: 'feedback'; feedback: string; images?: string[] };
 export type PreviewSelection = { status: 'pending' | 'unavailable' } | PreviewResult;
-export type PreviewGallery = { id: string; files: PreviewFile[]; opened: number; version?: number; terminal?: string; seen?: true; answer?: PreviewResult };
+export type StoredAnswer = { time: number; result: PreviewResult };
+// Its answers are kept newest first.
+export type PreviewGallery = { id: string; files: PreviewFile[]; opened: number; version?: number; terminal?: string; seen?: true; answers?: StoredAnswer[] };
 export type PreviewAnswer = (result: PreviewResult, gallery: PreviewGallery) => void | Promise<void>;
 // Who opened a preview: the process that runs the chat, the terminal it runs in, and how to send it the answer.
 export type PreviewOwner = { pid?: number; terminal?: string; answer?: PreviewAnswer };
@@ -176,7 +178,7 @@ export class PreviewRegistry {
     this.#prune();
     const preview = this.#previews.get(id);
     if (!preview) return { status: 'unavailable' };
-    return preview.gallery.answer ?? { status: 'pending' };
+    return preview.gallery.answers?.[0].result ?? { status: 'pending' };
   }
 
   // Calls back once, when the preview has an answer or is gone.
@@ -220,7 +222,7 @@ export class PreviewRegistry {
         ? { status: 'selected', files, ...(feedback ? { feedback } : {}), ...attached }
         : { status: 'feedback', feedback, ...attached };
       await current.answer?.(result, current.gallery);
-      current.gallery = { ...current.gallery, seen: true, answer: result };
+      current.gallery = { ...current.gallery, seen: true, answers: [{ time: Date.now(), result }, ...current.gallery.answers ?? []] };
       this.#tell(current, result);
       return true;
     }).finally(() => {
@@ -324,7 +326,7 @@ export class PreviewRegistry {
 
   #oldest(): Preview {
     const previews = [...this.#previews.values()];
-    return previews.find(({ gallery }) => gallery.answer) ?? previews[0];
+    return previews.find(({ gallery }) => gallery.answers) ?? previews[0];
   }
 
   async #inspect(path: string, roots: string[]): Promise<{ name: string; asset: Omit<Asset, 'expires'> }> {

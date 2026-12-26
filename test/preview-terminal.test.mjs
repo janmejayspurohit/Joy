@@ -89,7 +89,7 @@ test('the chat that ran joy-preview is found, with its terminal, and gets each a
   const picked = { status: 'selected', files: [{ position: 1, name: 'choice.svg' }], feedback: 'Keep this one.' };
   answer(picked, gallery);
   await until(() => typed.length === 1);
-  answer({ status: 'feedback', feedback: 'No, bigger.' }, { ...gallery, answer: picked });
+  answer({ status: 'feedback', feedback: 'No, bigger.' }, { ...gallery, answers: [{ time: 0, result: picked }] });
   await until(() => typed.length === 2);
   assert.deepEqual(typed.map(([, text]) => text), [
     '\x1b[200~My answer to your Joy preview 00000000: I picked 1. choice.svg. Keep this one.\x1b[201~',
@@ -106,7 +106,7 @@ test('comments sent on a plan while Claude works all arrive, and approving says 
   const plan = { id: session, files: [{ id: 'file', name: 'plan.md', kind: 'markdown' }], opened: 0 };
   const comments = { status: 'feedback', feedback: 'On “Step 1”: Shorter.' };
   answer(comments, plan);
-  answer({ status: 'selected', files: [{ position: 1, name: 'plan.md' }], feedback: 'On “Step 2”: Skip it.' }, { ...plan, answer: comments });
+  answer({ status: 'selected', files: [{ position: 1, name: 'plan.md' }], feedback: 'On “Step 2”: Skip it.' }, { ...plan, answers: [{ time: 0, result: comments }] });
   await state('idle');
   await until(() => typed.length);
   assert.deepEqual(typed.map(([, text]) => text), ['\x1b[200~My comments on your plan (Joy preview 00000000): On “Step 1”: Shorter. '

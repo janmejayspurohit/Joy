@@ -59,13 +59,15 @@ test('an answered preview stays, and every new answer to it is delivered', async
   assert.equal(await registry.select(gallery.id, [second.id], '  Keep this one.  '), true);
   const picked = { status: 'selected', files: [{ position: 2, name: 'second.svg' }], feedback: 'Keep this one.' };
   assert.deepEqual(registry.selection(gallery.id), picked);
-  assert.deepEqual(registry.all(), [{ ...gallery, seen: true, answer: picked }]);
+  const [{ answers, ...rest }] = registry.all();
+  assert.deepEqual([rest, answers.map(({ result }) => result)], [{ ...gallery, seen: true }, [picked]]);
 
   assert.equal(await registry.select(gallery.id, [first.id]), true);
-  assert.deepEqual(answer.mock.calls.map(({ arguments: [result, { answer: earlier }] }) => [result, earlier]), [
+  assert.deepEqual(answer.mock.calls.map(({ arguments: [result, { answers: earlier }] }) => [result, earlier]), [
     [picked, undefined],
-    [{ status: 'selected', files: [{ position: 1, name: 'first.svg' }] }, picked],
+    [{ status: 'selected', files: [{ position: 1, name: 'first.svg' }] }, answers],
   ]);
+  assert.deepEqual(registry.all()[0].answers.map(({ result }) => result.files[0].name), ['first.svg', 'second.svg']);
 });
 
 test('previews keep their own answers when another opens, and one that was looked at stays unanswered', async t => {
@@ -97,7 +99,7 @@ test('a plan opened again by its chat becomes its next version, in the same plac
 
   await writeFile(plan, '# Shorter plan');
   const second = await registry.open([plan], { pid: chat.pid, answer });
-  assert.deepEqual([second.id, second.version, second.answer, second.seen], [first.id, 2, undefined, undefined]);
+  assert.deepEqual([second.id, second.version, second.answers, second.seen], [first.id, 2, undefined, undefined]);
   assert.deepEqual(registry.all(), [second]);
   assert.equal(await registry.select(first.id, [first.files[0].id]), false, 'the version it replaced cannot be approved');
   assert.equal(await registry.select(first.id, [second.files[0].id]), true);

@@ -121,7 +121,7 @@ export function PlanPanel({ plan, from, reviews, mediaUrl, onSubmit, onClose }: 
   const writing = comments.some(({ draft }) => draft !== undefined);
   const news = newsForClaude(review);
   const told = Boolean(review.noteSent) || comments.some(({ sent }) => sent);
-  const approved = plan.answer?.status === 'selected';
+  const approved = plan.answers?.[0].result.status === 'selected';
 
   useEffect(function keepReview() { reviews.set(plan.id, review); }, [plan.id, review, reviews]);
 

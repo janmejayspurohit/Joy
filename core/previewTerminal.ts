@@ -23,7 +23,7 @@ function queueCodexPreview(thread: string, text: string): Promise<void> {
   });
 }
 
-function planText({ status, feedback }: PreviewResult, { id, answer: earlier }: PreviewGallery): string {
+function planText({ status, feedback }: PreviewResult, { id, answers: earlier }: PreviewGallery): string {
   const plan = `your plan (Joy preview ${id.slice(0, 8)})`;
   const comments = earlier ? 'My new comments on' : 'My comments on';
   return [status === 'selected' ? `I approve ${plan}. Go ahead.` : `${comments} ${plan}:`, feedback].filter(Boolean).join('\n');
@@ -31,7 +31,7 @@ function planText({ status, feedback }: PreviewResult, { id, answer: earlier }: 
 
 function answerText(result: PreviewResult, gallery: PreviewGallery): string {
   if (isPlan(gallery.files)) return planText(result, gallery);
-  const { id, answer: earlier } = gallery;
+  const { id, answers: earlier } = gallery;
   const preview = `Joy preview ${id.slice(0, 8)}`;
   return [
     earlier ? `My new answer to your ${preview}, instead of my last one:` : `My answer to your ${preview}:`,
