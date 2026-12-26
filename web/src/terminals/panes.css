@@ -77,7 +77,8 @@
 .term-pane > .term-dictation-status[data-animate] {
   --veil: color-mix(in srgb, var(--plane) 65%, #07162e);
   container-type: size;
-  /* The glow's stops follow a bell curve, so it has no visible edge. */
+  /* The dictation screen's look is approved and locked by test/dictation-design.test.mjs.
+     The glow's stops follow a bell curve, so it has no visible edge. */
   background:
     radial-gradient(34% 40% at center,
       color-mix(in srgb, var(--accent) 11%, transparent),
