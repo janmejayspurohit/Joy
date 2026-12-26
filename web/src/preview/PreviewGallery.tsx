@@ -5,7 +5,7 @@ import { CloseButton } from './CloseButton.tsx';
 import { MARKDOWN_COMPONENTS } from './markdown.tsx';
 import { markCommentsSent, saveComments } from '../comments/comments.ts';
 import { PastAnswers } from './PastAnswers.tsx';
-import { newsFromPins, NO_PINS, picturesForNews, type Pins } from './pins.ts';
+import { newsFromPins, NO_PINS, picturesForNews, type PreviewComments } from './pins.ts';
 import { FRAME_SCRIPT, readFrameMessage } from './pinSpots.ts';
 import { PreviewPins } from './PreviewPins.tsx';
 import { PreviewFeedbackComposer } from './PreviewFeedbackComposer.tsx';
@@ -15,7 +15,7 @@ import './previewGallery.css';
 
 export type VisualFile = { id: string; name: string; kind: 'image' | 'animation' | 'pdf' | 'video' | 'html' | 'markdown' | 'document' };
 export type VisualPreview = { id: string; files: VisualFile[]; answers?: StoredAnswer[] };
-export type PreviewDraft = { index: number; selected: Set<string>; feedback: string; images: File[]; pins: Pins };
+export type PreviewDraft = { index: number; selected: Set<string>; feedback: string; images: File[]; pins: PreviewComments };
 export type PreviewReply = { fileIds: string[]; feedback?: string; images: Blob[]; comments: string[] };
 
 type GalleryProps = {

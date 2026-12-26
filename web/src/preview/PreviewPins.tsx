@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useState, type Dispatch, type ReactElement, type RefObject, type SetStateAction } from 'react';
-import { CommentCard } from '../comments/CommentCard.tsx';
 import { saveComments } from '../comments/comments.ts';
-import { nextNumber, type Pin, type Pins } from './pins.ts';
-import { findSpot, readFrameMessage, readMark, type Mark, type Place } from './pinSpots.ts';
-import './previewPins.css';
+import { Pins, samePlaces, type Place, type Places } from '../comments/Pins.tsx';
+import { nextNumber, type PreviewComments } from './pins.ts';
+import { findSpot, readFrameMessage, readMark, type Mark } from './pinSpots.ts';
 
 type Props = {
   // Holds the page. Pins go on whatever is marked data-pins in it.
   stage: RefObject<HTMLElement | null>;
   file: string;
-  pins: Pins;
-  setPins: Dispatch<SetStateAction<Pins>>;
+  pins: PreviewComments;
+  setPins: Dispatch<SetStateAction<PreviewComments>>;
 };
-type Places = ReadonlyMap<string, Place | undefined>;
 
 const PICTURE_TIMEOUT_MS = 500;
 
@@ -41,10 +39,6 @@ function windowOn(page: HTMLElement, stage: HTMLElement): DOMRect {
 
 function isInside({ left, top }: Place, box: DOMRect): boolean {
   return left >= box.left && left <= box.right && top >= box.top && top <= box.bottom;
-}
-
-function samePlaces(first: Places, second: Places): boolean {
-  return JSON.stringify([...first]) === JSON.stringify([...second]);
 }
 
 export function PreviewPins({ stage, file, pins, setPins }: Props): ReactElement {
@@ -88,7 +82,7 @@ export function PreviewPins({ stage, file, pins, setPins }: Props): ReactElement
     function click({ target, clientX: left, clientY: top }: MouseEvent): void {
       const page = findPage();
       if (!page || page instanceof HTMLIFrameElement || !(target instanceof Element) || !document.getSelection()?.isCollapsed) return;
-      if (target.closest('a, button, input, .preview-pins') || !isInside({ left, top }, windowOn(page, area))) return;
+      if (target.closest('a, button, input, .comment-pins') || !isInside({ left, top }, windowOn(page, area))) return;
       addPin(readMark(page, page.contains(target) ? target : page, { left, top }), page.dataset.pins);
     }
 
@@ -133,26 +127,10 @@ export function PreviewPins({ stage, file, pins, setPins }: Props): ReactElement
     });
   }, [placed, ready]);
 
-  function openPin(pin: Pin): void {
+  function openPin(id: string | undefined): void {
     setPins(saveComments);
-    setOpen(open === pin.id ? undefined : pin.id);
+    setOpen(id);
   }
 
-  const written = shown.find(({ id }) => id === open);
-  const place = written && places.get(written.id);
-  const area = stage.current;
-  return <div className="preview-pins">
-    {shown.map((pin) => {
-      const at = places.get(pin.id);
-      return at && <button key={pin.id} type="button" className="preview-pin" style={at} title={pin.text} aria-expanded={pin.id === open} onClick={() => openPin(pin)}>
-        <span className="sr-only">Comment </span>{pin.number}
-      </button>;
-    })}
-    {written && place && area && <div className="preview-pin-card" data-waiting={placed ? '' : undefined} style={{
-      ...(place.left > area.clientWidth / 2 ? { right: area.clientWidth - place.left + 8 } : { left: place.left + 32 }),
-      ...(place.top > area.clientHeight / 2 ? { bottom: area.clientHeight - place.top } : { top: Math.max(6, place.top - 26) }),
-    }}>
-      <CommentCard comment={written} onChange={setPins} onDone={() => setOpen(undefined)} />
-    </div>}
-  </div>;
+  return <Pins comments={shown} places={places} area={stage.current} open={open} waiting={Boolean(placed)} onOpen={openPin} onChange={setPins} />;
 }

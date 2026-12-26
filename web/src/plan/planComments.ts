@@ -1,7 +1,8 @@
 import { markCommentsSent, tellComment, tellRemoved, unsentComments, type Comment } from '../comments/comments.ts';
 import { changedLines, moveAnchor, quote, type Anchor } from './planLines.ts';
 
-export type PlanComment = Anchor & Comment;
+// Spot is where on the line the click was. Without one, the comment is about marked words.
+export type PlanComment = Anchor & Comment & { number: number; spot?: { x: number; y: number } };
 export type PlanReview = {
   // The version of the plan that is shown.
   file?: string;

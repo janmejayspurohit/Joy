@@ -1,6 +1,7 @@
+import type { Place } from '../comments/Pins.tsx';
+
 // A place in a page: an element, found by its position among its siblings from the root down, and how far across and down it.
 export type Spot = { path: number[]; x: number; y: number };
-export type Place = { left: number; top: number };
 // Where a click was: the spot to come back to, the words there, and how far across and down the whole page.
 export type Mark = { spot: Spot; words: string; share: { x: number; y: number } };
 type FrameMessage = { escape?: true; ready?: true; places?: [string, Place | undefined][]; mark?: Mark };

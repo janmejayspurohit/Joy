@@ -10,9 +10,9 @@ export type Pin = Comment & Mark & {
   picture?: Blob;
   shows?: ReadonlyMap<string, number>;
 };
-export type Pins = { comments: Pin[]; removed: string[] };
+export type PreviewComments = { comments: Pin[]; removed: string[] };
 
-export const NO_PINS: Pins = { comments: [], removed: [] };
+export const NO_PINS: PreviewComments = { comments: [], removed: [] };
 
 // A number that is still to be seen in a picture is not used again.
 export function nextNumber(pins: readonly Pin[]): number {
@@ -28,7 +28,7 @@ function where({ words, view, share }: Pin): string {
   return page + (words ? `“${words}”` : `${percent(share.x)} across and ${percent(share.y)} down`);
 }
 
-export function newsFromPins({ comments, removed }: Pins, files: readonly { id: string; name: string }[]): string[] {
+export function newsFromPins({ comments, removed }: PreviewComments, files: readonly { id: string; name: string }[]): string[] {
   const news = files.flatMap(({ id, name }) => unsentComments(comments.filter(({ file }) => file === id))
     .map((pin, index) => tellComment(`${index ? '' : `On ${name}, `}${pin.number} at ${where(pin)}`, pin)));
   return [...news, ...tellRemoved(removed)];

@@ -236,7 +236,30 @@ scenario(async () => {
   await click('.plan-select');
   await write('.comment-card', 'Make it 30.');
   webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
-  await until(async () => (await texts('.comment-text'))[0] === 'Make it 30.');
+  await until(async () => !(await texts('.comment-card')).length);
+  const place = (selector) => page("(() => { const { left, right, top, bottom } = document.querySelector('" + selector + "').getBoundingClientRect(); return { left, right, top, bottom }; })()");
+  // A click beside the last line drops a pin there. Without words, it goes away at the next click.
+  webContents.debugger.attach();
+  const press = async (x, y) => {
+    for (const type of ['mousePressed', 'mouseReleased']) await webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 });
+  };
+  const line = await place('[data-line="3"]');
+  await press(line.left + 200, line.top + 9);
+  await until(async () => (await texts('.comment-pin')).length === 2);
+  await wait(400);
+  const dropped = await place('.comment-pin:nth-child(2)');
+  result.dropsAtClick = Math.hypot(dropped.left - line.left - 200, dropped.bottom - line.top - 9) <= 2;
+  result.linesStay = (await place('[data-line="3"]')).top === line.top;
+  await press(line.left + 30, line.top + 9);
+  await until(async () => { const { left } = await place('.comment-pin:nth-child(2)'); return Math.abs(left - line.left - 30) <= 2; });
+  result.oneOpen = [(await texts('.comment-pin')).length, (await texts('.comment-card')).length];
+  await write('.comment-card', 'By when?');
+  webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
+  await until(async () => !(await texts('.comment-card')).length);
+  await wait(400);
+  // Saved, it waits after the words of its line.
+  const end = await page("(() => { const words = document.createRange(); words.selectNodeContents(document.querySelector('[data-line=\\"3\\"]')); return words.getBoundingClientRect().right; })()");
+  result.waitsAfterWords = Math.abs((await place('.comment-pin:nth-child(2)')).left - end - 8) <= 1;
   result.marked = await page("[...CSS.highlights.get('plan-comment')].map(String)");
   await write('.plan > footer', 'Keep it short.');
   result.waiting = await texts('.plan output');
@@ -245,7 +268,10 @@ scenario(async () => {
 
   await until(async () => (await texts('.plan header small'))[0] === 'Version 2');
   result.changed = await until(async () => { const changed = await texts('.plan-line[data-changed] [data-line]'); return changed.length && changed; });
-  result.stays = await page("document.querySelector('.comment-card').previousElementSibling.querySelector('[data-line]').textContent");
+  await wait(400);
+  const [moved, changedLine] = [await place('.comment-pin'), await place('[data-line="1"]')];
+  result.stays = moved.bottom > changedLine.top && moved.bottom <= changedLine.bottom;
+  await click('.comment-pin');
   await click('.comment-text');
   await write('.comment-card', ' Or 40.');
   await submit();
@@ -255,7 +281,7 @@ scenario(async () => {
   await click('.preview-control');
   await until(async () => (await texts('.preview-card')).length === 1);
   await click('.preview-card');
-  result.kept = await until(async () => { const kept = await texts('.plan .comment-text'); return kept.length && kept; });
+  result.kept = await until(async () => { const kept = await page("[...document.querySelectorAll('.plan .comment-pin')].map((pin) => pin.title)"); return kept.length && kept; });
   await click('.plan-actions > button:not(.primary):not(:disabled)');
   result.approved = await message(3);
   await until(async () => !(await texts('.plan')).length);
@@ -279,12 +305,12 @@ scenario(async () => {
     await mouse({ type: 'mouseReleased', ...at });
   };
   const say = async (words) => {
-    await until(() => page("Boolean(document.querySelector('.preview-pin-card:not([data-waiting])')) && document.activeElement.matches('.preview-pin-card textarea')"));
+    await until(() => page("Boolean(document.querySelector('.comment-pin-card:not([data-waiting])')) && document.activeElement.matches('.comment-pin-card textarea')"));
     await webContents.insertText(words);
     webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
-    await until(async () => !(await texts('.preview-pin-card')).length);
+    await until(async () => !(await texts('.comment-pin-card')).length);
   };
-  const pins = () => texts('.preview-pin');
+  const pins = () => texts('.comment-pin');
   const ALT = 1;
   webContents.debugger.attach();
   const message = async (count) => { await until(async () => heard('pins').length === count); return heard('pins')[count - 1].replace(/preview [0-9a-f]{8}/, 'preview ID'); };
@@ -303,11 +329,11 @@ scenario(async () => {
   result.buttonStillWorks = (await pins()).length === 1;
   await press('.visual-preview-frame', 60, 220, ALT);
   await say('Make this bigger');
-  const pin = await box('.preview-pin');
+  const pin = await box('.comment-pin');
   const frame = await box('.visual-preview-frame');
   result.pinIsWhereTheClickWas = Math.hypot(pin.left - frame.left - 60, pin.top + pin.height - frame.top - 110) <= 2;
   await mouse({ type: 'mouseWheel', x: Math.round(frame.left + 300), y: Math.round(frame.top + 300), deltaX: 0, deltaY: 50 });
-  result.pinsScroll = await until(async () => Math.round(pin.top - (await box('.preview-pin')).top) === 50);
+  result.pinsScroll = await until(async () => Math.round(pin.top - (await box('.comment-pin')).top) === 50);
   await mouse({ type: 'mouseWheel', x: Math.round(frame.left + 300), y: Math.round(frame.top + 300), deltaX: 0, deltaY: 100 });
   result.hiddenOutOfView = await until(async () => (await pins()).join() === 'Comment 2');
   await click('.visual-preview-option:nth-child(2) .visual-preview-choice');
@@ -324,9 +350,9 @@ scenario(async () => {
   await click('.preview-card');
   await until(async () => (await pins()).length === 1);
   result.found = [await texts('.visual-preview-selection'), await texts('.past-answers p')];
-  await click('.preview-pin');
-  result.sent = await texts('.preview-pin-card small');
-  await click('.preview-pin-card .comment-text');
+  await click('.comment-pin');
+  result.sent = await texts('.comment-pin-card small');
+  await click('.comment-pin-card .comment-text');
   await say(' here');
   await click('.preview-nav.previous');
   await until(async () => (await pins()).length === 2);
@@ -484,11 +510,12 @@ test('a plan opens beside its chat, takes comments, shows the next version in pl
   assert.deepEqual(result, {
     beside: ['Plan from this chat · ~'], onTop: true, keepsFocus: true,
     lines: ['Second listener', 'Record 20 sentences', 'Try three listeners', 'Then pick the best one.'],
-    marked: ['20 sentences'], waiting: ['2 comments to submit'],
-    first: 'My comments on your plan (Joy preview ID): On “20 sentences”: Make it 30. Keep it short.',
-    changed: ['Record 30 sentences'], stays: 'Record 30 sentences',
+    dropsAtClick: true, linesStay: true, oneOpen: [2, 1], waitsAfterWords: true,
+    marked: ['20 sentences'], waiting: ['3 comments to submit'],
+    first: 'My comments on your plan (Joy preview ID): On “20 sentences”: Make it 30. On “Then pick the best one.”: By when? Keep it short.',
+    changed: ['Record 30 sentences'], stays: true,
     second: 'My comments on your plan (Joy preview ID): On “Record 30 sentences”, instead of “Make it 30.”: Make it 30. Or 40.',
-    kept: ['Make it 30. Or 40.'],
+    kept: ['Make it 30. Or 40.', 'By when?'],
     approved: 'I approve your plan (Joy preview ID). Go ahead.',
   }, errors);
 });

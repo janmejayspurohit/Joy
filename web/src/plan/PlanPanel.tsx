@@ -1,17 +1,19 @@
-import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
+import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactElement } from 'react';
 import type { Element } from 'hast';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { PreviewGallery } from '../../../core/preview.ts';
-import { CommentCard, MAX_COMMENT_LENGTH } from '../comments/CommentCard.tsx';
+import { MAX_COMMENT_LENGTH } from '../comments/CommentCard.tsx';
 import { saveComments } from '../comments/comments.ts';
+import { Pins, samePlaces, type Places } from '../comments/Pins.tsx';
 import { CommentIcon } from '../icons.tsx';
 import { CloseButton } from '../preview/CloseButton.tsx';
 import { MARKDOWN_COMPONENTS } from '../preview/markdown.tsx';
-import { textOffset, textPlace } from '../textPlaces.ts';
+import { textOffset } from '../textPlaces.ts';
 import { SpokenField } from '../voice/SpokenField.tsx';
-import { EMPTY_REVIEW, markSent, newsForClaude, showLines, type PlanReview } from './planComments.ts';
+import { EMPTY_REVIEW, markSent, newsForClaude, showLines, type PlanComment, type PlanReview } from './planComments.ts';
 import { numberLines, wholeLine, type Anchor } from './planLines.ts';
+import { anchorRange, clickedLine, placePins } from './planPins.ts';
 import './planPanel.css';
 
 type Props = {
@@ -23,24 +25,10 @@ type Props = {
   onSubmit: (fileIds: string[], feedback: string | undefined) => Promise<void>;
   onClose: () => void;
 };
-type Commenting = { review: PlanReview; setReview: Dispatch<SetStateAction<PlanReview>>; comment: (anchor: Anchor) => void };
 type Selected = { anchor: Anchor; left: number; top: number };
 
 const HIGHLIGHT = 'plan-comment';
-const Commenting = createContext<Commenting | undefined>(undefined);
-
-function planLine(root: ParentNode, line: number): HTMLElement | null {
-  return root.querySelector(`[data-line="${line}"]`);
-}
-
-function anchorRange(root: ParentNode, { from, to }: Anchor): Range[] {
-  const [first, last] = [planLine(root, from.line), planLine(root, to.line)];
-  if (!first || !last) return [];
-  const range = document.createRange();
-  range.setStart(...textPlace(first, from.at));
-  range.setEnd(...textPlace(last, to.at));
-  return [range];
-}
+const ChangedLines = createContext<ReadonlySet<number>>(new Set());
 
 function selectedWords(root: HTMLElement): Selected | undefined {
   const selection = document.getSelection();
@@ -63,21 +51,14 @@ function selectedWords(root: HTMLElement): Selected | undefined {
 }
 
 function Line({ node, ...content }: { node?: Element }): ReactElement | null {
-  const commenting = useContext(Commenting);
-  if (!commenting || !node) return null;
-  const { review, setReview, comment } = commenting;
+  const changed = useContext(ChangedLines);
+  if (!node) return null;
   const Tag = node.tagName as 'p';
-  const line = Number(node.properties.dataLine);
-  return <>
-    <div className="plan-line" data-changed={review.changed.has(line) ? '' : undefined}>
-      <Tag {...content} />
-      {review.changed.has(line) && <small>Changed</small>}
-      <button type="button" title="Comment on this line" onClick={() => comment(wholeLine(review.lines, line))}>
-        <CommentIcon /><span className="sr-only">Comment on this line</span>
-      </button>
-    </div>
-    {review.comments.filter(({ to }) => to.line === line).map((written) => <CommentCard key={written.id} comment={written} onChange={setReview} />)}
-  </>;
+  const isChanged = changed.has(Number(node.properties.dataLine));
+  return <div className="plan-line" data-changed={isChanged ? '' : undefined}>
+    <Tag {...content} />
+    {isChanged && <small>Changed</small>}
+  </div>;
 }
 
 const COMPONENTS: Components = { ...MARKDOWN_COMPONENTS, p: Line, h1: Line, h2: Line, h3: Line, h4: Line, h5: Line, h6: Line, pre: Line, table: Line };
@@ -88,7 +69,10 @@ const PlanText = memo(function PlanText({ source }: { source: string }): ReactEl
 
 export function PlanPanel({ plan, from, reviews, mediaUrl, onSubmit, onClose }: Props): ReactElement {
   const page = useRef<HTMLDivElement>(null);
-  const [review, setReview] = useState(() => reviews.get(plan.id) ?? EMPTY_REVIEW);
+  const text = useRef<HTMLDivElement>(null);
+  const [review, setReview] = useState(() => saveComments(reviews.get(plan.id) ?? EMPTY_REVIEW));
+  const [open, setOpen] = useState<string>();
+  const [places, setPlaces] = useState<Places>(new Map());
   const [selected, setSelected] = useState<Selected>();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -123,9 +107,23 @@ export function PlanPanel({ plan, from, reviews, mediaUrl, onSubmit, onClose }: 
   useLayoutEffect(function markWords() {
     const root = page.current;
     if (!root) return undefined;
-    CSS.highlights.set(HIGHLIGHT, new Highlight(...comments.flatMap((comment) => anchorRange(root, comment))));
+    CSS.highlights.set(HIGHLIGHT, new Highlight(...comments.filter(({ spot }) => !spot).flatMap((comment) => anchorRange(root, comment))));
     return () => { CSS.highlights.delete(HIGHLIGHT); };
   }, [comments, lines]);
+
+  useLayoutEffect(function followText() {
+    const [root, content] = [page.current, text.current];
+    if (!root || !content) return undefined;
+    function place(): void {
+      if (!root) return;
+      const next = placePins(root, comments, open);
+      setPlaces((current) => samePlaces(current, next) ? current : next);
+    }
+    place();
+    const size = new ResizeObserver(place);
+    size.observe(content);
+    return () => size.disconnect();
+  }, [comments, lines, open]);
 
   useEffect(function watchSelection() {
     function select(): void { setSelected(page.current ? selectedWords(page.current) : undefined); }
@@ -133,9 +131,26 @@ export function PlanPanel({ plan, from, reviews, mediaUrl, onSubmit, onClose }: 
     return () => document.removeEventListener('selectionchange', select);
   }, []);
 
-  function comment({ from: start, to }: Anchor): void {
+  function comment(about: Anchor & Pick<PlanComment, 'spot'>): void {
+    const id = crypto.randomUUID();
     document.getSelection()?.removeAllRanges();
-    setReview((current) => ({ ...current, comments: [...current.comments, { id: crypto.randomUUID(), from: start, to, text: '', draft: '' }] }));
+    setReview((current) => {
+      const saved = saveComments(current);
+      const number = 1 + Math.max(0, ...saved.comments.map((written) => written.number));
+      return { ...saved, comments: [...saved.comments, { ...about, id, number, text: '', draft: '' }] };
+    });
+    setOpen(id);
+  }
+
+  function dropPin({ target, clientX: left, clientY: top }: MouseEvent<HTMLDivElement>): void {
+    if (!(target instanceof HTMLElement) || target.closest('a, button, input, .comment-pins') || !document.getSelection()?.isCollapsed) return;
+    const clicked = page.current && clickedLine(page.current, { left, top });
+    if (clicked) comment({ ...wholeLine(lines, clicked.line), spot: clicked.spot });
+  }
+
+  function openPin(id: string | undefined): void {
+    setReview(saveComments);
+    setOpen(id);
   }
 
   async function submit(approve: boolean, current = review): Promise<void> {
@@ -143,6 +158,7 @@ export function PlanPanel({ plan, from, reviews, mediaUrl, onSubmit, onClose }: 
     if (sending || !current.file || (!approve && !update.length)) return;
     const saved = saveComments(current);
     setReview(saved);
+    setOpen(undefined);
     setSending(true);
     setError('');
     try {
@@ -171,8 +187,9 @@ export function PlanPanel({ plan, from, reviews, mediaUrl, onSubmit, onClose }: 
       {plan.version && <small>Version {plan.version}</small>}
       <CloseButton onClick={onClose} />
     </header>
-    <div ref={page} className="plan-page md" onPointerDown={() => setSelected(undefined)}>
-      <Commenting value={{ review, setReview, comment }}><PlanText source={source} /></Commenting>
+    <div ref={page} className="plan-page md" onPointerDown={() => setSelected(undefined)} onClick={dropPin}>
+      <div ref={text}><ChangedLines value={review.changed}><PlanText source={source} /></ChangedLines></div>
+      <Pins comments={comments} places={places} area={page.current} scrolls open={open} onOpen={openPin} onChange={setReview} />
       {selected && <button type="button" className="tiny plan-select" style={{ left: selected.left, top: selected.top }}
         onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={() => comment(selected.anchor)}>
         <CommentIcon />Comment

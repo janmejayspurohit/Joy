@@ -19,6 +19,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .plan { animation: plan-in 0.28s var(--ease); }
+  .plan .comment-pin { transition: left 0.25s var(--ease), top 0.25s var(--ease); }
   @keyframes plan-in { from { transform: translateX(100%); } }
 }
 .plan > header { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 22px; border-block-end: 1px solid var(--grid); }
@@ -26,7 +27,7 @@
 .plan > header > small { flex: none; padding: 1px 9px; border: 1px solid var(--grid); border-radius: 999px; }
 .plan > header > .preview-close { margin-inline-start: auto; }
 
-.plan-page { position: relative; padding: 12px 14px 28px; overflow-y: auto; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+.plan-page { position: relative; scroll-padding-block: 24px; padding: 12px 40px 40px 14px; overflow-y: auto; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; cursor: crosshair; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
 .plan-page.md :is(p, h1, h2, h3, h4, h5, h6, pre, table) { flex: 1; min-inline-size: 0; margin: 0; }
 .plan-page.md h1 { font-size: 22px; }
 .plan-page.md h2 { font-size: 16.5px; }
@@ -55,8 +56,6 @@
 .plan-line:hover { background: var(--raised); }
 .plan-line > small { flex: none; color: var(--good); font-size: 11px; line-height: 22px; user-select: none; }
 .plan-line[data-changed] { background: color-mix(in srgb, var(--good) 10%, transparent); box-shadow: inset 2px 0 var(--good); }
-.plan-line > button { flex: none; inline-size: 26px; min-block-size: 22px; block-size: 22px; padding: 0; border-color: transparent; background: none; color: var(--accent); opacity: 0; }
-.plan-line:hover > button, .plan-line > button:focus-visible { opacity: 1; }
 ::highlight(plan-comment) { background-color: color-mix(in srgb, var(--accent) 22%, transparent); text-decoration: underline 2px var(--accent); }
 
 .plan-select { position: absolute; z-index: 1; translate: 0 calc(-100% - 6px); border-color: var(--accent); box-shadow: var(--glow); }
