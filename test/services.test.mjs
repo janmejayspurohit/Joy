@@ -182,10 +182,15 @@ scenario(async () => {
   await until(async () => heard('left').length === 2);
   result.heard = [heard('left').map((line) => line.replace(/preview [0-9a-f]{8}/, 'preview ID')), heard('right').filter(Boolean)];
 
+  const size = () => page("(() => { const { width, height } = document.querySelector('.preview-history').getBoundingClientRect(); return [width / innerWidth, height / innerHeight].map((share) => Math.round(share * 100)); })()");
   await terminals({ op: 'close', id: right });
   await click('.preview-control');
   await until(async () => (await texts('.preview-panes > section')).length === 1);
   result.left = await texts('.preview-card-name');
+  result.size = await size();
+  await terminals({ op: 'close', id: left });
+  await until(async () => (await texts('.preview-history p'))[0]?.startsWith('No previews yet'));
+  result.emptyIsSmall = (await size()).every((share) => share < 25);
   services.stop({ keepTerminals: false });
   await wait(300);
 });
@@ -309,6 +314,7 @@ test('previews from two panes stay with their chats, and every answer reaches th
     scrolls: 0, ticked: 0,
     heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg.'], []],
     left: ['left-1.svg and 1 more'],
+    size: [70, 70], emptyIsSmall: true,
   }, errors);
 });
 

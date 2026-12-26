@@ -95,7 +95,7 @@ export function PreviewHistory({ previews, panes: { tabs, names, focused }, medi
     return <>{id === focused ? <mark>This pane</mark> : `Pane ${pane.number}`} · {pane.folder}</>;
   }
 
-  return <dialog ref={dialog} className="preview-history" aria-labelledby={title}
+  return <dialog ref={dialog} className="preview-history" data-empty={previews.length ? undefined : ''} aria-labelledby={title}
     onCancel={(event) => { event.preventDefault(); onClose(); }}
     onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div>
@@ -110,7 +110,7 @@ export function PreviewHistory({ previews, panes: { tabs, names, focused }, medi
         </nav>}
         <CloseButton onClick={onClose} />
       </header>
-      <div className="preview-panes">
+      {previews.length ? <div className="preview-panes">
         {rects.map(({ id, x, y, w, h }) => <section key={id} data-focused={id && id === focused ? '' : undefined}
           style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }}>
           <div>
@@ -119,7 +119,7 @@ export function PreviewHistory({ previews, panes: { tabs, names, focused }, medi
               mediaUrl={mediaUrl} onOpen={onOpen} onMore={zoom || !id ? undefined : () => setZoomed(id)} />
           </div>
         </section>)}
-      </div>
+      </div> : <p>No previews yet. When a chat shows you something, it stays here.</p>}
     </div>
   </dialog>;
 }
