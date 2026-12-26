@@ -3,23 +3,28 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CloseButton } from './CloseButton.tsx';
 import { MARKDOWN_COMPONENTS } from './markdown.tsx';
+import { markCommentsSent, saveComments } from '../comments/comments.ts';
 import { PastAnswers } from './PastAnswers.tsx';
+import { newsFromPins, NO_PINS, picturesForNews, type Pins } from './pins.ts';
+import { FRAME_SCRIPT, readFrameMessage } from './pinSpots.ts';
+import { PreviewPins } from './PreviewPins.tsx';
 import { PreviewFeedbackComposer } from './PreviewFeedbackComposer.tsx';
 import type { StoredAnswer } from '../../../core/preview.ts';
-import { MAX_IMAGE_BYTES, MAX_IMAGES } from '../../../core/previewLimits.ts';
+import { MAX_IMAGE_BYTES, MAX_IMAGES, MAX_PIN_PICTURES } from '../../../core/previewLimits.ts';
 import './previewGallery.css';
 
 export type VisualFile = { id: string; name: string; kind: 'image' | 'animation' | 'pdf' | 'video' | 'html' | 'markdown' | 'document' };
 export type VisualPreview = { id: string; files: VisualFile[]; answers?: StoredAnswer[] };
-export type PreviewDraft = { index: number; selected: Set<string>; feedback: string; images: File[] };
+export type PreviewDraft = { index: number; selected: Set<string>; feedback: string; images: File[]; pins: Pins };
+export type PreviewReply = { fileIds: string[]; feedback?: string; images: Blob[]; comments: string[] };
 
 type GalleryProps = {
   preview: VisualPreview;
-  // The pane that asked, when there is more than one.
+  // The chat that asked, when it is known.
   from?: string;
-  onClose: (draft?: PreviewDraft) => void;
+  onClose: (draft: PreviewDraft) => void;
   initialDraft?: PreviewDraft;
-  onConfirm: (fileIds: string[], feedback: string | undefined, images: File[]) => Promise<void>;
+  onConfirm: (reply: PreviewReply) => Promise<void>;
   mediaUrl: (id: string) => string;
 };
 
@@ -34,18 +39,22 @@ const kinds: Record<VisualFile['kind'], string> = {
 };
 
 const HTML_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'";
-const HTML_ESCAPE = 'joy.visual-preview.escape';
-const HTML_KEYS = `addEventListener('keydown', (event) => {
-  if (!event.isTrusted || event.defaultPrevented || event.key !== 'Escape' || event.isComposing || event.repeat) return;
-  event.preventDefault();
-  parent.postMessage(${JSON.stringify(HTML_ESCAPE)}, '*');
-});`;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
-// Pages that style their own scrollbars still win, because their styles come later.
-function scrollbarStyle(): string {
+// Pages that style their own scrollbars and pointer still win, because their styles come later.
+function pageStyle(): string {
   const theme = getComputedStyle(document.documentElement);
-  return `<style>html{scrollbar-width:thin;scrollbar-color:${theme.getPropertyValue('--ink-3')} ${theme.getPropertyValue('--plane')}}</style>`;
+  return `<style>:where(html){min-height:100%;cursor:crosshair}html{scrollbar-width:thin;scrollbar-color:${theme.getPropertyValue('--ink-3')} ${theme.getPropertyValue('--plane')}}</style>`;
+}
+
+// Pictures that would make the answer too big stay behind. The words of each comment still say where it is.
+function fittingPictures(pictures: Blob[], attached: File[]): Blob[] {
+  let room = MAX_IMAGE_BYTES - attached.reduce((total, { size }) => total + size, 0);
+  return pictures.slice(-MAX_PIN_PICTURES).filter(({ size }) => {
+    if (size > room) return false;
+    room -= size;
+    return true;
+  });
 }
 
 function hasFiles(event: DragEvent): boolean {
@@ -70,8 +79,7 @@ function TextPreview({ src, name, kind, onClose }: {
   useEffect(function closeFromFocusedFrame() {
     if (kind === 'markdown') return undefined;
     function receive(event: MessageEvent<unknown>): void {
-      if (event.data === HTML_ESCAPE && event.origin === 'null' && document.activeElement === frame.current
-        && event.source === frame.current?.contentWindow) onClose();
+      if (readFrameMessage(event, frame.current)?.escape && document.activeElement === frame.current) onClose();
     }
     window.addEventListener('message', receive);
     return function stop(): void { window.removeEventListener('message', receive); };
@@ -86,7 +94,7 @@ function TextPreview({ src, name, kind, onClose }: {
       if (kind === 'markdown') { setHtml(source); return; }
       const nonce = crypto.randomUUID();
       const script = kind === 'document' ? `'nonce-${nonce}'` : "'unsafe-inline'";
-      setHtml(`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${HTML_POLICY}; script-src ${script}"><script nonce="${nonce}">${HTML_KEYS}</script>${scrollbarStyle()}${source}`);
+      setHtml(`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${HTML_POLICY}; script-src ${script}"><script nonce="${nonce}">${FRAME_SCRIPT}</script>${pageStyle()}${source}`);
     }).catch(() => {
       if (!abort.signal.aborted) setFailed(true);
     });
@@ -97,10 +105,12 @@ function TextPreview({ src, name, kind, onClose }: {
   if (html === undefined) return <p role="status">Loading preview…</p>;
   if (kind === 'markdown') {
     return <article className="md visual-preview-markdown">
-      <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>{html}</ReactMarkdown>
+      <div data-pins="">
+        <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>{html}</ReactMarkdown>
+      </div>
     </article>;
   }
-  return <iframe ref={frame} className="visual-preview-frame" title={name} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={html} />;
+  return <iframe ref={frame} data-pins="" className="visual-preview-frame" title={name} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={html} />;
 }
 
 function PreviewMedia({ file, src, onClose }: { file: VisualFile; src: string; onClose: () => void }): ReactElement {
@@ -120,16 +130,20 @@ function PreviewMedia({ file, src, onClose }: { file: VisualFile; src: string; o
         controls playsInline preload="metadata" onError={() => setFailed(true)} />;
     case 'animation':
       return <div className="visual-preview-animation">
-        {playing && <img src={src} alt={file.name} onError={() => setFailed(true)} />}
+        {playing && <img data-pins="" src={src} alt={file.name} onError={() => setFailed(true)} />}
         <button type="button" onClick={() => setPlaying(!playing)}>{playing ? 'Stop animation' : 'Play animation'}</button>
       </div>;
     case 'image':
-      return <img className="visual-preview-image" src={src} alt={file.name} onError={() => setFailed(true)} />;
+      return <img data-pins="" className="visual-preview-image" src={src} alt={file.name} onError={() => setFailed(true)} />;
   }
 }
 
-function GalleryChoice({ file, src, current, selected, picked, saving, onNavigate, onToggle }: {
-  file: VisualFile; src: string; current: boolean; selected: boolean; picked: boolean; saving: boolean;
+function countOf(count: number, thing: string): string {
+  return `${count} ${thing}${count === 1 ? '' : 's'}`;
+}
+
+function GalleryChoice({ file, src, current, selected, picked, comments, saving, onNavigate, onToggle }: {
+  file: VisualFile; src: string; current: boolean; selected: boolean; picked: boolean; comments: number; saving: boolean;
   onNavigate: () => void; onToggle: () => void;
 }): ReactElement {
   const option = useRef<HTMLDivElement>(null);
@@ -151,25 +165,31 @@ function GalleryChoice({ file, src, current, selected, picked, saving, onNavigat
       <input type="checkbox" checked={selected} disabled={saving} onChange={onToggle} />
       <span className="sr-only">Select {file.name}</span>
     </label>
-    {picked && <span className="visual-preview-picked">You picked this</span>}
+    <div className="visual-preview-badges">
+      {picked && <span className="visual-preview-picked">You picked this</span>}
+      {comments > 0 && <span>{countOf(comments, 'comment')}</span>}
+    </div>
   </div>;
 }
 
 function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaUrl }: GalleryProps): ReactElement {
   const dialog = useRef<HTMLDialogElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const confirmationPending = useRef(false);
   const title = useId();
   const [index, setIndex] = useState(initialDraft?.index ?? 0);
   const [selected, setSelected] = useState(() => initialDraft?.selected ?? new Set<string>());
   const [feedback, setFeedback] = useState(initialDraft?.feedback ?? '');
   const [images, setImages] = useState(initialDraft?.images ?? []);
+  const [pins, setPins] = useState(initialDraft?.pins ?? NO_PINS);
   const [dictating, setDictating] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selectionError, setSelectionError] = useState('');
   const file = preview.files[index] ?? preview.files[0];
   const count = preview.files.length;
-  const canSubmit = selected.size > 0 || images.length > 0 || Boolean(feedback.trim());
+  const news = newsFromPins(pins, preview.files);
+  const canSubmit = selected.size > 0 || images.length > 0 || news.length > 0 || Boolean(feedback.trim());
   const allSelected = selected.size === count;
   const last = preview.answers?.[0].result;
   const picks = last?.status === 'selected' ? last.files.map(({ position }) => position) : [];
@@ -185,12 +205,13 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
     };
   }, []);
 
-  function move(direction: number): void {
-    setIndex((position) => Math.max(0, Math.min(count - 1, position + direction)));
+  function turnTo(position: number): void {
+    setPins(saveComments);
+    setIndex(Math.max(0, Math.min(count - 1, position)));
   }
 
   function close(): void {
-    if (!dictating && !confirmationPending.current) onClose({ index, selected, feedback, images });
+    if (!dictating && !confirmationPending.current) onClose({ index, selected, feedback, images, pins: saveComments(pins) });
   }
 
   function toggleSelection(id: string): void {
@@ -230,13 +251,18 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
 
   async function confirmSelection(value = feedback): Promise<void> {
     const note = value.trim();
-    if ((!selected.size && !note && !images.length) || confirmationPending.current) return;
+    if ((!selected.size && !note && !images.length && !news.length) || confirmationPending.current) return;
     const element = dialog.current;
     confirmationPending.current = true;
+    const saved = saveComments(pins);
+    setPins(saved);
     setSaving(true);
     setSelectionError('');
     try {
-      await onConfirm(preview.files.filter(({ id }) => selected.has(id)).map(({ id }) => id), note || undefined, images);
+      await onConfirm({
+        fileIds: preview.files.filter(({ id }) => selected.has(id)).map(({ id }) => id), feedback: note || undefined,
+        images: [...images, ...fittingPictures(picturesForNews(saved.comments), images)], comments: news,
+      });
     } catch (error) {
       if (dialog.current === element && element?.open) {
         setSelectionError(error instanceof Error ? error.message : 'Couldn’t submit your response. Try again.');
@@ -246,8 +272,12 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
       confirmationPending.current = false;
       if (dialog.current === element && element?.open) setSaving(false);
     }
-    if (dialog.current === element && element?.open) onClose();
+    if (dialog.current === element && element?.open) onClose({ index, selected: new Set(), feedback: '', images: [], pins: markCommentsSent(saved) });
   }
+
+  let progress = `${selected.size} selected`;
+  if (news.length) progress = [selected.size && progress, `${countOf(news.length, 'comment')} to send`].filter(Boolean).join(' · ');
+  else if (!selected.size && pins.comments.some(({ sent }) => sent)) progress = '✓ Sent to Claude';
 
   return (
     <dialog ref={dialog} className="visual-preview" aria-labelledby={title}
@@ -259,7 +289,7 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
         if (event.target instanceof Element && event.target.closest('video, input, textarea, select, [contenteditable]')) return;
         event.preventDefault();
         event.stopPropagation();
-        move(event.key === 'ArrowLeft' ? -1 : 1);
+        turnTo(index + (event.key === 'ArrowLeft' ? -1 : 1));
       }}
       onPaste={(event) => {
         if (!event.clipboardData.files.length) return;
@@ -288,14 +318,15 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
           {count > 1 && <output className="visual-preview-position" aria-live="polite">{index + 1} of {count}</output>}
           <CloseButton onClick={close} disabled={saving || dictating} />
         </header>
-        <div className="visual-preview-stage" data-kind={file.kind}>
+        <div ref={stage} className="visual-preview-stage" data-kind={file.kind}>
           <PreviewMedia key={file.id} file={file} src={mediaUrl(file.id)} onClose={close} />
+          <PreviewPins key={`${file.id} pins`} stage={stage} file={file.id} pins={pins} setPins={setPins} />
           {count > 1 && <>
-            <button type="button" className="preview-nav previous" onClick={() => move(-1)} aria-disabled={index === 0}>
+            <button type="button" className="preview-nav previous" onClick={() => turnTo(index - 1)} aria-disabled={index === 0}>
               <svg className="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15.5 5-7 7 7 7" /></svg>
               <span className="sr-only">Previous preview</span>
             </button>
-            <button type="button" className="preview-nav next" onClick={() => move(1)} aria-disabled={index === count - 1}>
+            <button type="button" className="preview-nav next" onClick={() => turnTo(index + 1)} aria-disabled={index === count - 1}>
               <svg className="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8.5 5 7 7-7 7" /></svg>
               <span className="sr-only">Next preview</span>
             </button>
@@ -306,8 +337,8 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
             onWheel={(event) => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY; }}>
             {preview.files.map((candidate, position) => (
               <GalleryChoice key={candidate.id} file={candidate} src={mediaUrl(candidate.id)}
-                current={position === index} selected={selected.has(candidate.id)} picked={picks.includes(position + 1)} saving={saving}
-                onNavigate={() => setIndex(position)} onToggle={() => toggleSelection(candidate.id)} />
+                current={position === index} selected={selected.has(candidate.id)} picked={picks.includes(position + 1)} comments={pins.comments.filter(({ file: on, text }) => on === candidate.id && text).length} saving={saving}
+                onNavigate={() => turnTo(position)} onToggle={() => toggleSelection(candidate.id)} />
             ))}
           </div>
           <label className="visual-preview-select-all">
@@ -319,7 +350,7 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
         </div>
         {preview.answers && <PastAnswers answers={preview.answers} />}
         <footer>
-          <div className="visual-preview-selection"><output aria-live="polite">{selected.size} selected</output></div>
+          <div className="visual-preview-selection"><output aria-live="polite">{progress}</output></div>
           <PreviewFeedbackComposer value={feedback} onChange={changeFeedback}
             onSubmit={confirmSelection} images={images} onRemoveImage={(image) => setImages(images.filter(other => other !== image))} disabled={saving} canSubmit={canSubmit} onDictationActive={setDictating} />
           {selectionError && <p className="visual-preview-selection-error" role="status">{selectionError}</p>}

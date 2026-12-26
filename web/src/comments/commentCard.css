@@ -1,0 +1,19 @@
+.comment-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 5px 6px 8px 8px;
+  padding: 7px 8px 7px 11px;
+  border: 1px solid var(--grid);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  user-select: none;
+}
+.comment-card[data-writing] { border-color: var(--accent); box-shadow: 0 0 20px -8px var(--accent); }
+.comment-card > .spoken-field { flex: 1; }
+.comment-card > button { flex: none; }
+.comment-card > .comment-text { flex: 1; min-inline-size: 0; min-block-size: 0; justify-content: flex-start; padding: 0; border: 0; border-radius: 0; background: none; text-align: start; white-space: pre-wrap; cursor: text; }
+.comment-card > .comment-delete { inline-size: 22px; min-block-size: 22px; padding: 0; border-color: transparent; background: none; color: var(--ink-2); font-size: 16px; }
+.comment-card > small { color: var(--ink-3); font-size: 11px; line-height: 22px; }
+.comment-card > small[data-edited] { color: var(--warn); }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EMPTY_REVIEW, markSent, newsForClaude, removeComment, saveComment, saveComments, showLines } from '../web/src/plan/planComments.ts';
+import { removeComment, saveComment, saveComments } from '../web/src/comments/comments.ts';
+import { EMPTY_REVIEW, markSent, newsForClaude, showLines } from '../web/src/plan/planComments.ts';
 import { changedLines, moveAnchor, numberLines, quote, wholeLine } from '../web/src/plan/planLines.ts';
 
 const el = (tagName, ...children) => ({ type: 'element', tagName, properties: {}, children });

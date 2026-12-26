@@ -8,6 +8,7 @@ import { Stayup } from './stayup.ts';
 import { checkPermissions, fixPermission, listMicrophones } from './permissions.ts';
 import { SpaceShortcutMonitor } from './spaceShortcut.ts';
 import { ConditionsService, searchCities } from './conditions.ts';
+import { takePicture } from './windowPicture.ts';
 import { readTerminalMetrics } from './terminalMetrics.ts';
 import { PERMISSIONS, type Microphones, type Permission, type Permissions } from '../web/src/permissions.ts';
 import type { TerminalMetrics } from '../web/src/terminals/terminalMetrics.ts';
@@ -450,6 +451,9 @@ ipcMain.handle('city-search', function onCitySearch(event, name: unknown): Promi
 });
 ipcMain.handle('window-full-screen', function windowFullScreen(event): boolean | undefined {
   return fromWindow(event) ? win?.isFullScreen() : undefined;
+});
+ipcMain.handle('window-picture', function windowPicture(event, area: unknown): Promise<Uint8Array | undefined> | undefined {
+  return fromWindow(event) ? takePicture(event.sender, area) : undefined;
 });
 ipcMain.handle('terminal-metrics', function terminalMetrics(event): Promise<TerminalMetrics> | undefined {
   if (!fromWindow(event) || !win?.isVisible() || win.isMinimized()) return undefined;

@@ -62,26 +62,6 @@
 .plan-select { position: absolute; z-index: 1; translate: 0 calc(-100% - 6px); border-color: var(--accent); box-shadow: var(--glow); }
 .plan-select > svg { color: var(--accent); }
 
-.plan-comment {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 5px 6px 8px 8px;
-  padding: 7px 8px 7px 11px;
-  border: 1px solid var(--grid);
-  border-inline-start: 3px solid var(--accent);
-  border-radius: var(--r-sm);
-  background: var(--raised);
-  user-select: none;
-}
-.plan-comment[data-writing] { border-color: var(--accent); box-shadow: 0 0 20px -8px var(--accent); }
-.plan-comment > .spoken-field { flex: 1; }
-.plan-comment > button { flex: none; }
-.plan-comment > .plan-comment-text { flex: 1; min-inline-size: 0; min-block-size: 0; justify-content: flex-start; padding: 0; border: 0; border-radius: 0; background: none; text-align: start; white-space: pre-wrap; cursor: text; }
-.plan-comment > .plan-comment-delete { inline-size: 22px; min-block-size: 22px; padding: 0; border-color: transparent; background: none; color: var(--ink-2); font-size: 16px; }
-.plan-comment > small { color: var(--ink-3); font-size: 11px; line-height: 22px; }
-.plan-comment > small[data-edited] { color: var(--warn); }
-
 .plan > footer { display: grid; gap: 8px; padding: 10px 12px; border-block-start: 1px solid var(--grid); }
 .plan > footer > .spoken-field { padding: 5px 7px 5px 14px; border: 1px solid var(--grid); border-radius: var(--r-md); }
 .plan > footer > .spoken-field:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--grid)); }

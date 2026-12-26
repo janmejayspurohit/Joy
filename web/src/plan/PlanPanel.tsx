@@ -3,12 +3,14 @@ import type { Element } from 'hast';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { PreviewGallery } from '../../../core/preview.ts';
+import { CommentCard, MAX_COMMENT_LENGTH } from '../comments/CommentCard.tsx';
+import { saveComments } from '../comments/comments.ts';
 import { CommentIcon } from '../icons.tsx';
 import { CloseButton } from '../preview/CloseButton.tsx';
 import { MARKDOWN_COMPONENTS } from '../preview/markdown.tsx';
 import { textOffset, textPlace } from '../textPlaces.ts';
 import { SpokenField } from '../voice/SpokenField.tsx';
-import { EMPTY_REVIEW, markSent, newsForClaude, removeComment, saveComment, saveComments, showLines, type PlanComment, type PlanReview } from './planComments.ts';
+import { EMPTY_REVIEW, markSent, newsForClaude, showLines, type PlanReview } from './planComments.ts';
 import { numberLines, wholeLine, type Anchor } from './planLines.ts';
 import './planPanel.css';
 
@@ -24,7 +26,6 @@ type Props = {
 type Commenting = { review: PlanReview; setReview: Dispatch<SetStateAction<PlanReview>>; comment: (anchor: Anchor) => void };
 type Selected = { anchor: Anchor; left: number; top: number };
 
-const MAX_COMMENT_LENGTH = 1000;
 const HIGHLIGHT = 'plan-comment';
 const Commenting = createContext<Commenting | undefined>(undefined);
 
@@ -61,35 +62,10 @@ function selectedWords(root: HTMLElement): Selected | undefined {
   };
 }
 
-function Comment({ comment }: { comment: PlanComment }): ReactElement | null {
-  const commenting = useContext(Commenting);
-  if (!commenting) return null;
-  const { setReview } = commenting;
-  const { id, text, draft, sent } = comment;
-  const write = (words?: string): void => setReview((review) => ({
-    ...review, comments: review.comments.map((candidate) => candidate.id === id ? { ...candidate, draft: words } : candidate),
-  }));
-  if (draft !== undefined) {
-    return <div className="plan-comment" data-writing="">
-      <SpokenField label="Write a comment…" value={draft} onChange={write} maxLength={MAX_COMMENT_LENGTH} autoFocus
-        onEnter={(words) => setReview((review) => saveComment(review, id, words))}
-        onEscape={() => setReview((review) => saveComment(review, id, text))} />
-      <button type="button" className="tiny primary" onClick={() => setReview((review) => saveComment(review, id))}>{text ? 'Save' : 'Add'}</button>
-    </div>;
-  }
-  return <div className="plan-comment">
-    <button type="button" className="plan-comment-text" title="Change this comment" onClick={() => write(text)}>{text}</button>
-    {sent && <small data-edited={sent === text ? undefined : ''}>{sent === text ? 'Sent' : 'Edited'}</small>}
-    <button type="button" className="plan-comment-delete" title="Delete this comment" onClick={() => setReview((review) => removeComment(review, id))}>
-      <span aria-hidden="true">×</span><span className="sr-only">Delete this comment</span>
-    </button>
-  </div>;
-}
-
 function Line({ node, ...content }: { node?: Element }): ReactElement | null {
   const commenting = useContext(Commenting);
   if (!commenting || !node) return null;
-  const { review, comment } = commenting;
+  const { review, setReview, comment } = commenting;
   const Tag = node.tagName as 'p';
   const line = Number(node.properties.dataLine);
   return <>
@@ -100,7 +76,7 @@ function Line({ node, ...content }: { node?: Element }): ReactElement | null {
         <CommentIcon /><span className="sr-only">Comment on this line</span>
       </button>
     </div>
-    {review.comments.filter(({ to }) => to.line === line).map((written) => <Comment key={written.id} comment={written} />)}
+    {review.comments.filter(({ to }) => to.line === line).map((written) => <CommentCard key={written.id} comment={written} onChange={setReview} />)}
   </>;
 }
 

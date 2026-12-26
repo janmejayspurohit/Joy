@@ -29,14 +29,22 @@ function planText({ status, feedback }: PreviewResult, { id, answers: earlier }:
   return [status === 'selected' ? `I approve ${plan}. Go ahead.` : `${comments} ${plan}:`, feedback].filter(Boolean).join('\n');
 }
 
+// Comments add to the ones sent before. Any other answer replaces the last one.
+function hasComments(result: PreviewResult, { answers = [] }: PreviewGallery): boolean {
+  return [result, ...answers.map(answer => answer.result)].some(({ comments }) => comments);
+}
+
 function answerText(result: PreviewResult, gallery: PreviewGallery): string {
   if (isPlan(gallery.files)) return planText(result, gallery);
   const { id, answers: earlier } = gallery;
   const preview = `Joy preview ${id.slice(0, 8)}`;
+  let opening = `My answer to your ${preview}:`;
+  if (earlier) opening = hasComments(result, gallery) ? `More on your ${preview}. My earlier comments still stand:` : `My new answer to your ${preview}, instead of my last one:`;
   return [
-    earlier ? `My new answer to your ${preview}, instead of my last one:` : `My answer to your ${preview}:`,
+    opening,
     result.status === 'selected' && `I picked ${result.files.map(file => `${file.position}. ${file.name}`).join(', ')}.`,
     result.feedback,
+    ...(result.comments ?? []).map(comment => /[.!?…]$/.test(comment) ? comment : `${comment}.`),
     ...(result.images ?? []).map(path => `Attached image: ${path}`),
   ].filter(Boolean).join('\n');
 }
@@ -58,8 +66,8 @@ export async function previewOwner({ pid, session, terminal }: Chat, claude: Cla
   if (session?.provider === 'codex') answer = (result, gallery) => sendToCodex(session.id, answerText(result, gallery));
   if (session?.provider === 'claude' && pid && terminal && await claude.canReach(pid)) {
     answer = (result, gallery) => {
-      // Later comments on a plan add to the earlier ones. A later answer to anything else replaces the one before.
-      const message = isPlan(gallery.files) ? randomUUID() : gallery.id;
+      // A message that is still waiting is replaced by the next one with its name.
+      const message = isPlan(gallery.files) || hasComments(result, gallery) ? randomUUID() : gallery.id;
       claude.send({ pid, terminal }, message, answerText(result, gallery));
     };
   }

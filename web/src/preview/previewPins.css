@@ -1,0 +1,22 @@
+.preview-pins { position: absolute; z-index: 2; inset: 0; pointer-events: none; text-align: start; }
+.preview-pins > * { position: absolute; pointer-events: auto; }
+/* Its lower left corner is the point it marks. */
+.preview-pin {
+  inline-size: 26px;
+  block-size: 26px;
+  min-block-size: 0;
+  padding: 0;
+  translate: 0 -100%;
+  border: 2px solid var(--plane);
+  border-radius: 50% 50% 50% 0;
+  background: var(--accent);
+  color: var(--plane);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: var(--glow);
+}
+.preview-pin[aria-expanded="true"] { outline: 2px solid var(--ink); }
+.preview-pin-card { z-index: 1; inline-size: 18rem; font-size: 13px; }
+.preview-pin-card > .comment-card { margin: 0; }
+.preview-pin-card[data-waiting] { opacity: 0; }
+[data-pins] { cursor: crosshair; }

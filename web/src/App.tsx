@@ -274,7 +274,7 @@ export function App(): ReactElement {
           settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} />
         {visiblePlan && <Suspense fallback={null}>
           <PlanPanel key={visiblePlan.id} plan={visiblePlan} from={askingPane(visiblePlan) ?? 'this chat'} reviews={planReviews.current} mediaUrl={previewMediaUrl}
-            onSubmit={(fileIds, feedback) => core.confirmPreview(visiblePlan.id, fileIds, feedback, [])} onClose={() => setPlanTarget(undefined)} />
+            onSubmit={(fileIds, feedback) => core.confirmPreview(visiblePlan.id, { fileIds, feedback, images: [], comments: [] })} onClose={() => setPlanTarget(undefined)} />
         </Suspense>}
       </main>
       {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} initialTab={settingsTab} onClose={() => setSettingsDialog(undefined)} />}
@@ -282,17 +282,12 @@ export function App(): ReactElement {
         <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={openPreview} onClose={() => setPreviewTarget(undefined)} />
       )}
       {visiblePreview && <Suspense fallback={null}>
-        <PreviewGallery preview={visiblePreview} from={snap.ptys.length > 1 ? askingPane(visiblePreview) : undefined} mediaUrl={previewMediaUrl} initialDraft={previewDrafts.current.get(visiblePreview.id)}
+        <PreviewGallery preview={visiblePreview} from={askingPane(visiblePreview)} mediaUrl={previewMediaUrl} initialDraft={previewDrafts.current.get(visiblePreview.id)}
           onClose={(draft) => {
-            if (draft) previewDrafts.current.set(visiblePreview.id, draft);
-            else previewDrafts.current.delete(visiblePreview.id);
+            previewDrafts.current.set(visiblePreview.id, draft);
             setPreviewTarget(undefined);
           }}
-          onConfirm={async (fileIds, feedback, images) => {
-            await core.confirmPreview(visiblePreview.id, fileIds, feedback, images);
-            previewDrafts.current.delete(visiblePreview.id);
-            setPreviewTarget((current) => current === visiblePreview.id ? undefined : current);
-          }} />
+          onConfirm={(reply) => core.confirmPreview(visiblePreview.id, reply)} />
       </Suspense>}
     </div>
   );

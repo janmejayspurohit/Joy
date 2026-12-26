@@ -16,6 +16,7 @@ declare global {
       onConditions?: (fn: (conditions: Conditions) => void) => () => void;
       setCity?: (city: City | null) => void;
       searchCities?: (name: string) => Promise<City[] | undefined>;
+      takePicture?: (area: { x: number; y: number; width: number; height: number }) => Promise<Uint8Array<ArrayBuffer> | undefined>;
       terminalMetrics?: () => Promise<TerminalMetrics | undefined>;
       onFullScreen?: (fn: (full: boolean) => void) => () => void;
       onTerminalClose?: (fn: (scope: 'one' | 'all') => void) => () => void;

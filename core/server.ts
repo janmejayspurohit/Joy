@@ -46,7 +46,7 @@ export function startCoreServer(o: CoreServerOptions): Promise<CoreServer> {
     const preview = o.preview;
     try {
       const selected = preview && typeof m.id === 'string' && Array.isArray(m.fileIds)
-        && await preview.select(m.id, m.fileIds, m.feedback, m.images);
+        && await preview.select(m.id, m.fileIds, m.feedback, m.images, m.comments);
       reply({ t: 'preview.select.result', request, error: selected ? undefined : 'This preview selection is no longer available.' });
       if (selected) broadcastPreviews();
     } catch {

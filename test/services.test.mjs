@@ -20,6 +20,7 @@ import { createConnection } from 'node:net';
 import { join } from 'node:path';
 import { Services } from '${REPO}shell/services.ts';
 import { readTerminalMetrics } from '${REPO}shell/terminalMetrics.ts';
+import { takePicture } from '${REPO}shell/windowPicture.ts';
 import { registerUiScheme, serveUi } from '${REPO}shell/uiProtocol.ts';
 import { PTYD_SOCK, ensureDirs } from '${REPO}core/paths.ts';
 
@@ -57,6 +58,7 @@ registerUiScheme();
 async function openWindow() {
   serveUi(join(process.env.APP_DIR, 'web'));
   ipcMain.handle('terminal-metrics', readTerminalMetrics);
+  ipcMain.handle('window-picture', (event, area) => takePicture(event.sender, area));
   const services = new Services(process.env.APP_DIR);
   const { port, token } = await services.start();
   const { webContents } = new BrowserWindow({ show: false, width: 1560, height: 980, webPreferences: {
@@ -232,9 +234,9 @@ scenario(async () => {
 
   await page("(() => { const words = document.querySelector('[data-line=\\"1\\"]').firstChild; document.getSelection().setBaseAndExtent(words, 7, words, 19); })()");
   await click('.plan-select');
-  await write('.plan-comment', 'Make it 30.');
+  await write('.comment-card', 'Make it 30.');
   webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
-  await until(async () => (await texts('.plan-comment-text'))[0] === 'Make it 30.');
+  await until(async () => (await texts('.comment-text'))[0] === 'Make it 30.');
   result.marked = await page("[...CSS.highlights.get('plan-comment')].map(String)");
   await write('.plan > footer', 'Keep it short.');
   result.waiting = await texts('.plan output');
@@ -243,9 +245,9 @@ scenario(async () => {
 
   await until(async () => (await texts('.plan header small'))[0] === 'Version 2');
   result.changed = await until(async () => { const changed = await texts('.plan-line[data-changed] [data-line]'); return changed.length && changed; });
-  result.stays = await page("document.querySelector('.plan-comment').previousElementSibling.querySelector('[data-line]').textContent");
-  await click('.plan-comment-text');
-  await write('.plan-comment', ' Or 40.');
+  result.stays = await page("document.querySelector('.comment-card').previousElementSibling.querySelector('[data-line]').textContent");
+  await click('.comment-text');
+  await write('.comment-card', ' Or 40.');
   await submit();
   result.second = await message(2);
   await click('.plan .preview-close');
@@ -253,10 +255,83 @@ scenario(async () => {
   await click('.preview-control');
   await until(async () => (await texts('.preview-card')).length === 1);
   await click('.preview-card');
-  result.kept = await until(async () => { const kept = await texts('.plan .plan-comment-text'); return kept.length && kept; });
+  result.kept = await until(async () => { const kept = await texts('.plan .comment-text'); return kept.length && kept; });
   await click('.plan-actions > button:not(.primary):not(:disabled)');
   result.approved = await message(3);
   await until(async () => !(await texts('.plan')).length);
+  services.stop({ keepTerminals: false });
+  await wait(300);
+});
+`;
+
+// Comments are pinned on a page and on a picture, sent, found again and changed.
+const PINS = `
+scenario(async () => {
+  const { services, webContents } = await openWindow();
+  const { page, texts, click, heard } = driver(webContents);
+  const box = (selector) => page("(() => { const { left, top, width, height } = document.querySelector('" + selector + "').getBoundingClientRect(); return { left, top, width, height }; })()");
+  // Unlike sendInputEvent, this also reaches a sandboxed page.
+  const mouse = (event) => webContents.debugger.sendCommand('Input.dispatchMouseEvent', event);
+  const press = async (selector, x, y, modifiers = 0) => {
+    const { left, top, width, height } = await box(selector);
+    const at = { x: Math.round(left + (x < 1 ? x * width : x)), y: Math.round(top + (y < 1 ? y * height : y)), button: 'left', clickCount: 1, modifiers };
+    await mouse({ type: 'mousePressed', ...at });
+    await mouse({ type: 'mouseReleased', ...at });
+  };
+  const say = async (words) => {
+    await until(() => page("Boolean(document.querySelector('.preview-pin-card:not([data-waiting])')) && document.activeElement.matches('.preview-pin-card textarea')"));
+    await webContents.insertText(words);
+    webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
+    await until(async () => !(await texts('.preview-pin-card')).length);
+  };
+  const pins = () => texts('.preview-pin');
+  const ALT = 1;
+  webContents.debugger.attach();
+  const message = async (count) => { await until(async () => heard('pins').length === count); return heard('pins')[count - 1].replace(/preview [0-9a-f]{8}/, 'preview ID'); };
+  const submit = async () => { await click('.visual-preview .send:not(:disabled)'); await until(async () => !(await texts('.visual-preview')).length); };
+  await until(async () => (await terminals()).length === 1 && (await texts('.term-pane')).length === 1);
+  const [id] = await terminals();
+  await terminals({ op: 'write', id, data: process.env.CHAT + ' pins\\r' });
+  await until(() => page("Boolean(document.querySelector('.visual-preview-frame'))"));
+  await wait(500);
+  result.title = await texts('.visual-preview h2');
+
+  await press('.visual-preview-frame', 60, 110);
+  await say('Is there a smaller one?');
+  await press('.visual-preview-frame', 60, 220);
+  await wait(200);
+  result.buttonStillWorks = (await pins()).length === 1;
+  await press('.visual-preview-frame', 60, 220, ALT);
+  await say('Make this bigger');
+  const pin = await box('.preview-pin');
+  const frame = await box('.visual-preview-frame');
+  result.pinIsWhereTheClickWas = Math.hypot(pin.left - frame.left - 60, pin.top + pin.height - frame.top - 110) <= 2;
+  await mouse({ type: 'mouseWheel', x: Math.round(frame.left + 300), y: Math.round(frame.top + 300), deltaX: 0, deltaY: 50 });
+  result.pinsScroll = await until(async () => Math.round(pin.top - (await box('.preview-pin')).top) === 50);
+  await mouse({ type: 'mouseWheel', x: Math.round(frame.left + 300), y: Math.round(frame.top + 300), deltaX: 0, deltaY: 100 });
+  result.hiddenOutOfView = await until(async () => (await pins()).join() === 'Comment 2');
+  await click('.visual-preview-option:nth-child(2) .visual-preview-choice');
+  await until(() => page("Boolean(document.querySelector('.visual-preview-image')?.complete)"));
+  await press('.visual-preview-image', 0.25, 0.5);
+  await say('Too dark');
+  result.waiting = [await texts('.visual-preview-selection'), await texts('.visual-preview-badges')];
+  await submit();
+  const [words, ...pictures] = (await message(1)).split(' Attached image: ');
+  result.first = words;
+  result.pictures = pictures.map((path) => readFileSync(path).subarray(0, 3).toString('hex'));
+
+  await click('.preview-control');
+  await click('.preview-card');
+  await until(async () => (await pins()).length === 1);
+  result.found = [await texts('.visual-preview-selection'), await texts('.past-answers p')];
+  await click('.preview-pin');
+  result.sent = await texts('.preview-pin-card small');
+  await click('.preview-pin-card .comment-text');
+  await say(' here');
+  await click('.preview-nav.previous');
+  await until(async () => (await pins()).length === 2);
+  await submit();
+  result.second = (await message(2)).split(' Attached image: ')[0];
   services.stop({ keepTerminals: false });
   await wait(300);
 });
@@ -274,7 +349,7 @@ const session = '00000000-0000-4000-8000-00000000000' + (name === 'right' ? 2 : 
 const started = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(process.pid)], { encoding: 'utf8', env: { LC_ALL: 'C', TZ: 'UTC' } }).trim();
 writeFileSync(join(process.env.CLAUDE_CONFIG_DIR, 'sessions', process.pid + '.json'), JSON.stringify({ pid: process.pid, sessionId: session, kind: 'interactive', procStart: started, status: 'idle' }));
 const plan = join(process.env.PICTURES, 'plan.md');
-const files = name === 'plan' ? [plan] : [1, 2].map((n) => join(process.env.PICTURES, name + '-' + n + '.svg'));
+const files = ({ plan: ['plan.md'], pins: ['page.html', 'picture.svg'] }[name] ?? [name + '-1.svg', name + '-2.svg']).map((file) => join(process.env.PICTURES, file));
 const show = () => spawnSync(join(process.env.APP_DIR, 'bin', 'joy-preview'), files, { env: { ...process.env, CLAUDE_CODE_SESSION_ID: session }, stdio: 'inherit' });
 show();
 process.stdout.write('\\x1b[?2004h');
@@ -415,6 +490,24 @@ test('a plan opens beside its chat, takes comments, shows the next version in pl
     second: 'My comments on your plan (Joy preview ID): On “Record 30 sentences”, instead of “Make it 30.”: Make it 30. Or 40.',
     kept: ['Make it 30. Or 40.'],
     approved: 'I approve your plan (Joy preview ID). Go ahead.',
+  }, errors);
+});
+
+test('comments pinned on a preview reach the chat with their place and a picture, and can be changed later', { timeout: 40000 }, async (t) => {
+  await buildApp();
+  const { folder, env } = chatFolder(t);
+  writeFileSync(join(folder, 'page.html'), '<!doctype html><style>body > * { position: absolute; left: 20px; margin: 0; width: 200px; height: 40px }</style>'
+    + '<p style="top: 100px">Qwen is the listener</p><button style="top: 200px" onclick="this.textContent = \'Pressed\'">Press</button><p style="top: 3000px">The end</p>');
+  writeFileSync(join(folder, 'picture.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="teal"/></svg>');
+  const { result, errors } = await runInElectron(t, PINS, env);
+  assert.deepEqual(result, {
+    title: ['Preview from this chat · ~'], buttonStillWorks: true, pinIsWhereTheClickWas: true, pinsScroll: true, hiddenOutOfView: true,
+    waiting: [['3 comments to send'], ['2 comments', '1 comment']],
+    first: 'My answer to your Joy preview ID: On page.html, 1 at “Qwen is the listener”: Is there a smaller one? 2 at “Pressed”: Make this bigger. '
+      + 'On picture.svg, 1 at 25% across and 50% down: Too dark.',
+    pictures: ['ffd8ff', 'ffd8ff'],
+    found: [['✓ Sent to Claude'], ['3 comments · 2 pictures']], sent: ['Sent'],
+    second: 'More on your Joy preview ID. My earlier comments still stand: On picture.svg, 1 at 25% across and 50% down, instead of “Too dark”: Too dark here.',
   }, errors);
 });
 

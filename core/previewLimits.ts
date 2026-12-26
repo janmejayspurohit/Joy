@@ -9,4 +9,5 @@ export function isPlan(files: readonly PreviewFile[]): boolean {
 
 // Encoded for sending, this many bytes still fit in one message.
 export const MAX_IMAGES = 6;
+export const MAX_PIN_PICTURES = 12;
 export const MAX_IMAGE_BYTES = 10 * 1024 ** 2;

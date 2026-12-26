@@ -1,3 +1,4 @@
+import type { PreviewReply } from './preview/PreviewGallery.tsx';
 import { useSyncExternalStore } from 'react';
 import type { PreviewFile, PreviewGallery } from '../../core/preview.ts';
 import type { Settings } from '../../core/settings.ts';
@@ -333,8 +334,8 @@ class CoreClient {
     return `http://127.0.0.1:${window.joy?.port}/preview-media/${encodeURIComponent(id)}`;
   }
 
-  async confirmPreview(id: string, fileIds: string[], feedback: string | undefined, files: File[]): Promise<void> {
-    const images = await Promise.all(files.map(async (file) => new Uint8Array(await file.arrayBuffer()).toBase64()));
+  async confirmPreview(id: string, { images: pictures, ...reply }: PreviewReply): Promise<void> {
+    const images = await Promise.all(pictures.map(async (file) => new Uint8Array(await file.arrayBuffer()).toBase64()));
     const ws = this.#ws;
     if (!this.snap.connected || ws?.readyState !== WebSocket.OPEN) throw new Error('Joy is reconnecting. Try submitting again.');
     if (!this.snap.previews.some(preview => preview.id === id)) throw new Error('This preview selection is no longer available.');
@@ -348,7 +349,7 @@ class CoreClient {
         else resolve();
       };
       this.#previewRequests.set(request, finish);
-      this.send({ t: 'preview.select', request, id, fileIds, feedback, images });
+      this.send({ t: 'preview.select', request, id, ...reply, images });
     });
   }
 

@@ -26,6 +26,7 @@ const joy = {
   onConditions: function onConditions(fn: (conditions: Conditions) => void): () => void { return listen('weather-conditions', fn); },
   setCity: function setCity(city: City | null): void { ipcRenderer.send('weather-city', city); },
   searchCities: function searchCities(name: string): Promise<City[] | undefined> { return ipcRenderer.invoke('city-search', name); },
+  takePicture: function takePicture(area: { x: number; y: number; width: number; height: number }): Promise<Uint8Array | undefined> { return ipcRenderer.invoke('window-picture', area); },
   terminalMetrics: function terminalMetrics(): Promise<TerminalMetrics | undefined> { return ipcRenderer.invoke('terminal-metrics'); },
   onFullScreen: function onFullScreen(fn: (full: boolean) => void): () => void {
     let awaitingInitial = true;

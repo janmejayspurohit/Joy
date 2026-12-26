@@ -226,7 +226,7 @@ test('attached images are saved for the terminal caller, and anything else is re
   const gallery = await registry.open(files, { answer });
   const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('a screenshot')]);
   const image = png.toString('base64');
-  for (const refused of ['text', [7], [Buffer.from('<svg xmlns="x"></svg>').toString('base64')], Array(7).fill(image),
+  for (const refused of ['text', [7], [Buffer.from('<svg xmlns="x"></svg>').toString('base64')], Array(19).fill(image),
     [Buffer.concat([png, Buffer.alloc(10 * 1024 ** 2)]).toString('base64')]]) {
     assert.equal(await registry.select(gallery.id, [], 'See this.', refused), false);
   }

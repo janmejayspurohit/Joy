@@ -9,13 +9,15 @@ import { basename, dirname, extname, isAbsolute, join, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { UI_ORIGIN } from './origin.ts';
 import { identifyPreviewDocument, MAX_DOCX_BYTES, MAX_MARKDOWN_BYTES, renderWordPreview, type PreviewDocumentKind } from './previewDocuments.ts';
-import { isPlan, MAX_IMAGE_BYTES, MAX_IMAGES } from './previewLimits.ts';
+import { isPlan, MAX_IMAGE_BYTES, MAX_IMAGES, MAX_PIN_PICTURES } from './previewLimits.ts';
 
 export type PreviewKind = 'image' | 'animation' | 'pdf' | 'video' | 'html' | PreviewDocumentKind;
 export type PreviewFile = { id: string; name: string; kind: PreviewKind };
-export type PreviewResult =
-  | { status: 'selected'; files: { position: number; name: string }[]; feedback?: string; images?: string[] }
-  | { status: 'feedback'; feedback: string; images?: string[] };
+type PreviewWords = { images?: string[]; comments?: string[] };
+export type PreviewResult = PreviewWords & (
+  | { status: 'selected'; files: { position: number; name: string }[]; feedback?: string }
+  | { status: 'feedback'; feedback: string }
+);
 export type PreviewSelection = { status: 'pending' | 'unavailable' } | PreviewResult;
 export type StoredAnswer = { time: number; result: PreviewResult };
 // Its answers are kept newest first.
@@ -28,7 +30,7 @@ type Media = { kind: PreviewKind; mime: string };
 type FileStamp = { dev: number; ino: number; size: number; ctimeMs: number };
 type Asset = Media & FileStamp & { path: string; expires: number };
 type Range = { start: number; end: number };
-type Submission = { ids: ReadonlySet<string>; feedback: string; images: string };
+type Submission = { ids: ReadonlySet<string>; feedback: string; images: string; comments: string };
 type FeedbackImage = { data: Buffer; extension: string };
 type Preview = {
   gallery: PreviewGallery;
@@ -97,7 +99,7 @@ function identify(path: string, head: Buffer): Media | undefined {
 }
 
 function readImages(encoded: readonly unknown[]): FeedbackImage[] | undefined {
-  if (encoded.length > MAX_IMAGES) return undefined;
+  if (encoded.length > MAX_IMAGES + MAX_PIN_PICTURES) return undefined;
   const images = encoded.flatMap((value) => {
     const data = Buffer.from(typeof value === 'string' ? value : '', 'base64');
     const type = data.length < 12 ? undefined : thumbnailType(data);
@@ -136,7 +138,7 @@ function sameFile(first: FileStamp, second: FileStamp): boolean {
 }
 
 function sameSubmission(first: Submission, second: Submission): boolean {
-  return first.feedback === second.feedback && first.images === second.images && first.ids.size === second.ids.size
+  return first.feedback === second.feedback && first.comments === second.comments && first.images === second.images && first.ids.size === second.ids.size
     && [...first.ids].every(id => second.ids.has(id));
 }
 
@@ -198,16 +200,19 @@ export class PreviewRegistry {
     this.#chats.forEach(watcher => watcher.kill());
   }
 
-  async select(id: string, fileIds: readonly unknown[], rawFeedback?: unknown, rawImages: unknown = []): Promise<boolean> {
+  async select(id: string, fileIds: readonly unknown[], rawFeedback?: unknown, rawImages: unknown = [], rawComments: unknown = []): Promise<boolean> {
     if (fileIds.length > MAX_FILES) return false;
     if (rawFeedback !== undefined && (typeof rawFeedback !== 'string' || rawFeedback.length > MAX_FEEDBACK_LENGTH)) return false;
     const feedback = typeof rawFeedback === 'string' ? rawFeedback.trim() : '';
+    if (!Array.isArray(rawComments) || !rawComments.every((comment) => typeof comment === 'string')) return false;
+    const comments: string[] = rawComments;
+    if (comments.join('').length > MAX_FEEDBACK_LENGTH) return false;
     const ids = new Set(fileIds.filter((value): value is string => typeof value === 'string'));
     const images = Array.isArray(rawImages) ? readImages(rawImages) : undefined;
-    if (!images || ids.size !== fileIds.length || (!ids.size && !feedback && !images.length)) return false;
+    if (!images || ids.size !== fileIds.length || (!ids.size && !feedback && !images.length && !comments.length)) return false;
     const digest = createHash('sha256');
     images.forEach(({ data }) => digest.update(`${data.length}:`).update(data));
-    const submission = { ids, feedback, images: digest.digest('hex') };
+    const submission = { ids, feedback, images: digest.digest('hex'), comments: comments.join('\n') };
     this.#prune();
     const current = this.#previews.get(id);
     if (!current) return false;
@@ -217,7 +222,7 @@ export class PreviewRegistry {
     if (files.length !== ids.size) return false;
     const done = Promise.resolve().then(async () => {
       const paths = images.length ? await saveImages(images) : [];
-      const attached = paths.length ? { images: paths } : {};
+      const attached = { ...(paths.length ? { images: paths } : {}), ...(comments.length ? { comments } : {}) };
       const result: PreviewResult = files.length
         ? { status: 'selected', files, ...(feedback ? { feedback } : {}), ...attached }
         : { status: 'feedback', feedback, ...attached };

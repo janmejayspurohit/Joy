@@ -132,7 +132,7 @@ function PdfCanvas({ document, page, width, name }: { document: PDFDocumentProxy
     <>
       {status !== 'ready' && <p role="status">{status === 'error' ? 'Joy could not display this page.' : 'Loading page…'}</p>}
       <span className="sr-only" id={label}>{name}, page {page}</span>
-      <canvas ref={canvas} hidden={status !== 'ready'} role="img" aria-labelledby={label} />
+      <canvas ref={canvas} data-pins={page} hidden={status !== 'ready'} role="img" aria-labelledby={label} />
     </>
   );
 }

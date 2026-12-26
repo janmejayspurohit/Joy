@@ -1,8 +1,8 @@
 .visual-preview {
   position: fixed;
   inset: 0;
-  inline-size: min(calc(100vw - 2rem), 68rem);
-  block-size: min(calc(100vh - 2rem), 46rem);
+  inline-size: min(calc(100vw - 2rem), 81.6rem);
+  block-size: min(calc(100vh - 2rem), 55.2rem);
   max-inline-size: none;
   max-block-size: none;
   margin: auto;
@@ -137,9 +137,8 @@
   color: var(--ink);
   cursor: pointer;
 }
-.visual-preview-picked {
-  position: absolute;
-  inset: -7px auto auto 10px;
+.visual-preview-badges { position: absolute; inset: -7px auto auto 10px; display: flex; gap: 4px; }
+.visual-preview-badges > span {
   padding: 0 7px;
   border-radius: 999px;
   background: var(--accent);

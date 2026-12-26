@@ -2,9 +2,12 @@ import type { ReactElement } from 'react';
 import type { PreviewResult, StoredAnswer } from '../../../core/preview.ts';
 import { shortTime } from './shortTime.ts';
 
-function words({ feedback, images = [] }: PreviewResult): string {
-  const screenshots = images.length ? `${images.length} screenshot${images.length > 1 ? 's' : ''}` : '';
-  return [feedback && `“${feedback}”`, screenshots].filter(Boolean).join(' · ');
+function countOf(things: readonly string[] | undefined, name: string): string {
+  return things?.length ? `${things.length} ${name}${things.length > 1 ? 's' : ''}` : '';
+}
+
+function words({ feedback, images, comments }: PreviewResult): string {
+  return [feedback && `“${feedback}”`, countOf(comments, 'comment'), countOf(images, 'picture')].filter(Boolean).join(' · ');
 }
 
 // What was answered before, newest first.

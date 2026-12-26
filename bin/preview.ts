@@ -33,9 +33,9 @@ async function openPreview(paths) {
   printSelection(await requestPreview({ wait: response.id }));
 }
 
-function printSelection({ status, files: selected, feedback, images, delivers }) {
+function printSelection({ status, files: selected, feedback, images, comments, delivers }) {
   if (delivers && status === 'pending') console.log('Joy will send you the answer as a new message on Submit. End your turn; do not wait.');
-  else console.log(JSON.stringify({ status, files: selected, feedback, images }));
+  else console.log(JSON.stringify({ status, files: selected, feedback, images, comments }));
 }
 
 function requestPreview(command) {
@@ -50,7 +50,7 @@ function requestPreview(command) {
     socket.once('connect', function send() { socket.write(`${JSON.stringify(command)}\n`); });
     socket.on('data', function receive(chunk) {
       response += chunk;
-      if (response.length > 16_384) return socket.destroy(new Error('Joy returned an invalid preview response.'));
+      if (response.length > 128 * 1024) return socket.destroy(new Error('Joy returned an invalid preview response.'));
       const end = response.indexOf('\n');
       if (end === -1) return;
       socket.end();
