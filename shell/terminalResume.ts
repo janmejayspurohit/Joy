@@ -1,69 +1,10 @@
 import type { BrowserWindow, WebContentsDidStartNavigationEventParams, WebFrameMain } from 'electron';
-import { connect } from 'node:net';
-import { PTYD_SOCK } from '../core/paths.ts';
-import { readAssistantSession, type TerminalResumeEntry } from '../ptyd/sessionIdentity.ts';
+import { requestSnapshot } from '../core/terminalSessions.ts';
 import { runStorage } from './windowPlacement.ts';
 
 const SESSION_KEY = 'joy.terminalSession';
 const MAX_WORKSPACE_CHARS = 512 * 1024;
-const MAX_SNAPSHOT_BYTES = 64 * 1024;
-const SNAPSHOT_TIMEOUT_MS = 1500;
 const TRACK_INTERVAL_MS = 10_000;
-
-function readSnapshot(value: unknown): TerminalResumeEntry[] {
-  if (!Array.isArray(value)) return [];
-  const terminals = new Map<string, TerminalResumeEntry>();
-  for (const entry of value as unknown[]) {
-    if (!entry || typeof entry !== 'object') continue;
-    const { id, resume: candidate } = entry as Partial<TerminalResumeEntry>;
-    if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id) || terminals.has(id)) continue;
-    const resume = readAssistantSession(candidate);
-    if (resume || candidate === undefined) terminals.set(id, { id, resume });
-  }
-  return [...terminals.values()];
-}
-
-function requestSnapshot(): Promise<TerminalResumeEntry[]> {
-  return new Promise(function request(resolve) {
-    const socket = connect(PTYD_SOCK);
-    let buffer = '';
-    let bytes = 0;
-    let finished = false;
-    const deadline = setTimeout(unavailable, SNAPSHOT_TIMEOUT_MS).unref();
-
-    function finish(terminals: TerminalResumeEntry[]): void {
-      if (finished) return;
-      finished = true;
-      clearTimeout(deadline);
-      socket.destroy();
-      resolve(terminals);
-    }
-
-    function unavailable(): void { finish([]); }
-
-    function receive(chunk: string): void {
-      bytes += Buffer.byteLength(chunk);
-      if (bytes > MAX_SNAPSHOT_BYTES) { unavailable(); return; }
-      buffer += chunk;
-      for (let end = buffer.indexOf('\n'); end !== -1; end = buffer.indexOf('\n')) {
-        try {
-          const response = JSON.parse(buffer.slice(0, end)) as { ev?: unknown; terminals?: unknown } | null;
-          if (response?.ev === 'resume-snapshot') { finish(readSnapshot(response.terminals)); return; }
-          if (response?.ev === 'error') { unavailable(); return; }
-        } catch { unavailable(); return; }
-        buffer = buffer.slice(end + 1);
-      }
-    }
-
-    socket.setEncoding('utf8');
-    socket.on('data', receive);
-    socket.once('error', unavailable);
-    socket.once('close', unavailable);
-    socket.once('connect', function ask(): void {
-      socket.write('{"op":"resume-snapshot"}\n');
-    });
-  });
-}
 
 function activeStorageFrame(window: BrowserWindow): WebFrameMain | undefined {
   if (window.isDestroyed()) return undefined;

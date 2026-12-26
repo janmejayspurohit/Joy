@@ -2,9 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { core, useCore, type PtyInfo } from './client.ts';
 import { terminalTypeface } from './fonts.ts';
 import type { SettingsTab } from './settings/Settings.tsx';
-import { PendingPreviewList } from './preview/PendingPreviewList.tsx';
 import type { PreviewDraft } from './preview/PreviewGallery.tsx';
+import { PreviewHistory } from './preview/PreviewHistory.tsx';
 import { Sidebar } from './Sidebar.tsx';
+import { readPanes } from './terminals/paneNames.ts';
 import { Terminals } from './terminals/Terminals.tsx';
 import { focusTerminal, openTerminal, requestTerminalOpen, splitTerminal } from './terminals/terminalCommands.ts';
 import { lostTerminals, readTerminalWorkspace, terminalStartupPlan, type SavedTerminal } from './terminals/terminalSession.ts';
@@ -14,6 +15,7 @@ import { useConditions } from './weather/WeatherBar.tsx';
 
 const TERMINAL_RESTORE_SETTLE_MS = 3000;
 const SIDEBAR_KEY = 'joy.side';
+const HISTORY = 'history';
 const PreviewGallery = lazy(() => import('./preview/PreviewGallery.tsx').then(({ PreviewGallery }) => ({ default: PreviewGallery })));
 
 function previewMediaUrl(id: string): string { return core.previewMediaUrl(id); }
@@ -55,7 +57,7 @@ export function App(): ReactElement {
       handledPreviewNotice.current = id;
       setPreviewTarget((current) => {
         if (!snap.previews.some(preview => preview.id === id)) return current;
-        if (current === 'list' || snap.previews.some(preview => preview.id === current)) return current;
+        if (current === HISTORY || snap.previews.some(preview => preview.id === current)) return current;
         return id;
       });
     }
@@ -239,6 +241,10 @@ export function App(): ReactElement {
 
   const nativeWindow = Boolean(window.joy) && !nativeFull;
   const visiblePreview = snap.previews.find(preview => preview.id === previewTarget);
+  const unseenPreview = visiblePreview && !visiblePreview.seen ? visiblePreview.id : undefined;
+  useEffect(function markSeen() { if (unseenPreview) core.send({ t: 'preview.seen', id: unseenPreview }); }, [unseenPreview]);
+  const panes = previewTarget ? readPanes(snap.ptys, snap.home) : undefined;
+  const asked = visiblePreview?.terminal && snap.ptys.length > 1 ? panes?.names.get(visiblePreview.terminal) : undefined;
   return (
     <div className="app" data-native-window={nativeWindow ? '' : undefined} onDragOver={preventFileNavigation} onDrop={preventFileNavigation}>
       {nativeWindow && <div className="window-grip" aria-hidden="true" />}
@@ -246,15 +252,15 @@ export function App(): ReactElement {
       <main className="main" data-sidebar-open={sidebarOpen ? '' : undefined}>
         <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} full={!sidebarOpen} toggleFull={toggleSidebar} />
         <Sidebar open={sidebarOpen} toggle={toggleSidebar} connected={snap.connected} conditions={conditions}
-          previews={snap.previews.length} openPreviews={() => setPreviewTarget(snap.previews.length === 1 ? snap.previews[0].id : 'list')}
+          freshPreviews={snap.previews.filter(({ seen }) => !seen).length} openPreviews={() => setPreviewTarget(HISTORY)}
           settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} />
       </main>
       {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} initialTab={settingsTab} onClose={() => setSettingsDialog(undefined)} />}
-      {previewTarget === 'list' && snap.previews.length > 0 && (
-        <PendingPreviewList previews={snap.previews} onOpen={setPreviewTarget} onClose={() => setPreviewTarget(undefined)} />
+      {previewTarget === HISTORY && panes && (
+        <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={setPreviewTarget} onClose={() => setPreviewTarget(undefined)} />
       )}
       {visiblePreview && <Suspense fallback={null}>
-        <PreviewGallery preview={visiblePreview} mediaUrl={previewMediaUrl} initialDraft={previewDrafts.current.get(visiblePreview.id)}
+        <PreviewGallery preview={visiblePreview} from={asked && `Pane ${asked.number} · ${asked.folder}`} mediaUrl={previewMediaUrl} initialDraft={previewDrafts.current.get(visiblePreview.id)}
           onClose={(draft) => {
             if (draft) previewDrafts.current.set(visiblePreview.id, draft);
             else previewDrafts.current.delete(visiblePreview.id);

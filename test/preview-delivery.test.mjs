@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
@@ -11,7 +11,6 @@ import { PreviewRegistry, startPreviewControl } from '../core/preview.ts';
 
 const previewCli = fileURLToPath(new URL('../bin/preview.ts', import.meta.url));
 const run = promisify(execFile);
-const origin = { token: 'fixture-origin-token' };
 
 async function fixture(t) {
   const home = await mkdtemp('/tmp/joy-preview-delivery-');
@@ -26,10 +25,11 @@ async function fixture(t) {
   await Promise.all(files.map(file => writeFile(file, '<svg xmlns="http://www.w3.org/2000/svg" />')));
   const path = join(controlDir, 'preview.sock');
   const registry = new PreviewRegistry([home]);
+  t.after(() => registry.close());
   return {
     home, files, path, registry,
-    async listen(publish, claim) {
-      control = await startPreviewControl(path, registry, publish, claim);
+    async listen(publish, identify) {
+      control = await startPreviewControl(path, registry, publish, identify);
     },
   };
 }
@@ -48,51 +48,54 @@ async function submit(path, command) {
   }
 }
 
-test('a valid preview submission delivers the stored result once, even when retried', async t => {
+test('an answered preview stays, and every new answer to it is delivered', async t => {
   const { files, registry } = await fixture(t);
-  const answer = t.mock.fn((_result, gallery) => {
-    assert.deepEqual(registry.selection(gallery.id), { status: 'pending' });
-  });
-  const gallery = await registry.open(files, answer);
+  const answer = t.mock.fn();
+  const gallery = await registry.open(files, { answer });
   const [first, second] = gallery.files;
   assert.equal(await registry.select(gallery.id, [first.id, first.id], 'Try again.'), false);
-  assert.equal(registry.selection(gallery.id).status, 'pending');
   assert.equal(answer.mock.callCount(), 0);
 
   assert.equal(await registry.select(gallery.id, [second.id], '  Keep this one.  '), true);
-  assert.equal(await registry.select(gallery.id, [second.id], 'Keep this one.'), true);
-  assert.equal(await registry.select(gallery.id, [first.id], 'Use the other one.'), false);
-  assert.deepEqual(registry.pending(), []);
-  registry.dismiss(gallery.id);
-  assert.equal(answer.mock.callCount(), 1);
-  assert.deepEqual(answer.mock.calls[0].arguments, [
-    { status: 'selected', files: [{ position: 2, name: 'second.svg' }], feedback: 'Keep this one.' },
-    gallery,
+  const picked = { status: 'selected', files: [{ position: 2, name: 'second.svg' }], feedback: 'Keep this one.' };
+  assert.deepEqual(registry.selection(gallery.id), picked);
+  assert.deepEqual(registry.all(), [{ ...gallery, seen: true, answer: picked }]);
+
+  assert.equal(await registry.select(gallery.id, [first.id]), true);
+  assert.deepEqual(answer.mock.calls.map(({ arguments: [result, { answer: earlier }] }) => [result, earlier]), [
+    [picked, undefined],
+    [{ status: 'selected', files: [{ position: 1, name: 'first.svg' }] }, picked],
   ]);
 });
 
-test('pending previews retain their own answers when another preview opens', async t => {
+test('previews keep their own answers when another opens, and one that was looked at stays unanswered', async t => {
   const { files, registry } = await fixture(t);
-  const answer = t.mock.fn();
-  const dismissed = await registry.open(files, answer);
-  registry.dismiss(dismissed.id);
-  assert.deepEqual(registry.selection(dismissed.id), { status: 'dismissed' });
+  const [firstAnswer, secondAnswer] = [t.mock.fn(), t.mock.fn()];
+  const first = await registry.open(files, { answer: firstAnswer, terminal: 'left' });
+  const second = await registry.open(files, { answer: secondAnswer, terminal: 'right' });
+  assert.deepEqual(registry.all().map(({ terminal }) => terminal), ['right', 'left']);
 
-  assert.equal(answer.mock.callCount(), 0);
-  const first = await registry.open(files, answer);
-  const secondAnswer = t.mock.fn();
-  const second = await registry.open(files, secondAnswer);
-  assert.deepEqual(registry.pending(), [second, first]);
-  assert.deepEqual(registry.selection(first.id), { status: 'pending' });
+  registry.markSeen(second.id);
+  assert.deepEqual(registry.all(), [{ ...second, seen: true }, first]);
+  assert.deepEqual(registry.selection(second.id), { status: 'pending' });
 
   assert.equal(await registry.select(first.id, [], 'First review.'), true);
-  assert.deepEqual(registry.pending(), [second]);
-  assert.deepEqual(answer.mock.calls[0].arguments, [{ status: 'feedback', feedback: 'First review.' }, first]);
+  assert.equal(firstAnswer.mock.callCount(), 1);
   assert.equal(secondAnswer.mock.callCount(), 0);
+});
 
-  assert.equal(await registry.select(second.id, [], 'Second review.'), true);
-  assert.deepEqual(secondAnswer.mock.calls[0].arguments, [{ status: 'feedback', feedback: 'Second review.' }, second]);
-  assert.deepEqual(registry.pending(), []);
+test('a chat that ends takes only its own previews with it', async t => {
+  const { files, registry } = await fixture(t);
+  const [ending, staying] = ['ending', 'staying'].map(() => spawn('/bin/sleep', ['30']));
+  t.after(() => { ending.kill(); staying.kill(); });
+  const gone = await registry.open(files, { pid: ending.pid });
+  await registry.open(files, { pid: ending.pid });
+  const kept = await registry.open(files, { pid: staying.pid });
+  const heard = new Promise(resolve => { registry.whenAnswered(gone.id, resolve); });
+
+  ending.kill();
+  assert.deepEqual(await heard, { status: 'unavailable' });
+  assert.deepEqual(registry.all(), [kept]);
 });
 
 test('parallel retries share delivery and keep the preview pending if the sender declines', async t => {
@@ -100,18 +103,16 @@ test('parallel retries share delivery and keep the preview pending if the sender
   const firstDelivery = Promise.withResolvers();
   const secondDelivery = Promise.withResolvers();
   const answer = t.mock.fn(() => firstDelivery.promise);
-  const gallery = await registry.open(files, answer);
+  const gallery = await registry.open(files, { answer });
   const [first, second] = gallery.files;
   const submitted = registry.select(gallery.id, [first.id, second.id], 'My choices.');
   const retry = registry.select(gallery.id, [second.id, first.id], '  My choices.  ');
   assert.equal(await registry.select(gallery.id, [first.id], 'Conflicting answer.'), false);
   assert.equal(answer.mock.callCount(), 1);
-  assert.deepEqual(registry.pending(), [gallery]);
 
   const outcomes = Promise.allSettled([submitted, retry]);
   firstDelivery.reject(new Error('Origin unavailable'));
   assert.deepEqual((await outcomes).map(({ status }) => status), ['rejected', 'rejected']);
-  assert.deepEqual(registry.pending(), [gallery]);
   assert.deepEqual(registry.selection(gallery.id), { status: 'pending' });
 
   answer.mock.mockImplementation(() => secondDelivery.promise);
@@ -119,23 +120,21 @@ test('parallel retries share delivery and keep the preview pending if the sender
   secondDelivery.resolve();
   assert.equal(await resubmitted, true);
   assert.equal(answer.mock.callCount(), 2);
-  assert.deepEqual(registry.pending(), []);
 });
 
-test('a full preview queue rejects another gallery without evicting unanswered ones', async t => {
+test('a full history lets go of its oldest answered preview first', async t => {
   const { registry, files } = await fixture(t);
-  const fullGallery = Array.from({ length: 12 }, () => files[0]);
-  const queued = await Promise.all(Array.from({ length: 4 }, () => registry.open(fullGallery)));
+  const [oldest, answered] = await Promise.all([registry.open(files), registry.open(files)]);
+  assert.equal(await registry.select(answered.id, [], 'Reviewed.'), true);
+  for (let count = 2; count < 100; count += 1) await registry.open([files[0]]);
+  assert.equal(registry.all().length, 100);
 
-  await assert.rejects(registry.open([files[1]]), /Answer a pending preview/);
-  assert.deepEqual(new Set(registry.pending()), new Set(queued));
-
-  assert.equal(await registry.select(queued[0].id, [], 'Reviewed.'), true);
-  const next = await registry.open([files[1]]);
-  assert.deepEqual(new Set(registry.pending()), new Set([...queued.slice(1), next]));
+  await registry.open([files[0]]);
+  const ids = registry.all().map(({ id }) => id);
+  assert.deepEqual([ids.length, ids.includes(answered.id), ids.includes(oldest.id)], [100, false, true]);
 });
 
-test('preview expiry publishes the remaining queue at each deadline', async t => {
+test('a preview without a known chat expires, and the rest are published at each deadline', async t => {
   const { registry, files } = await fixture(t);
   const hour = 60 * 60_000;
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
@@ -143,7 +142,7 @@ test('preview expiry publishes the remaining queue at each deadline', async t =>
   t.mock.timers.tick(hour);
   const second = await registry.open([files[1]]);
   const updates = [];
-  t.after(registry.onExpiry(() => updates.push(registry.pending())));
+  t.after(registry.onChange(() => updates.push(registry.all())));
 
   t.mock.timers.tick(11 * hour - 1);
   assert.deepEqual(updates, []);
@@ -154,31 +153,29 @@ test('preview expiry publishes the remaining queue at each deadline', async t =>
   assert.deepEqual(updates, [[second], []]);
 });
 
-test('the preview control assigns delivery only to the claimed origin', async t => {
+test('the preview control asks who is calling and says whether Joy delivers the answer', async t => {
   const preview = await fixture(t);
   const published = t.mock.fn();
   const answer = t.mock.fn();
-  const claim = t.mock.fn(candidate => candidate.token === origin.token ? answer : undefined);
-  await preview.listen(published, claim);
+  const caller = { parent: 7 };
+  const identify = t.mock.fn(async ({ parent }) => parent === 7 ? { answer, terminal: 'left' } : {});
+  await preview.listen(published, identify);
 
-  const launch = await submit(preview.path, { files: preview.files, origin });
-  const gallery = preview.registry.current();
+  const launch = await submit(preview.path, { files: preview.files, caller });
+  const [gallery] = preview.registry.all();
   assert.deepEqual(launch, { ok: true, id: gallery.id, delivers: true });
-  assert.deepEqual(claim.mock.calls[0].arguments, [origin]);
   assert.deepEqual(published.mock.calls[0].arguments, [gallery]);
-  assert.deepEqual(Object.keys(gallery).sort(), ['files', 'id']);
-  assert.equal(await preview.registry.select(gallery.id, [], 'Back to the caller.'), true);
-  assert.deepEqual(answer.mock.calls[0].arguments, [{ status: 'feedback', feedback: 'Back to the caller.' }, gallery]);
+  assert.equal(gallery.terminal, 'left');
+  assert.deepEqual(await submit(preview.path, { wait: gallery.id }), { ok: true, status: 'pending', delivers: true });
 
-  const declined = await submit(preview.path, {
-    files: preview.files, origin: { ...origin, token: 'unclaimed-fixture-token' },
-  });
-  assert.deepEqual(declined, { ok: true, id: preview.registry.current().id, delivers: false });
-  assert.equal(await preview.registry.select(declined.id, [], 'Leave the answer for the caller.'), true);
-  assert.deepEqual(await submit(preview.path, { selection: declined.id }), {
-    ok: true, status: 'feedback', feedback: 'Leave the answer for the caller.',
-  });
-  assert.equal(answer.mock.callCount(), 1);
+  const unknown = await submit(preview.path, { files: preview.files, caller: { parent: 8 } });
+  assert.deepEqual(unknown, { ok: true, id: preview.registry.all()[0].id });
+  const waiting = submit(preview.path, { wait: unknown.id });
+  assert.equal(await preview.registry.select(unknown.id, [], 'For the caller.'), true);
+  const reply = { ok: true, status: 'feedback', feedback: 'For the caller.' };
+  assert.deepEqual(await waiting, reply);
+  assert.deepEqual(await submit(preview.path, { selection: unknown.id }), reply);
+  assert.equal(answer.mock.callCount(), 0);
 });
 
 test('the CLI waits and returns the answer to its terminal caller', async t => {
@@ -198,7 +195,7 @@ test('the CLI waits and returns the answer to its terminal caller', async t => {
 test('attached images are saved for the terminal caller, and anything else is refused', async t => {
   const { files, registry } = await fixture(t);
   const answer = t.mock.fn();
-  const gallery = await registry.open(files, answer);
+  const gallery = await registry.open(files, { answer });
   const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('a screenshot')]);
   const image = png.toString('base64');
   for (const refused of ['text', [7], [Buffer.from('<svg xmlns="x"></svg>').toString('base64')], Array(7).fill(image),
@@ -212,7 +209,5 @@ test('attached images are saved for the terminal caller, and anything else is re
   t.after(() => rm(dirname(result.images[0]), { recursive: true, force: true }));
   assert.deepEqual({ ...result, images: result.images.length }, { status: 'feedback', feedback: '', images: 2 });
   assert.deepEqual(await readFile(result.images[1]), png);
-  assert.equal(await registry.select(gallery.id, [], undefined, [image, image]), true);
-  assert.equal(await registry.select(gallery.id, [], undefined, [image]), false);
   assert.equal(answer.mock.callCount(), 1);
 });

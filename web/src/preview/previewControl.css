@@ -1,20 +1,20 @@
-.pending-preview-control {
+.preview-control {
   position: relative;
   flex: none;
   align-self: flex-start;
   -webkit-app-region: no-drag;
 }
 
-.sidebar:not([data-open]) .pending-preview-control {
+.sidebar:not([data-open]) .preview-control {
   align-self: center;
   --icon-button-width: min(30px, 100%);
 }
 
-.pending-preview-control:focus-visible {
+.preview-control:focus-visible {
   outline-offset: -2px;
 }
 
-.pending-preview-count {
+.preview-control-count {
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
@@ -29,7 +29,7 @@
   font: 700 9px/1 var(--mono);
 }
 
-.app-utility .pending-preview-count {
+.app-utility .preview-control-count {
   position: static;
   margin-inline-start: auto;
   padding-inline: 4px;

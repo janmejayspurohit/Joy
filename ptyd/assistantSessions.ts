@@ -15,7 +15,7 @@ type Pane = { id: string; pid: number; codexTitle?: string };
 type ProcessRow = { pid: number; parent: number; group: number; foreground: number; tty: string; started: string; program: string };
 type ClaudeRecord = { pid?: unknown; kind?: unknown; pidDomain?: unknown; procStart?: unknown; sessionId?: unknown };
 
-function processSnapshot(): Promise<Map<number, ProcessRow>> {
+export function processSnapshot(): Promise<Map<number, ProcessRow>> {
   return new Promise(resolve => {
     execFile('/bin/ps', ['-A', '-ww', '-o', 'pid=', '-o', 'ppid=', '-o', 'pgid=', '-o', 'tpgid=', '-o', 'tty=', '-o', 'lstart=', '-o', 'comm='], {
       env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' }, timeout: 1000, maxBuffer: 512 * 1024,

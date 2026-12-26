@@ -1,3 +1,4 @@
+import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, constants, lstatSync, unlinkSync } from 'node:fs';
 import { mkdtemp, open, realpath, stat, writeFile } from 'node:fs/promises';
@@ -12,12 +13,14 @@ import { MAX_IMAGE_BYTES, MAX_IMAGES } from './previewLimits.ts';
 
 export type PreviewKind = 'image' | 'animation' | 'pdf' | 'video' | 'html' | PreviewDocumentKind;
 export type PreviewFile = { id: string; name: string; kind: PreviewKind };
-export type PreviewGallery = { id: string; files: PreviewFile[] };
-export type PreviewSelection =
-  | { status: 'pending' | 'dismissed' | 'unavailable' }
+export type PreviewResult =
   | { status: 'selected'; files: { position: number; name: string }[]; feedback?: string; images?: string[] }
   | { status: 'feedback'; feedback: string; images?: string[] };
-export type PreviewAnswer = (result: PreviewSelection, gallery: PreviewGallery) => void | Promise<void>;
+export type PreviewSelection = { status: 'pending' | 'unavailable' } | PreviewResult;
+export type PreviewGallery = { id: string; files: PreviewFile[]; opened: number; terminal?: string; seen?: true; answer?: PreviewResult };
+export type PreviewAnswer = (result: PreviewResult, gallery: PreviewGallery) => void | Promise<void>;
+// Who opened a preview: the process that runs the chat, the terminal it runs in, and how to send it the answer.
+export type PreviewOwner = { pid?: number; terminal?: string; answer?: PreviewAnswer };
 
 type Media = { kind: PreviewKind; mime: string };
 type FileStamp = { dev: number; ino: number; size: number; ctimeMs: number };
@@ -25,18 +28,22 @@ type Asset = Media & FileStamp & { path: string; expires: number };
 type Range = { start: number; end: number };
 type Submission = { ids: ReadonlySet<string>; feedback: string; images: string };
 type FeedbackImage = { data: Buffer; extension: string };
-type PendingPreview = {
+type Preview = {
   gallery: PreviewGallery;
   expires: number;
+  chat?: number;
   answer?: PreviewAnswer;
   sending?: { submission: Submission; done: Promise<boolean> };
+  waiting: Set<AnswerListener>;
 };
-type SavedSelection = { result: PreviewSelection; expires: number; delivers: boolean; submission?: Submission };
+type AnswerListener = (selection: PreviewSelection) => void;
 
 const MAX_FILES = 12;
-const MAX_ASSETS = 4 * MAX_FILES;
+const MAX_PREVIEWS = 100;
 const MAX_REQUEST_BYTES = 32 * 1024;
 const MAX_FEEDBACK_LENGTH = 2000;
+const MAX_CONNECTIONS = 2 * MAX_PREVIEWS;
+// For a preview whose chat is unknown. Any other lasts as long as its chat.
 const MAX_ASSET_AGE_MS = 12 * 60 * 60_000;
 export const PREVIEW_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const OPEN_ASSET = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
@@ -133,48 +140,60 @@ function sameSubmission(first: Submission, second: Submission): boolean {
 
 export class PreviewRegistry {
   #assets = new Map<string, Asset>();
-  #selections = new Map<string, SavedSelection>();
-  #pending = new Map<string, PendingPreview>();
-  #expiryListeners = new Set<() => void>();
+  #previews = new Map<string, Preview>();
+  #chats = new Map<number, ChildProcess>();
+  #changeListeners = new Set<() => void>();
   #expiryTimer?: ReturnType<typeof setTimeout>;
   readonly #roots: readonly string[];
+  readonly #onChatEnd?: (pid: number) => void;
 
-  constructor(roots: readonly string[]) {
+  constructor(roots: readonly string[], onChatEnd?: (pid: number) => void) {
     this.#roots = roots;
+    this.#onChatEnd = onChatEnd;
   }
 
-  current(): PreviewGallery | undefined {
-    return this.pending()[0];
-  }
-
-  pending(): PreviewGallery[] {
+  // Newest first.
+  all(): PreviewGallery[] {
     this.#prune();
-    return [...this.#pending.values()].reverse().map(({ gallery }) => gallery);
+    return [...this.#previews.values()].reverse().map(({ gallery }) => gallery);
   }
 
-  onExpiry(listener: () => void): () => void {
-    this.#expiryListeners.add(listener);
+  onChange(listener: () => void): () => void {
+    this.#changeListeners.add(listener);
     this.#scheduleExpiry();
     return () => {
-      this.#expiryListeners.delete(listener);
+      this.#changeListeners.delete(listener);
       this.#scheduleExpiry();
     };
   }
 
-  dismiss(id: string): void {
-    this.#prune();
-    const current = this.#pending.get(id);
-    if (!current || current.sending) return;
-    this.#rememberSelection(id, { result: { status: 'dismissed' }, expires: current.expires, delivers: Boolean(current.answer) });
-    this.#remove(current);
-    this.#scheduleExpiry();
+  markSeen(id: string): void {
+    const preview = this.#previews.get(id);
+    if (preview) preview.gallery = { ...preview.gallery, seen: true };
   }
 
   selection(id: string): PreviewSelection {
     this.#prune();
-    const saved = this.#selections.get(id);
-    if (saved) return saved.result;
-    return { status: this.#pending.has(id) ? 'pending' : 'unavailable' };
+    const preview = this.#previews.get(id);
+    if (!preview) return { status: 'unavailable' };
+    return preview.gallery.answer ?? { status: 'pending' };
+  }
+
+  // Calls back once, when the preview has an answer or is gone.
+  whenAnswered(id: string, heard: AnswerListener): () => void {
+    const selection = this.selection(id);
+    const preview = this.#previews.get(id);
+    if (!preview || preview.answer || selection.status !== 'pending') {
+      heard(selection);
+      return () => undefined;
+    }
+    preview.waiting.add(heard);
+    return () => { preview.waiting.delete(heard); };
+  }
+
+  // Lets go of the chats it was watching.
+  close(): void {
+    this.#chats.forEach(watcher => watcher.kill());
   }
 
   async select(id: string, fileIds: readonly unknown[], rawFeedback?: unknown, rawImages: unknown = []): Promise<boolean> {
@@ -188,9 +207,7 @@ export class PreviewRegistry {
     images.forEach(({ data }) => digest.update(`${data.length}:`).update(data));
     const submission = { ids, feedback, images: digest.digest('hex') };
     this.#prune();
-    const saved = this.#selections.get(id);
-    if (saved) return saved.submission !== undefined && sameSubmission(saved.submission, submission);
-    const current = this.#pending.get(id);
+    const current = this.#previews.get(id);
     if (!current) return false;
     if (current.sending) return sameSubmission(current.sending.submission, submission) && current.sending.done;
 
@@ -199,12 +216,12 @@ export class PreviewRegistry {
     const done = Promise.resolve().then(async () => {
       const paths = images.length ? await saveImages(images) : [];
       const attached = paths.length ? { images: paths } : {};
-      const result: PreviewSelection = files.length
+      const result: PreviewResult = files.length
         ? { status: 'selected', files, ...(feedback ? { feedback } : {}), ...attached }
         : { status: 'feedback', feedback, ...attached };
       await current.answer?.(result, current.gallery);
-      this.#rememberSelection(id, { result, expires: current.expires, delivers: Boolean(current.answer), submission });
-      this.#remove(current);
+      current.gallery = { ...current.gallery, seen: true, answer: result };
+      this.#tell(current, result);
       return true;
     }).finally(() => {
       current.sending = undefined;
@@ -215,37 +232,33 @@ export class PreviewRegistry {
     return done;
   }
 
-  #rememberSelection(id: string, saved: SavedSelection): void {
-    if (saved.expires <= Date.now()) return;
-    if (this.#selections.size >= MAX_ASSETS) {
-      const oldest = this.#selections.keys().next().value;
-      if (oldest !== undefined) this.#selections.delete(oldest);
-    }
-    this.#selections.set(id, saved);
+  #tell({ waiting }: Preview, selection: PreviewSelection): void {
+    waiting.forEach(heard => heard(selection));
+    waiting.clear();
   }
 
-  #remove(current: PendingPreview): void {
-    this.#pending.delete(current.gallery.id);
-    current.gallery.files.forEach(file => this.#assets.delete(file.id));
+  #remove(previews: readonly Preview[]): void {
+    if (!previews.length) return;
+    previews.forEach((preview) => {
+      this.#previews.delete(preview.gallery.id);
+      preview.gallery.files.forEach(file => this.#assets.delete(file.id));
+      this.#tell(preview, { status: 'unavailable' });
+    });
+    this.#scheduleExpiry();
+    this.#changeListeners.forEach(listener => listener());
   }
 
   #prune(): void {
     const now = Date.now();
-    const pending = this.#pending.size;
-    this.#selections.forEach((entry, key) => { if (entry.expires <= now) this.#selections.delete(key); });
-    this.#pending.forEach(entry => { if (entry.expires <= now && !entry.sending) this.#remove(entry); });
-    if (this.#pending.size !== pending) {
-      this.#scheduleExpiry();
-      this.#expiryListeners.forEach(listener => listener());
-    }
+    this.#remove([...this.#previews.values()].filter(({ expires, sending }) => expires <= now && !sending));
   }
 
   #scheduleExpiry(): void {
     clearTimeout(this.#expiryTimer);
     this.#expiryTimer = undefined;
-    if (!this.#expiryListeners.size) return;
+    if (!this.#changeListeners.size) return;
     let deadline = Infinity;
-    this.#pending.forEach(entry => { if (!entry.sending) deadline = Math.min(deadline, entry.expires); });
+    this.#previews.forEach(entry => { if (!entry.sending) deadline = Math.min(deadline, entry.expires); });
     if (!Number.isFinite(deadline)) return;
     this.#expiryTimer = setTimeout(() => {
       this.#expiryTimer = undefined;
@@ -254,11 +267,26 @@ export class PreviewRegistry {
     }, Math.max(1, deadline - Date.now())).unref();
   }
 
-  delivers(id: string): boolean {
-    return Boolean(this.#pending.get(id)?.answer || this.#selections.get(id)?.delivers);
+  // macOS ends caffeinate -w together with the process it names, so nothing has to poll. With -m it never keeps the Mac awake.
+  #watch(chat: number): void {
+    if (this.#chats.has(chat)) return;
+    const watcher = spawn('/usr/bin/caffeinate', ['-m', '-w', String(chat)], { stdio: 'ignore' });
+    this.#chats.set(chat, watcher);
+    watcher.unref();
+    watcher.once('error', () => this.#chats.delete(chat));
+    watcher.once('exit', (code) => {
+      this.#chats.delete(chat);
+      if (code !== 0) return;
+      this.#onChatEnd?.(chat);
+      this.#remove([...this.#previews.values()].filter(preview => preview.chat === chat));
+    });
   }
 
-  async open(files: readonly string[], answer?: PreviewAnswer): Promise<PreviewGallery> {
+  delivers(id: string): boolean {
+    return Boolean(this.#previews.get(id)?.answer);
+  }
+
+  async open(files: readonly string[], { pid, terminal, answer }: PreviewOwner = {}): Promise<PreviewGallery> {
     if (!Array.isArray(files) || !files.length || files.length > MAX_FILES || files.some(path => typeof path !== 'string' || !isAbsolute(path))) {
       throw new Error(`Select between 1 and ${MAX_FILES} local files using absolute paths.`);
     }
@@ -266,17 +294,23 @@ export class PreviewRegistry {
       .flatMap(result => result.status === 'fulfilled' ? [result.value + sep] : []);
     const items = await Promise.all(files.map(path => this.#inspect(path, roots)));
     this.#prune();
-    if (this.#assets.size + items.length > MAX_ASSETS) throw new Error('Answer a pending preview before opening another.');
-    const expires = Date.now() + MAX_ASSET_AGE_MS;
+    const expires = pid ? Infinity : Date.now() + MAX_ASSET_AGE_MS;
     const gallery = items.map(({ name, asset }) => {
       const id = randomUUID();
       this.#assets.set(id, { ...asset, expires });
       return { id, name, kind: asset.kind };
     });
-    const result = { id: randomUUID(), files: gallery };
-    this.#pending.set(result.id, { gallery: result, expires, answer });
+    const result = { id: randomUUID(), files: gallery, opened: Date.now(), ...(terminal ? { terminal } : {}) };
+    this.#previews.set(result.id, { gallery: result, expires, chat: pid, answer, waiting: new Set() });
+    if (pid) this.#watch(pid);
+    if (this.#previews.size > MAX_PREVIEWS) this.#remove([this.#oldest()]);
     this.#scheduleExpiry();
     return result;
+  }
+
+  #oldest(): Preview {
+    const previews = [...this.#previews.values()];
+    return previews.find(({ gallery }) => gallery.answer) ?? previews[0];
   }
 
   async #inspect(path: string, roots: string[]): Promise<{ name: string; asset: Omit<Asset, 'expires'> }> {
@@ -428,7 +462,7 @@ async function prepareSocket(path: string): Promise<void> {
   unlinkSync(path);
 }
 
-export async function startPreviewControl(path: string, registry: PreviewRegistry, publish: (preview: PreviewGallery) => void, claim?: (origin: unknown) => PreviewAnswer | undefined): Promise<{ close: () => Promise<void> }> {
+export async function startPreviewControl(path: string, registry: PreviewRegistry, publish: (preview: PreviewGallery) => void, identify?: (caller: unknown) => Promise<PreviewOwner>): Promise<{ close: () => Promise<void> }> {
   await prepareSocket(path);
   const connections = new Set<Socket>();
   const server = createServer(function connect(peer): void {
@@ -452,29 +486,35 @@ export async function startPreviewControl(path: string, registry: PreviewRegistr
       void (async (): Promise<void> => {
         try {
           const command: unknown = JSON.parse(request.subarray(0, end).toString('utf8'));
-          const extras = command && typeof command === 'object' ? Object.keys(command).filter((key) => !('files' in command && key === 'origin')) : [];
+          const extras = command && typeof command === 'object' ? Object.keys(command).filter((key) => !('files' in command && key === 'caller')) : [];
           if (!command || typeof command !== 'object' || extras.length !== 1) {
-            throw new Error('Expected a list of files or a selection ID.');
+            throw new Error('Expected a list of files or a preview to wait for.');
           }
           if ('selection' in command && typeof command.selection === 'string' && PREVIEW_ID.test(command.selection)) {
             reply({ ok: true, ...registry.selection(command.selection), ...(registry.delivers(command.selection) ? { delivers: true } : {}) });
             return;
           }
+          if ('wait' in command && typeof command.wait === 'string' && PREVIEW_ID.test(command.wait)) {
+            const delivers = registry.delivers(command.wait);
+            peer.setTimeout(0);
+            peer.once('close', registry.whenAnswered(command.wait, selection => reply({ ok: true, ...selection, ...(delivers ? { delivers } : {}) })));
+            return;
+          }
           if (!('files' in command) || !Array.isArray(command.files)) {
             throw new Error('Expected a list of files.');
           }
-          const answer = 'origin' in command ? claim?.(command.origin) : undefined;
-          const preview = await registry.open(command.files, answer);
+          const owner = 'caller' in command ? await identify?.(command.caller) : undefined;
+          const preview = await registry.open(command.files, owner);
           if (peer.destroyed) return;
           publish(preview);
-          reply({ ok: true, id: preview.id, ...('origin' in command ? { delivers: registry.delivers(preview.id) } : {}) });
+          reply({ ok: true, id: preview.id, ...(registry.delivers(preview.id) ? { delivers: true } : {}) });
         } catch (error) {
           reply({ ok: false, error: error instanceof SyntaxError ? 'Invalid preview request.' : (error as Error).message });
         }
       })();
     });
   });
-  server.maxConnections = 16;
+  server.maxConnections = MAX_CONNECTIONS;
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(path, () => { server.removeListener('error', reject); resolve(); });

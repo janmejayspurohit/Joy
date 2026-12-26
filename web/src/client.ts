@@ -62,7 +62,7 @@ function readPreview(value: unknown): PreviewGallery | undefined {
   const gallery = value as Partial<PreviewGallery>;
   if (typeof gallery.id !== 'string' || !PREVIEW_ID.test(gallery.id) || !Array.isArray(gallery.files)) return undefined;
   if (!gallery.files.length || gallery.files.length > 12 || !gallery.files.every(isPreviewFile)) return undefined;
-  return { id: gallery.id, files: gallery.files };
+  return { ...gallery, id: gallery.id, files: gallery.files, opened: Number(gallery.opened) };
 }
 
 function readPreviews(values: unknown): PreviewGallery[] {
@@ -349,7 +349,6 @@ class CoreClient {
       this.#previewRequests.set(request, finish);
       this.send({ t: 'preview.select', request, id, fileIds, feedback, images });
     });
-    this.#set({ previews: this.snap.previews.filter(preview => preview.id !== id) });
   }
 
   subscribe = (fn: Listener): (() => void) => {

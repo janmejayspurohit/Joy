@@ -7,6 +7,7 @@ function Icon({ d }: { d: string }): ReactElement {
 export const MicIcon = (): ReactElement => <Icon d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-7 9a7 7 0 0 0 14 0M12 19v3" />;
 export const SendIcon = (): ReactElement => <Icon d="M4 12 20 4l-6 16-3-7-7-1Z" />;
 export const GearIcon = (): ReactElement => <Icon d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 3h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z" />;
+export const PictureIcon = (): ReactElement => <Icon d="M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM4 16l4-4 4 4 3-3 5 5M13 9h2" />;
 export const SidebarIcon = (): ReactElement => <Icon d="M4 5h16v14H4zM9 5v14" />;
 export const CoffeeIcon = (): ReactElement => (
   <svg className="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { OrbArt } from './brand/OrbArt.tsx';
 import { GearIcon, SidebarIcon } from './icons.tsx';
-import { PendingPreviewControl } from './preview/PendingPreviewControl.tsx';
+import { PreviewControl } from './preview/PreviewControl.tsx';
 import type { SettingsTab } from './settings/Settings.tsx';
 import { StayAwake } from './StayAwake.tsx';
 import type { Conditions } from './weather/conditions.ts';
@@ -9,10 +9,10 @@ import { WeatherBar } from './weather/WeatherBar.tsx';
 
 type Props = {
   open: boolean; toggle: () => void; connected: boolean; conditions?: Conditions;
-  previews: number; openPreviews: () => void; settingsReady: boolean; openSettings: (tab?: SettingsTab) => void;
+  freshPreviews: number; openPreviews: () => void; settingsReady: boolean; openSettings: (tab?: SettingsTab) => void;
 };
 
-export function Sidebar({ open, toggle, connected, conditions, previews, openPreviews, settingsReady, openSettings }: Props): ReactElement {
+export function Sidebar({ open, toggle, connected, conditions, freshPreviews, openPreviews, settingsReady, openSettings }: Props): ReactElement {
   const label = open ? 'Collapse sidebar' : 'Expand sidebar';
   return (
     <aside className="sidebar" data-open={open ? '' : undefined}>
@@ -20,11 +20,11 @@ export function Sidebar({ open, toggle, connected, conditions, previews, openPre
       <button type="button" className="icon side-toggle" title={`${label} (⇧⌘↩)`} aria-expanded={open} onClick={toggle}>
         <SidebarIcon /><span className="sr-only">{label}</span>
       </button>
-      <div className="side-body">{!open && <PendingPreviewControl count={previews} onClick={openPreviews} />}</div>
+      <div className="side-body">{!open && <PreviewControl fresh={freshPreviews} onClick={openPreviews} />}</div>
       <div className="app-controls">
         {!connected && <span className="reconnect" role="status" title="Core is restarting…"><span className="sr-only">Core is restarting…</span></span>}
         <StayAwake openPermissions={() => openSettings('permissions')} />
-        {open && <PendingPreviewControl expanded count={previews} onClick={openPreviews} />}
+        {open && <PreviewControl expanded fresh={freshPreviews} onClick={openPreviews} />}
         <button type="button" className="app-utility icon" aria-haspopup="dialog" disabled={!settingsReady} onClick={() => openSettings()} title="Settings">
           <GearIcon /><span className="app-utility-label">Settings</span>
         </button>

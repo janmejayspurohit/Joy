@@ -1,15 +1,12 @@
 import { execFile } from 'node:child_process';
-import { PREVIEW_ID, type PreviewAnswer } from './preview.ts';
+import { processSnapshot } from '../ptyd/assistantSessions.ts';
+import { readAssistantSession, type AssistantSession } from '../ptyd/sessionIdentity.ts';
+import type { ClaudeMessages } from './claudeMessages.ts';
+import type { PreviewAnswer, PreviewGallery, PreviewOwner, PreviewResult } from './preview.ts';
+import { findTerminal } from './terminalSessions.ts';
 
-type QueueCodexPreview = (thread: string, text: string) => Promise<void>;
-type CodexPreviewOrigin = { provider: 'codex'; id: string };
-
-export function readCodexPreviewOrigin(value: unknown): CodexPreviewOrigin | undefined {
-  if (!value || typeof value !== 'object') return undefined;
-  const { provider, id } = value as Partial<CodexPreviewOrigin>;
-  if (provider !== 'codex' || typeof id !== 'string' || !PREVIEW_ID.test(id)) return undefined;
-  return { provider, id };
-}
+type SendToCodex = (thread: string, text: string) => Promise<void>;
+type Chat = { pid?: number; session?: AssistantSession; terminal?: string };
 
 function queueCodexPreview(thread: string, text: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -24,15 +21,33 @@ function queueCodexPreview(thread: string, text: string): Promise<void> {
   });
 }
 
-export function claimTerminalPreview(origin: unknown, queue: QueueCodexPreview = queueCodexPreview): PreviewAnswer | undefined {
-  const session = readCodexPreviewOrigin(origin);
-  if (!session) return undefined;
-  return async function answer(result): Promise<void> {
-    if (result.status !== 'selected' && result.status !== 'feedback') return;
-    const picked = result.status === 'selected'
-      ? `I picked ${result.files.map(file => `${file.position}. ${file.name}`).join(', ')}.`
-      : '';
-    const text = ['My answer to your Joy preview:', picked, result.feedback, ...(result.images ?? []).map(path => `Attached image: ${path}`)].filter(Boolean).join('\n');
-    await queue(session.id, text);
-  };
+function answerText(result: PreviewResult, { id, answer: earlier }: PreviewGallery): string {
+  const preview = `Joy preview ${id.slice(0, 8)}`;
+  return [
+    earlier ? `My new answer to your ${preview}, instead of my last one:` : `My answer to your ${preview}:`,
+    result.status === 'selected' && `I picked ${result.files.map(file => `${file.position}. ${file.name}`).join(', ')}.`,
+    result.feedback,
+    ...(result.images ?? []).map(path => `Attached image: ${path}`),
+  ].filter(Boolean).join('\n');
+}
+
+// The caller is the joy-preview command. The nearest Claude or Codex above it is the chat that asked.
+export async function findChat(caller: unknown): Promise<Chat> {
+  const { parent, claude, codex } = (caller ?? {}) as Record<string, unknown>;
+  const processes = await processSnapshot();
+  let current = typeof parent === 'number' ? processes.get(parent) : undefined;
+  while (current && current.pid > 1 && current.program !== 'claude' && current.program !== 'codex') current = processes.get(current.parent);
+  const provider = current?.program === 'claude' ? 'claude' : 'codex';
+  const session = readAssistantSession({ provider, id: provider === 'claude' ? claude : codex });
+  return { pid: current && current.pid > 1 ? current.pid : undefined, session, terminal: session && await findTerminal(session) };
+}
+
+// Without a way to reach the chat, the command that opened the preview waits for the answer instead.
+export async function previewOwner({ pid, session, terminal }: Chat, claude: ClaudeMessages, sendToCodex: SendToCodex = queueCodexPreview): Promise<PreviewOwner> {
+  let answer: PreviewAnswer | undefined;
+  if (session?.provider === 'codex') answer = (result, gallery) => sendToCodex(session.id, answerText(result, gallery));
+  if (session?.provider === 'claude' && pid && terminal && await claude.canReach(pid)) {
+    answer = (result, gallery) => claude.send({ pid, terminal }, gallery.id, answerText(result, gallery));
+  }
+  return { pid, terminal, answer };
 }

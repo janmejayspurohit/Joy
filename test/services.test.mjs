@@ -15,7 +15,7 @@ const REPO = fileURLToPath(new URL('..', import.meta.url));
 // Runs the real service manager, page server, Core and daemon inside Electron. No window shows.
 const SETUP = `
 import { app, BrowserWindow, ipcMain, net } from 'electron';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
 import { Services } from '${REPO}shell/services.ts';
@@ -133,6 +133,79 @@ scenario(async () => {
 });
 `;
 
+// Two chats side by side each open a preview. One is answered twice, and the other chat ends.
+const PREVIEWS = `
+scenario(async () => {
+  serveUi(join(process.env.APP_DIR, 'web'));
+  ipcMain.handle('terminal-metrics', readTerminalMetrics);
+  const services = new Services(process.env.APP_DIR);
+  const { port, token } = await services.start();
+  const { webContents } = new BrowserWindow({ show: false, width: 1560, height: 980, webPreferences: {
+    preload: join(process.env.APP_DIR, 'preload.cjs'), contextIsolation: true, sandbox: true,
+    additionalArguments: ['--joy-ui-origin=joy://app', '--joy-port=' + port, '--joy-token=' + token],
+  } });
+  webContents.on('console-message', ({ level, message }) => { if (level === 'error') console.error(message); });
+  await webContents.loadURL('joy://app/');
+  const page = (code) => webContents.executeJavaScript(code);
+  const texts = (selector) => page('[...document.querySelectorAll(' + JSON.stringify(selector) + ')].map((e) => e.textContent)');
+  const click = (selector) => until(() => page('(() => { const e = document.querySelector(' + JSON.stringify(selector) + '); e?.click(); return Boolean(e); })()'));
+  const heard = (name) => { try { return readFileSync(join(process.env.JOY_HOME, name + '.heard'), 'utf8').trim().split('\\n'); } catch { return []; } };
+  await until(async () => (await terminals()).length === 1 && (await texts('.term-pane')).length === 1);
+  const [left] = await terminals();
+  await page("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', metaKey: true, bubbles: true }))");
+  await until(async () => (await texts('.term-pane')).length === 2);
+  const right = (await terminals()).find((id) => id !== left);
+  const start = (id, name) => terminals({ op: 'write', id, data: process.env.CHAT + ' ' + name + '\\r' });
+
+  await start(left, 'left');
+  await until(async () => (await texts('.visual-preview h2')).length);
+  result.asked = await texts('.visual-preview h2');
+  await start(right, 'right');
+  await until(async () => (await texts('.preview-control-count'))[0] === '1');
+  await click('.visual-preview .preview-close');
+  await click('.preview-control');
+  await until(async () => (await texts('.preview-card')).length === 2);
+  result.panes = await page("[...document.querySelectorAll('.preview-panes > section')].map((e) => [e.style.left, e.querySelector('h3').textContent.split(' · ')[0], e.querySelector('.preview-card-name').textContent, e.querySelector('.preview-card-status').textContent])");
+  result.scrolls = await page("[...document.querySelectorAll('.preview-history, .preview-history *')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY)).length");
+
+  const answer = async (choice) => {
+    await click('.preview-panes > section:first-child .preview-card');
+    await click('.visual-preview-option:nth-child(' + choice + ') input');
+    await click('.visual-preview .send:not(:disabled)');
+    await until(async () => !(await texts('.visual-preview')).length);
+  };
+  await answer(1);
+  await until(async () => heard('left').length === 1);
+  await click('.preview-control');
+  result.ticked = await page("document.querySelectorAll('.visual-preview input:checked').length");
+  await answer(2);
+  await until(async () => heard('left').length === 2);
+  result.heard = [heard('left').map((line) => line.replace(/preview [0-9a-f]{8}/, 'preview ID')), heard('right').filter(Boolean)];
+
+  await terminals({ op: 'close', id: right });
+  await click('.preview-control');
+  await until(async () => (await texts('.preview-panes > section')).length === 1);
+  result.left = await texts('.preview-card-name');
+  services.stop({ keepTerminals: false });
+  await wait(300);
+});
+`;
+
+// Stands in for Claude: keeps a session file, opens a preview and notes every message it is sent.
+const CHAT = `
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+const name = process.argv[2];
+const session = '00000000-0000-4000-8000-00000000000' + (name === 'left' ? 1 : 2);
+const started = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(process.pid)], { encoding: 'utf8', env: { LC_ALL: 'C', TZ: 'UTC' } }).trim();
+writeFileSync(join(process.env.CLAUDE_CONFIG_DIR, 'sessions', process.pid + '.json'), JSON.stringify({ pid: process.pid, sessionId: session, kind: 'interactive', procStart: started, status: 'idle' }));
+spawnSync(join(process.env.APP_DIR, 'bin', 'joy-preview'), [1, 2].map((n) => join(process.env.PICTURES, name + '-' + n + '.svg')), { env: { ...process.env, CLAUDE_CODE_SESSION_ID: session }, stdio: 'inherit' });
+process.stdout.write('\\x1b[?2004h');
+createInterface({ input: process.stdin }).on('line', (line) => appendFileSync(join(process.env.JOY_HOME, name + '.heard'), line.replace(/\\x1b\\[20[01]~/g, '') + '\\n'));
+`;
+
 // Like Claude Code, it draws its frame once and then only what changes, until the terminal's size changes.
 const FULL_SCREEN_PROGRAM = `
 const frame = () => process.stdout.write('\\x1b[3;1Hdrawn once');
@@ -219,6 +292,24 @@ test('the built window draws its graphs, a full-screen program is whole again af
   writeFileSync(program, FULL_SCREEN_PROGRAM);
   const { result, errors } = await runInElectron(t, WINDOW, { PROGRAM: `'${process.execPath}' '${program}'` });
   assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true, linesMoveUp: true }, errors);
+});
+
+test('previews from two panes stay with their chats, and every answer reaches the chat that asked', { timeout: 40000 }, async (t) => {
+  await buildApp();
+  const folder = mkdtempSync('/tmp/joy-chats-');
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, 'sessions'));
+  symlinkSync(process.execPath, join(folder, 'claude'));
+  writeFileSync(join(folder, 'chat.mjs'), CHAT);
+  for (const name of ['left-1', 'left-2', 'right-1', 'right-2']) writeFileSync(join(folder, `${name}.svg`), '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" />');
+  const { result, errors } = await runInElectron(t, PREVIEWS, { CLAUDE_CONFIG_DIR: folder, PICTURES: folder, CHAT: `${folder}/claude ${folder}/chat.mjs` });
+  assert.deepEqual(result, {
+    asked: ['Preview from Pane 1 · ~'],
+    panes: [['0%', 'Pane 1', 'left-1.svg and 1 more', 'Waiting'], ['50%', 'This pane', 'right-1.svg and 1 more', 'New']],
+    scrolls: 0, ticked: 0,
+    heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg.'], []],
+    left: ['left-1.svg and 1 more'],
+  }, errors);
 });
 
 async function recordOffScreen(t, settings = {}) {

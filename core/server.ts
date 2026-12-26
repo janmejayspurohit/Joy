@@ -39,7 +39,8 @@ export function startCoreServer(o: CoreServerOptions): Promise<CoreServer> {
     const data = JSON.stringify(m);
     authed.forEach((ws) => { sendFrame(ws, data); });
   }
-  const unsubscribePreviewExpiry = o.preview?.onExpiry(() => broadcast({ t: 'preview', previews: o.preview?.pending() }));
+  function broadcastPreviews(): void { broadcast({ t: 'preview', previews: o.preview?.all() }); }
+  const unsubscribePreviews = o.preview?.onChange(broadcastPreviews);
 
   async function submitPreview(m: ClientMessage, request: string, reply: (m: unknown) => void): Promise<void> {
     const preview = o.preview;
@@ -47,7 +48,7 @@ export function startCoreServer(o: CoreServerOptions): Promise<CoreServer> {
       const selected = preview && typeof m.id === 'string' && Array.isArray(m.fileIds)
         && await preview.select(m.id, m.fileIds, m.feedback, m.images);
       reply({ t: 'preview.select.result', request, error: selected ? undefined : 'This preview selection is no longer available.' });
-      if (selected) broadcast({ t: 'preview', previews: preview.pending() });
+      if (selected) broadcastPreviews();
     } catch {
       reply({ t: 'preview.select.result', request, error: 'Joy could not deliver this preview answer. Try submitting again.' });
     }
@@ -84,12 +85,17 @@ export function startCoreServer(o: CoreServerOptions): Promise<CoreServer> {
         if (m.t !== 'hello' || !matchesToken(m.token, o.token)) { ws.close(4401, 'bad token'); return; }
         clearTimeout(timer);
         authed.add(ws);
-        reply({ t: 'hello', ...o.hello(), previews: o.preview?.pending() ?? [] });
+        reply({ t: 'hello', ...o.hello(), previews: o.preview?.all() ?? [] });
         return;
       }
       try {
         if (m.t === 'preview.select') {
           if (typeof m.request === 'string') void submitPreview(m, m.request, reply);
+          return;
+        }
+        if (m.t === 'preview.seen') {
+          o.preview?.markSeen(String(m.id));
+          broadcastPreviews();
           return;
         }
         if (m.t === 'pty' && o.openPty) {
@@ -107,7 +113,7 @@ export function startCoreServer(o: CoreServerOptions): Promise<CoreServer> {
     ws.on('close', function gone() { clearTimeout(timer); pty?.close(); authed.delete(ws); });
   });
   return new Promise(function listen(resolve, reject) {
-    function failed(error: Error): void { unsubscribePreviewExpiry?.(); reject(error); }
+    function failed(error: Error): void { unsubscribePreviews?.(); reject(error); }
     http.once('error', failed);
     http.listen(o.port, '127.0.0.1', function up() {
       http.removeListener('error', failed);
@@ -116,7 +122,7 @@ export function startCoreServer(o: CoreServerOptions): Promise<CoreServer> {
         port: address && typeof address !== 'string' ? address.port : o.port,
         broadcast,
         close(): Promise<void> {
-          unsubscribePreviewExpiry?.();
+          unsubscribePreviews?.();
           wss.clients.forEach(function bye(ws) { ws.close(1012, 'restart'); });
           return new Promise(function shut(r) { http.close(function closed() { r(); }); });
         },

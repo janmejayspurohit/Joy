@@ -31,15 +31,13 @@ test('preview accepts known formats and rejects invalid paths without replacing 
     ['shot.png', 'image'], ['motion.gif', 'animation'], ['guide.pdf', 'pdf'],
     ['demo.mp4', 'video'], ['diagram.svg', 'image'], ['drawing.html', 'html'],
   ]);
-  assert.deepEqual(registry.current(), gallery);
   await writeFile(join(dir, 'outside.png'), fixtures['shot.png']);
   await symlink(join(dir, 'outside.png'), join(root, 'linked.png'));
   await writeFile(join(root, 'notes.png'), 'not an image');
   await assert.rejects(registry.open([join(root, 'linked.png')]), /code or temporary folder/);
   await assert.rejects(registry.open([join(root, 'notes.png')]), /cannot be previewed/);
   await assert.rejects(registry.open(['shot.png']), /absolute paths/);
-  registry.dismiss('another-gallery');
-  assert.deepEqual(registry.current(), gallery);
+  assert.deepEqual(registry.all(), [gallery]);
 });
 
 test('capability serves only its registered file and supports bounded media ranges', async t => {
@@ -71,9 +69,6 @@ test('capability serves only its registered file and supports bounded media rang
   await unlink(filename);
   await symlink(join(root, 'drawing.html'), filename);
   assert.equal((await fetch(url(png.id))).status, 404);
-  registry.dismiss(gallery.id);
-  assert.equal(registry.current(), undefined);
-  assert.equal((await fetch(url(video.id))).status, 404);
 });
 
 function submit(path, command) {
@@ -101,6 +96,6 @@ test('private preview control preserves a running socket and publishes only vali
   assert.equal((await submit(path, {})).ok, false);
   const result = await submit(path, { files: [join(root, 'shot.png')] });
   assert.deepEqual(result, { ok: true, id: published[0].id });
-  assert.deepEqual(registry.current(), published[0]);
+  assert.deepEqual(registry.all(), published);
   assert.equal(published.length, 1);
 });

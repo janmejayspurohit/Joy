@@ -1,0 +1,11 @@
+.preview-close {
+  --close: #e5484d;
+  flex: none;
+  inline-size: 28px;
+  min-block-size: 28px;
+  padding: 0;
+  border-color: var(--close);
+  background: var(--close);
+  color: #fff;
+}
+.preview-close:hover:not(:disabled) { --close: #f2555a; border-color: var(--close); }

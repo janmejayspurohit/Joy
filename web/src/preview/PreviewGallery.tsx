@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent, type ReactElement } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { CloseButton } from './CloseButton.tsx';
 import { PreviewFeedbackComposer } from './PreviewFeedbackComposer.tsx';
 import { MAX_IMAGE_BYTES, MAX_IMAGES } from '../../../core/previewLimits.ts';
 import './previewGallery.css';
@@ -11,6 +12,8 @@ export type PreviewDraft = { index: number; selected: Set<string>; feedback: str
 
 type GalleryProps = {
   preview: VisualPreview;
+  // The pane that asked, when there is more than one.
+  from?: string;
   onClose: (draft?: PreviewDraft) => void;
   initialDraft?: PreviewDraft;
   onConfirm: (fileIds: string[], feedback: string | undefined, images: File[]) => Promise<void>;
@@ -152,7 +155,7 @@ function GalleryChoice({ file, src, current, selected, saving, onNavigate, onTog
   </div>;
 }
 
-function PreviewDialog({ preview, onClose, initialDraft, onConfirm, mediaUrl }: GalleryProps): ReactElement {
+function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaUrl }: GalleryProps): ReactElement {
   const dialog = useRef<HTMLDialogElement>(null);
   const confirmationPending = useRef(false);
   const title = useId();
@@ -277,11 +280,11 @@ function PreviewDialog({ preview, onClose, initialDraft, onConfirm, mediaUrl }: 
       <div className="preview-panel" data-dictating={dictating ? '' : undefined} data-dragging={dragging ? '' : undefined}>
         <header>
           <div className="visual-preview-heading">
-            <h2 id={title}>Preview in Joy</h2>
+            <h2 id={title}>{from ? `Preview from ${from}` : 'Preview in Joy'}</h2>
             <p id="visual-preview-file" title={file.name}>{file.name}</p>
           </div>
           {count > 1 && <output className="visual-preview-position" aria-live="polite">{index + 1} of {count}</output>}
-          <button type="button" onClick={close} aria-disabled={saving || dictating || undefined}>Close</button>
+          <CloseButton onClick={close} disabled={saving || dictating} />
         </header>
         <div className="visual-preview-stage" data-kind={file.kind}>
           <PreviewMedia key={file.id} file={file} src={mediaUrl(file.id)} onClose={close} />
