@@ -100,6 +100,8 @@ export function App(): ReactElement {
   useEffect(function placeWeather() { if (city !== undefined) window.joy?.setCity?.(city); }, [city]);
   const microphone = s?.microphone;
   useEffect(function hearFrom() { if (microphone !== undefined) window.joyEar?.setMicrophone?.(microphone?.id ?? null); }, [microphone]);
+  const recordingsFolder = s?.recordingsFolder;
+  useEffect(function recordInto() { if (recordingsFolder !== undefined) window.joyEar?.setRecordingsFolder?.(recordingsFolder); }, [recordingsFolder]);
   useEffect(function showIcon() { if (icon) window.joy?.setIcon?.(icon); }, [icon]);
   useEffect(function rememberSidebar() { localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? 'open' : 'collapsed'); }, [sidebarOpen]);
 

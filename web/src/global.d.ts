@@ -38,6 +38,9 @@ declare global {
       on: (fn: (line: EarLine) => void) => () => void;
       microphones?: () => Promise<Microphones | undefined>;
       setMicrophone?: (id: string | null) => void;
+      setRecordingsFolder?: (path: string | null) => void;
+      chooseRecordingsFolder?: () => Promise<string | undefined>;
+      showRecordings?: () => void;
       spaceState?: () => Promise<SpaceShortcutState>;
       onSpaceState?: (fn: (state: SpaceShortcutState) => void) => () => void;
       onSpaceShortcut?: (fn: (gesture: SpaceShortcut) => void) => () => void;

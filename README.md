@@ -26,7 +26,7 @@ Without `JOY_SIGN_ID` the app gets an ad hoc signature, and macOS asks for the m
 
 ## Dictation and recordings
 
-Double-tap space to dictate into the terminal, also from another app while Joy is on screen. When Joy is hidden, minimized, covered or on another desktop, or has no terminal open, the same double tap records instead: what you say is saved as text in `~/Documents/Joy Recordings`, and double-tapping again stops it. File → Show Recordings opens the folder. Outside Joy this needs the Input Monitoring permission.
+Double-tap space to dictate into the terminal, also from another app while Joy is on screen. When Joy is hidden, minimized, covered or on another desktop, or has no terminal open, the same double tap records instead: what you say is saved as a text file, and double-tapping again stops it. Files go to `~/Desktop/Joy Recordings` unless you choose another folder in Settings → Terminals. File → Show Recordings opens it. Outside Joy this needs the Input Monitoring permission.
 
 ## The `joy` command
 
@@ -48,6 +48,6 @@ Available in every Joy terminal.
 | `web/` | The interface |
 | `ear/` | Swift helpers for speech and location |
 
-Data lives in `~/.joy`: `joy.db` holds the settings and `logs/` the logs. Recordings go to `~/Documents/Joy Recordings`.
+Data lives in `~/.joy`: `joy.db` holds the settings and `logs/` the logs.
 
 Weather data by [Open-Meteo](https://open-meteo.com/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

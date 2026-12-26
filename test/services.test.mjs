@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import electron from 'electron';
+import { SettingsStore } from '../core/settings.ts';
 import { APP_DIR, buildApp, buildServices } from '../scripts/build.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -220,19 +221,21 @@ test('the built window draws its graphs, a full-screen program is whole again af
   assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true, linesMoveUp: true }, errors);
 });
 
-test('double-tapping space while Joy is off screen records to a file, and doing it again saves it', { timeout: 40000 }, async (t) => {
-  await buildApp();
+async function recordOffScreen(t, settings = {}) {
   const root = mkdtempSync(join(tmpdir(), 'joy-off-screen-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const [app, home, menuBar] = ['app', 'home', 'menu-bar.txt'].map((name) => join(root, name));
   mkdirSync(join(app, 'bin'), { recursive: true });
-  mkdirSync(home);
   for (const name of readdirSync(APP_DIR)) if (name !== 'package.json' && name !== 'bin') symlinkSync(join(APP_DIR, name), join(app, name));
   for (const name of readdirSync(join(APP_DIR, 'bin'))) if (name !== 'joy-ear') symlinkSync(join(APP_DIR, 'bin', name), join(app, 'bin', name));
   writeFileSync(join(app, 'bin', 'joy-ear'), EAR);
   chmodSync(join(app, 'bin', 'joy-ear'), 0o755);
   writeFileSync(join(app, 'off-screen.cjs'), OFF_SCREEN);
   writeFileSync(join(app, 'package.json'), '{"name":"joy","main":"off-screen.cjs"}');
+  mkdirSync(join(home, '.joy'), { recursive: true, mode: 0o700 });
+  const store = new SettingsStore(join(home, '.joy', 'joy.db'));
+  store.update(settings);
+  store.close();
 
   const run = spawn(electron, [app], { env: { ...process.env, HOME: home, JOY_HOME: join(home, '.joy'), MENU_BAR: menuBar }, stdio: 'ignore' });
   const closed = new Promise((resolve) => { run.once('close', resolve); });
@@ -241,9 +244,22 @@ test('double-tapping space while Joy is off screen records to a file, and doing 
   run.kill('SIGTERM');
   await closed;
   assert.deepEqual(shown(), ['● Recording', 'Recording saved']);
-  const saved = join(home, 'Documents', 'Joy Recordings');
-  const files = readdirSync(saved);
+  return home;
+}
+
+function savedRecording(dir) {
+  const files = readdirSync(dir);
   assert.equal(files.length, 1);
   assert.match(files[0], /^\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.txt$/);
-  assert.equal(readFileSync(join(saved, files[0]), 'utf8'), 'The first phrase. The second phrase.\n');
+  return readFileSync(join(dir, files[0]), 'utf8');
+}
+
+test('double-tapping space off screen records to the Desktop or the chosen folder, and doing it again saves it', { timeout: 40000 }, async (t) => {
+  await buildApp();
+  const recordingsFolder = mkdtempSync(join(tmpdir(), 'joy-chosen-'));
+  t.after(() => rmSync(recordingsFolder, { recursive: true, force: true }));
+  const [home] = await Promise.all([recordOffScreen(t), recordOffScreen(t, { recordingsFolder })]);
+  const said = 'The first phrase. The second phrase.\n';
+  assert.equal(savedRecording(join(home, 'Desktop', 'Joy Recordings')), said);
+  assert.equal(savedRecording(recordingsFolder), said);
 });

@@ -5,6 +5,7 @@ import { APP_ICONS } from '../appIcons.ts';
 import { TERMINAL_FONTS, TERMINAL_SIZES, WEIGHT_NAMES, terminalTypeface } from '../fonts.ts';
 import { Permissions } from './Permissions.tsx';
 import { TerminalColorsSettings } from './TerminalColorsSettings.tsx';
+import { DEFAULT_RECORDINGS_FOLDER } from '../voice/recordings.ts';
 import type { SpaceShortcutState } from '../voice/spaceKeys.ts';
 
 export type SettingsTab = 'look' | 'terminal' | 'permissions';
@@ -99,6 +100,23 @@ function useBackgroundShortcut(): SpaceShortcutState {
   return state;
 }
 
+function RecordingsFolder({ chosen, choose }: { chosen: string | null; choose: (path: string | null) => void }): ReactElement {
+  const { home } = core.snap;
+  const folder = chosen?.startsWith(`${home}/`) ? `~${chosen.slice(home.length)}` : chosen ?? `~/${DEFAULT_RECORDINGS_FOLDER}`;
+  function pick(): void {
+    void window.joyEar?.chooseRecordingsFolder?.().then((path) => { if (path) choose(path); });
+  }
+  return (
+    <fieldset className="recordings-folder"><legend>Recordings</legend>
+      <p className="muted">While Joy is off screen, pressing <kbd>Space</kbd> twice records what you say to a text file. Press it twice again to stop.</p>
+      <p className="recordings-choice"><span>Save to <strong>{folder}</strong></span>
+        <button type="button" onClick={pick}>Change…</button>
+        {chosen !== null && <button type="button" onClick={() => choose(null)}>Use Desktop</button>}
+        <button type="button" onClick={() => window.joyEar?.showRecordings?.()}>Show in Finder</button></p>
+    </fieldset>
+  );
+}
+
 function Terminal({ settings, theme, set, openPermissions }: { settings: S; theme: Resolved; set: (p: Partial<S>) => void; openPermissions: () => void }): ReactElement {
   const shortcut = useBackgroundShortcut();
   const { family, size, weight, weights } = terminalTypeface(settings.terminalFont, settings.terminalFontSize, settings.terminalFontWeight);
@@ -114,6 +132,7 @@ function Terminal({ settings, theme, set, openPermissions }: { settings: S; them
       <p className="muted">Press <kbd>Space</kbd> twice in a terminal to talk. <kbd>Space</kbd> or <kbd>Return</kbd> sends it. <kbd>Esc</kbd> inserts it without sending.</p>
       <p className="muted" role="status">{BACKGROUND_SHORTCUT[shortcut]}{shortcut === 'permission' && <button type="button" className="tiny" onClick={openPermissions}>Fix…</button>}</p>
     </fieldset>
+    <RecordingsFolder chosen={settings.recordingsFolder} choose={(recordingsFolder) => set({ recordingsFolder })} />
     <p className="muted"><kbd>⌘E</kbd> splits right. <kbd>⌘⇧E</kbd> splits below. The iTerm shortcuts <kbd>⌘D</kbd> and <kbd>⌘⇧D</kbd> also work.</p>
   </>;
 }

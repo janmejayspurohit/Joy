@@ -22,9 +22,10 @@ export type Settings = {
   openFullScreen: boolean;
   city: City | null;
   microphone: Microphone | null;
+  recordingsFolder: string | null;
 };
 
-const DEFAULTS: Settings = { mode: 'system', theme: 'graphite', accent: 'electric', terminalFont: 'ptmono', terminalFontSize: 13, terminalFontWeight: 400, terminalColors: 'joy', icon: 'sharingan', openFullScreen: true, city: null, microphone: null };
+const DEFAULTS: Settings = { mode: 'system', theme: 'graphite', accent: 'electric', terminalFont: 'ptmono', terminalFontSize: 13, terminalFontWeight: 400, terminalColors: 'joy', icon: 'sharingan', openFullScreen: true, city: null, microphone: null, recordingsFolder: null };
 
 export class SettingsStore {
   #db: DatabaseSync;

@@ -11,6 +11,7 @@ import { ConditionsService, searchCities } from './conditions.ts';
 import { readTerminalMetrics } from './terminalMetrics.ts';
 import { PERMISSIONS, type Microphones, type Permission, type Permissions } from '../web/src/permissions.ts';
 import type { TerminalMetrics } from '../web/src/terminals/terminalMetrics.ts';
+import { DEFAULT_RECORDINGS_FOLDER } from '../web/src/voice/recordings.ts';
 import type { SpaceShortcutState } from '../web/src/voice/spaceKeys.ts';
 import { AWAKE_DURATIONS, type AwakeDuration, type AwakeState } from '../web/src/awake.ts';
 import type { City } from '../core/settings.ts';
@@ -288,7 +289,9 @@ function stopEar(id: string | undefined, immediate = false): void {
   session.process.kill('SIGTERM');
 }
 
-const RECORDINGS_DIR = join(HOME, 'Documents', 'Joy Recordings');
+const DEFAULT_RECORDINGS_DIR = join(HOME, DEFAULT_RECORDINGS_FOLDER);
+const FALLBACK_RECORDINGS_DIR = join(JOY_HOME, 'recordings');
+let recordingsDir = DEFAULT_RECORDINGS_DIR;
 const RECORDING_NOTE_MS = 5000;
 let recording: { id: string; saved: Promise<void> } | undefined;
 
@@ -296,7 +299,7 @@ let recording: { id: string; saved: Promise<void> } | undefined;
 function startRecording(): void {
   if (quitting || ear || recording) return;
   const id = randomUUID();
-  const words = new Recording(RECORDINGS_DIR, join(JOY_HOME, 'recordings'));
+  const words = new Recording(recordingsDir, FALLBACK_RECORDINGS_DIR);
   const note = new Tray(nativeImage.createEmpty());
   note.setTitle('● Recording');
   note.setToolTip('Double-tap space or click here to stop and save');
@@ -325,10 +328,22 @@ function startRecording(): void {
 }
 
 async function showRecordings(): Promise<void> {
-  await mkdir(RECORDINGS_DIR, { recursive: true });
-  await shell.openPath(RECORDINGS_DIR);
+  const dir = recordingsDir;
+  const failed = await mkdir(dir, { recursive: true }).then(() => shell.openPath(dir), () => 'no folder');
+  if (failed) await shell.openPath(FALLBACK_RECORDINGS_DIR);
 }
 
+ipcMain.on('recordings-folder', function onRecordingsFolder(event, path: unknown): void {
+  if (fromWindow(event) && (path === null || (isPath(path) && isAbsolute(path)))) recordingsDir = path ?? DEFAULT_RECORDINGS_DIR;
+});
+ipcMain.handle('choose-recordings-folder', async function onChooseRecordingsFolder(event): Promise<string | undefined> {
+  if (quitting || !fromWindow(event) || !win) return undefined;
+  const { filePaths } = await dialog.showOpenDialog(win, { defaultPath: recordingsDir, buttonLabel: 'Save Here', properties: ['openDirectory', 'createDirectory'] });
+  return filePaths[0];
+});
+ipcMain.on('show-recordings', function onShowRecordings(event): void {
+  if (fromWindow(event)) void showRecordings();
+});
 ipcMain.on('ear-record', function onEarRecord(event): void {
   if (fromWindow(event)) startRecording();
 });
