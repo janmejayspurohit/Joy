@@ -75,22 +75,27 @@
   pointer-events: none;
 }
 .term-pane > .term-dictation-status[data-animate] {
-  --dictation-night-sky: #07162e;
+  --room: color-mix(in srgb, var(--plane) 65%, #07162e);
   container-type: size;
-  /* The stops follow a bell curve, so the glow has no visible edge. */
+  /* The glow's stops follow a bell curve, so it has no visible edge. Around it the room falls to the plane color. */
   background:
-    radial-gradient(50% 55% at center,
-      color-mix(in srgb, var(--accent) 15%, transparent),
-      color-mix(in srgb, var(--accent) 13.7%, transparent) 15%,
-      color-mix(in srgb, var(--accent) 10.2%, transparent) 30%,
-      color-mix(in srgb, var(--accent) 6.4%, transparent) 45%,
-      color-mix(in srgb, var(--accent) 3.3%, transparent) 60%,
-      color-mix(in srgb, var(--accent) 1.4%, transparent) 75%,
-      color-mix(in srgb, var(--accent) 0.5%, transparent) 90%,
+    radial-gradient(44% 52% at center,
+      color-mix(in srgb, var(--accent) 22.5%, transparent),
+      color-mix(in srgb, var(--accent) 20.6%, transparent) 15%,
+      color-mix(in srgb, var(--accent) 15.3%, transparent) 30%,
+      color-mix(in srgb, var(--accent) 9.6%, transparent) 45%,
+      color-mix(in srgb, var(--accent) 5%, transparent) 60%,
+      color-mix(in srgb, var(--accent) 2.1%, transparent) 75%,
+      color-mix(in srgb, var(--accent) 0.8%, transparent) 90%,
       transparent),
-    color-mix(in srgb, color-mix(in srgb, var(--plane) 65%, var(--dictation-night-sky)) 54%, transparent);
-  backdrop-filter: blur(1.5px);
+    radial-gradient(75% 80% at center,
+      color-mix(in srgb, var(--room) 62%, transparent),
+      color-mix(in srgb, var(--room) 86%, transparent) 45%,
+      color-mix(in srgb, var(--plane) 97%, transparent) 85%);
+  /* Colored rows behind it, such as a diff, have to melt into the glow. */
+  backdrop-filter: blur(56px);
 }
+:root[data-theme="light"] .term-pane > .term-dictation-status[data-animate] { --room: var(--plane); }
 .term-dictation-stars {
   --star-color: color-mix(in srgb, var(--ink) 43%, transparent);
   position: absolute;

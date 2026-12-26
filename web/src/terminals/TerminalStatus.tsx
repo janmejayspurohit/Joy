@@ -164,7 +164,7 @@ export function TerminalStatus({ read }: Props): ReactElement {
   const { cpu, memory, network } = sample ?? {};
   const values: Record<Metric, string> = {
     cpu: cpu === undefined ? '—' : `${Math.round(cpu)}%`,
-    memory: memory === undefined ? '—' : `${(memory / GIB).toFixed(1)} GiB`,
+    memory: memory === undefined ? '—' : `${(memory / GIB).toFixed(1)} GB`,
     receive: rate(network?.receive),
     send: rate(network?.send),
   };
