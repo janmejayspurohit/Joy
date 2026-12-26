@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react';
 import { core, useCore, type PtyInfo } from './client.ts';
 import { terminalStack } from './fonts.ts';
 import type { SettingsTab } from './settings/Settings.tsx';
@@ -88,7 +88,8 @@ export function App(): ReactElement {
     return () => mq.removeEventListener('change', fn);
   }, []);
   const colors = useMemo(() => terminalColors(theme, s?.terminalColors, s?.customTerminalColors), [theme, s?.terminalColors, s?.customTerminalColors]);
-  useEffect(function paint() { applyTheme(theme); }, [theme]);
+  // Graphs read these colours when they first draw, in an effect that runs before this component's own.
+  useLayoutEffect(function paint() { applyTheme(theme); }, [theme]);
   useEffect(function paintTerminals() {
     document.documentElement.style.setProperty('--terminal', colors.background);
     document.documentElement.style.setProperty('--terminal-ink', colors.foreground);

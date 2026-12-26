@@ -11,7 +11,7 @@
     "dev": "node scripts/dev.mjs",
     "package": "node scripts/package.mjs",
     "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && install-electron",
-    "update": "JOY_SIGN_ID=\"Joy Signing\" npm run package && dist/Joy.app/Contents/Resources/app/bin/joy restart window",
+    "update": "npm test && JOY_SIGN_ID=\"Joy Signing\" npm run package && dist/Joy.app/Contents/Resources/app/bin/joy restart window",
     "test": "node --test --test-timeout=20000 \"test/**/*.test.mjs\""
   },
   "dependencies": {

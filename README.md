@@ -17,8 +17,10 @@ npm ci
 npm test
 npm run dev                             # run from source, with its data in ~/.joy-dev
 JOY_SIGN_ID="Joy Signing" npm run package   # dist/Joy.app and dist/Joy.dmg
-npm run update                          # package, then restart the open Joy into it. Terminals keep running.
+npm run update                          # test, package, then restart the open Joy into it. Terminals keep running.
 ```
+
+With Joy open, use `npm run update`: after `package` alone, macOS refuses the running copy the microphone until it restarts.
 
 Without `JOY_SIGN_ID` the app gets an ad hoc signature, and macOS asks for the microphone and location again after every build.
 

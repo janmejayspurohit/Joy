@@ -7,17 +7,18 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import electron from 'electron';
-import { APP_DIR, buildServices } from '../scripts/build.mjs';
+import { APP_DIR, buildApp, buildServices } from '../scripts/build.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 
-// Runs the real service manager, page server, Core and daemon inside Electron. No window opens.
-const SCENARIO = `
-import { app, net } from 'electron';
+// Runs the real service manager, page server, Core and daemon inside Electron. No window shows.
+const SETUP = `
+import { app, BrowserWindow, ipcMain, net } from 'electron';
 import { writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
 import { Services } from '${REPO}shell/services.ts';
+import { readTerminalMetrics } from '${REPO}shell/terminalMetrics.ts';
 import { registerUiScheme, serveUi } from '${REPO}shell/uiProtocol.ts';
 import { PTYD_SOCK, ensureDirs } from '${REPO}core/paths.ts';
 
@@ -52,7 +53,16 @@ app.dock?.hide();
 ensureDirs();
 app.setPath('userData', join(process.env.JOY_HOME, 'browser'));
 registerUiScheme();
-app.whenReady().then(async () => {
+function scenario(steps) {
+  app.whenReady().then(steps).catch((error) => { result.error = String(error?.stack ?? error); }).finally(() => {
+    writeFileSync(join(process.env.JOY_HOME, 'result.json'), JSON.stringify(result));
+    app.exit(0);
+  });
+}
+`;
+
+const RESTARTS = `
+scenario(async () => {
   serveUi(process.env.WEB);
   const status = async (url) => (await net.fetch(url)).status;
   result.page = await (await net.fetch('joy://app/')).text();
@@ -78,31 +88,61 @@ app.whenReady().then(async () => {
   next.stop({ keepTerminals: false });
   await wait(300);
   result.daemonAfterQuit = await terminals().then(() => 'running', () => 'stopped');
-}).catch((error) => { result.error = String(error?.stack ?? error); }).finally(() => {
-  writeFileSync(join(process.env.JOY_HOME, 'result.json'), JSON.stringify(result));
-  app.exit(0);
 });
 `;
 
-test('Core and the terminals survive the restarts they should, and a quit ends everything', { timeout: 20000 }, async (t) => {
+const WINDOW = `
+scenario(async () => {
+  serveUi(join(process.env.APP_DIR, 'web'));
+  ipcMain.handle('terminal-metrics', readTerminalMetrics);
+  const services = new Services(process.env.APP_DIR);
+  const { port, token } = await services.start();
+  const { webContents } = new BrowserWindow({ show: false, width: 1560, height: 980, webPreferences: {
+    preload: join(process.env.APP_DIR, 'preload.cjs'), contextIsolation: true, sandbox: true,
+    additionalArguments: ['--joy-ui-origin=joy://app', '--joy-port=' + port, '--joy-token=' + token],
+  } });
+  webContents.on('console-message', ({ level, message }) => { if (level === 'error') console.error(message); });
+  await webContents.loadURL('joy://app/');
+  const count = (selector) => webContents.executeJavaScript('document.querySelectorAll(' + JSON.stringify(selector) + ').length');
+  await until(async () => await count('.term-pane') && (await terminals()).length).catch(() => undefined);
+  result.graphs = await count('.terminal-metric canvas');
+  result.panes = await count('.term-pane');
+  result.terminals = (await terminals()).length;
+  services.stop({ keepTerminals: false });
+  await wait(300);
+});
+`;
+
+async function runInElectron(t, steps, env = {}) {
   const home = mkdtempSync(join(tmpdir(), 'joy-services-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
+  const main = join(home, 'main.cjs');
+  await build({ stdin: { contents: SETUP + steps, resolveDir: REPO, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], outfile: main });
+  const run = spawn(electron, [main], { env: { ...process.env, JOY_HOME: home, APP_DIR, ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
+  let errors = '';
+  run.stderr.on('data', (chunk) => { errors += chunk; });
+  await new Promise((resolve) => { run.once('close', resolve); });
+  const result = JSON.parse(readFileSync(join(home, 'result.json'), 'utf8'));
+  assert.equal(result.error, undefined, `${result.error}\n${errors}`);
+  return { result, errors };
+}
+
+test('Core and the terminals survive the restarts they should, and a quit ends everything', { timeout: 20000 }, async (t) => {
   const web = mkdtempSync(join(tmpdir(), 'joy-web-'));
   t.after(() => rmSync(web, { recursive: true, force: true }));
   writeFileSync(join(web, 'index.html'), 'the page');
   writeFileSync(join(tmpdir(), 'secret.txt'), 'secret');
   t.after(() => rmSync(join(tmpdir(), 'secret.txt'), { force: true }));
   await buildServices();
-  const main = join(home, 'main.cjs');
-  await build({ stdin: { contents: SCENARIO, resolveDir: REPO, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], outfile: main });
-  const run = spawn(electron, [main], { env: { ...process.env, JOY_HOME: home, APP_DIR, WEB: web }, stdio: ['ignore', 'ignore', 'pipe'] });
-  let errors = '';
-  run.stderr.on('data', (chunk) => { errors += chunk; });
-  await new Promise((resolve) => { run.once('close', resolve); });
-  const result = JSON.parse(readFileSync(join(home, 'result.json'), 'utf8'));
-  assert.equal(result.error, undefined, `${result.error}\n${errors}`);
+  const { result } = await runInElectron(t, RESTARTS, { WEB: web });
   assert.deepEqual(result, {
     page: 'the page', outside: [404, 404], openFullScreen: true, hello: 'hello', afterCoreRestart: 'hello',
     keptAfterCoreRestart: ['kept'], keptAfterWindowRestart: ['kept'], adopted: ['kept'], daemonAfterQuit: 'stopped',
   });
+});
+
+test('the built window draws its graphs and opens a terminal', { timeout: 40000 }, async (t) => {
+  await buildApp();
+  const { result, errors } = await runInElectron(t, WINDOW);
+  assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1 }, errors);
 });

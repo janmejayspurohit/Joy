@@ -43,25 +43,25 @@ export const ACCENTS: Record<string, { label: string; dark: string; light: strin
   volt: { label: 'Volt', dark: '#b6f03c', light: '#4a7a00' },
 };
 
-const NETWORK_COLORS = {
-  dark: { receive: '#7d8fff', send: '#ff8f3f' },
-  light: { receive: '#3346d1', send: '#b84d00' },
+const METRIC_COLORS = {
+  dark: { memory: '#22c06a', receive: '#7d8fff', send: '#ff8f3f' },
+  light: { memory: '#0b7a43', receive: '#3346d1', send: '#b84d00' },
 };
 
-export type Resolved = { dark: boolean; palette: Palette; accent: string; receive: string; send: string };
+export type Resolved = { dark: boolean; palette: Palette; accent: string; memory: string; receive: string; send: string };
 
 export function resolveTheme(mode: Mode, theme: string, accent: string): Resolved {
   const dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const t = THEMES[theme] ?? THEMES.graphite;
   const palette = dark ? t.dark : t.light;
   const a = ACCENTS[accent] ?? ACCENTS.electric;
-  return { dark, palette, accent: dark ? a.dark : a.light, ...(dark ? NETWORK_COLORS.dark : NETWORK_COLORS.light) };
+  return { dark, palette, accent: dark ? a.dark : a.light, ...(dark ? METRIC_COLORS.dark : METRIC_COLORS.light) };
 }
 
 export function applyTheme(r: Resolved): void {
   const s = document.documentElement.style;
   const p = r.palette;
-  const vars: Record<string, string> = { plane: p.plane, surface: p.surface, raised: p.raised, sunken: p.sunken, ink: p.ink, 'ink-2': p.ink2, 'ink-3': p.ink3, grid: p.grid, accent: r.accent, receive: r.receive, send: r.send };
+  const vars: Record<string, string> = { plane: p.plane, surface: p.surface, raised: p.raised, sunken: p.sunken, ink: p.ink, 'ink-2': p.ink2, 'ink-3': p.ink3, grid: p.grid, accent: r.accent, memory: r.memory, receive: r.receive, send: r.send };
   Object.entries(vars).forEach(function set([k, v]) { s.setProperty(`--${k}`, v); });
   document.documentElement.dataset.theme = r.dark ? 'dark' : 'light';
 }

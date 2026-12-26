@@ -6,7 +6,7 @@
 .terms[data-status-bar] > .term-tabs { top: var(--terminal-status-height); }
 .terminal-status {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
   gap: 12px;
   padding-inline: 8px;
@@ -19,11 +19,10 @@
 }
 .terminal-metric { display: flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
 .terminal-metric-label { color: var(--ink-2); }
-.terminal-metric canvas { flex: 1; width: 0; min-width: 0; height: 13px; color: var(--accent); }
-.terminal-metric[data-metric="memory"] canvas { color: var(--ink-2); }
-.terminal-metric[data-metric="receive"] canvas { color: var(--receive); }
-.terminal-metric[data-metric="send"] canvas { color: var(--send); }
-@container (max-width: 370px) {
+.terminal-metric-label[data-metric="receive"] { color: var(--receive); }
+.terminal-metric-label[data-metric="send"] { color: var(--send); }
+.terminal-metric canvas { flex: 1; width: 0; min-width: 0; height: 26px; }
+@container (max-width: 480px) {
   .terminal-status { gap: 4px; padding-inline: 4px; font-size: 10px; }
   .terminal-metric { gap: 2px; }
   .terminal-metric canvas { display: none; }
