@@ -1,16 +1,21 @@
-import { Terminal } from '@xterm/xterm';
+import { Terminal, type ITerminalOptions } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
+import type { Typeface } from '../fonts.ts';
 import type { Rect } from './layout.ts';
 
 type TerminalSize = { cols: number; rows: number };
 export const terminalBufferOptions = { scrollback: 20000 };
 
-export function measureTerminalSizes(area: HTMLElement, rects: Rect[], font: string, fontSize: number): Map<string, TerminalSize> {
+export function typefaceOptions({ family, size, weight, boldWeight }: Typeface): ITerminalOptions {
+  return { fontFamily: family, fontSize: size, fontWeight: weight, fontWeightBold: boldWeight };
+}
+
+export function measureTerminalSizes(area: HTMLElement, rects: Rect[], typeface: Typeface): Map<string, TerminalSize> {
   const sizes = new Map<string, TerminalSize>();
   if (!area.clientWidth || !area.clientHeight || !rects.length) return sizes;
   const pane = document.createElement('section');
   const host = document.createElement('div');
-  const terminal = new Terminal({ ...terminalBufferOptions, fontFamily: font, fontSize });
+  const terminal = new Terminal({ ...terminalBufferOptions, ...typefaceOptions(typeface) });
   const fit = new FitAddon();
   pane.className = 'term-pane';
   pane.dataset.paneHidden = '';

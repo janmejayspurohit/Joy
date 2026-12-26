@@ -10,9 +10,9 @@ import { droppedFilePastes } from './fileDrop.ts';
 import { TerminalSearch } from './TerminalSearch.tsx';
 import { registerTerminalDictationTarget } from './terminalDictation.ts';
 import { installTerminalSelectionCopy } from './terminalSelection.ts';
-import { terminalBufferOptions } from './terminalSizing.ts';
+import { terminalBufferOptions, typefaceOptions } from './terminalSizing.ts';
 import { existingFiles, openFile, openUrl } from '../links.ts';
-import { loadTerminalFont } from '../fonts.ts';
+import { loadTerminalFont, type Typeface } from '../fonts.ts';
 import { terminalLinkHandler, terminalLinkProvider, type LinkActions } from './terminalLinks.ts';
 
 const replayMessage: Record<Exclude<PtyReplayStatus, 'live'>, string> = {
@@ -25,7 +25,7 @@ function isEditable(element: Element | null): boolean {
   return element instanceof HTMLElement && (element.isContentEditable || element.matches('input, textarea, select'));
 }
 
-export function TermView({ id, font, fontSize, colors, focused, listUnavailable }: { id: string; font: string; fontSize: number; colors: TerminalColors; focused: boolean; listUnavailable?: boolean }): ReactElement {
+export function TermView({ id, typeface, colors, focused, listUnavailable }: { id: string; typeface: Typeface; colors: TerminalColors; focused: boolean; listUnavailable?: boolean }): ReactElement {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | undefined>(undefined);
   const refit = useRef<() => void>(undefined);
@@ -37,7 +37,7 @@ export function TermView({ id, font, fontSize, colors, focused, listUnavailable 
       find: (paths) => existingFiles(core.snap.ptys.find((pty) => pty.id === id)?.cwd ?? '', paths),
       openUrl, openFile, hint: (text) => { pane.title = text; },
     };
-    const t = new Terminal({ ...terminalBufferOptions, linkHandler: terminalLinkHandler(links), cursorBlink: false, theme: xtermTheme(colors), allowProposedApi: true, fontFamily: font, fontSize });
+    const t = new Terminal({ ...terminalBufferOptions, linkHandler: terminalLinkHandler(links), cursorBlink: false, theme: xtermTheme(colors), allowProposedApi: true, ...typefaceOptions(typeface) });
     const fit = new FitAddon();
     t.loadAddon(fit);
     t.open(host.current);
@@ -104,13 +104,12 @@ export function TermView({ id, font, fontSize, colors, focused, listUnavailable 
     let canceled = false;
     function apply(): void {
       if (canceled || !t || term.current !== t) return;
-      t.options.fontFamily = font;
-      t.options.fontSize = fontSize;
+      Object.assign(t.options, typefaceOptions(typeface));
       refit.current?.();
     }
-    void loadTerminalFont(font, fontSize).then(apply);
+    void loadTerminalFont(typeface).then(apply);
     return function cancel(): void { canceled = true; };
-  }, [id, font, fontSize]);
+  }, [id, typeface]);
   useEffect(function takeFocus() { if (focused) term.current?.focus(); }, [focused]);
   useEffect(function retheme() { if (term.current) term.current.options.theme = xtermTheme(colors); }, [colors]);
 

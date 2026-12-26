@@ -15,6 +15,7 @@ export type Settings = {
   accent: string;
   terminalFont: string;
   terminalFontSize: number;
+  terminalFontWeight: number;
   terminalColors: string;
   customTerminalColors?: TerminalColors;
   icon: AppIcon;
@@ -23,7 +24,7 @@ export type Settings = {
   microphone: Microphone | null;
 };
 
-const DEFAULTS: Settings = { mode: 'system', theme: 'graphite', accent: 'electric', terminalFont: 'ptmono', terminalFontSize: 13, terminalColors: 'joy', icon: 'sharingan', openFullScreen: true, city: null, microphone: null };
+const DEFAULTS: Settings = { mode: 'system', theme: 'graphite', accent: 'electric', terminalFont: 'ptmono', terminalFontSize: 13, terminalFontWeight: 400, terminalColors: 'joy', icon: 'sharingan', openFullScreen: true, city: null, microphone: null };
 
 export class SettingsStore {
   #db: DatabaseSync;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
 import { core, type PtyInfo, type TerminalColors } from '../client.ts';
 import { TerminalVoice } from '../voice/TerminalVoice.tsx';
+import type { Typeface } from '../fonts.ts';
 import { adjacentPane, paneIds, paneLayout, placePanes, resizeSplit, swapPanes, type Pane, type SplitDivider } from './layout.ts';
 import { PaneDivider } from './PaneDivider.tsx';
 import { TermView } from './TermView.tsx';
@@ -12,9 +13,9 @@ import './panes.css';
 const arrowKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 const TERMINAL_ZOOM_KEY = 'joy.terminalZoom';
 
-type Props = { ptys: PtyInfo[]; font: string; fontSize: number; colors: TerminalColors; cwd: string; full: boolean; toggleFull: () => void; workspaceReady: boolean; restoring: boolean; isRestoringTerminal: (id: string) => boolean; listReady: boolean; listUnavailable: boolean };
+type Props = { ptys: PtyInfo[]; typeface: Typeface; colors: TerminalColors; cwd: string; full: boolean; toggleFull: () => void; workspaceReady: boolean; restoring: boolean; isRestoringTerminal: (id: string) => boolean; listReady: boolean; listUnavailable: boolean };
 
-export function Terminals({ ptys, font, fontSize, colors, cwd, full, toggleFull, workspaceReady, restoring, isRestoringTerminal, listReady, listUnavailable }: Props): ReactElement {
+export function Terminals({ ptys, typeface, colors, cwd, full, toggleFull, workspaceReady, restoring, isRestoringTerminal, listReady, listUnavailable }: Props): ReactElement {
   const wanted = useSyncExternalStore(subscribeFocus, getFocusedTerminal);
   const [savedTabs, setSavedTabs] = useState(() => readTerminalTabs(localStorage));
   const [zoomed, setZoomed] = useState(() => localStorage.getItem(TERMINAL_ZOOM_KEY) ?? undefined);
@@ -195,7 +196,7 @@ export function Terminals({ ptys, font, fontSize, colors, cwd, full, toggleFull,
                 onLostPointerCapture={stopPaneDrag} onKeyDown={(e) => moveWithArrow(e, p.id)}>
                 <span className="term-pane-handle-mark" aria-hidden="true" /><span className="sr-only">Move pane: {label(p)}</span>
               </button>}
-              <TermView id={p.id} font={font} fontSize={fontSize} colors={colors} focused={focused} listUnavailable={listUnavailable} />
+              <TermView id={p.id} typeface={typeface} colors={colors} focused={focused} listUnavailable={listUnavailable} />
             </section>
           );
         })}

@@ -1,5 +1,5 @@
 import { core, type PtyInfo } from '../client.ts';
-import { loadTerminalFont, terminalStack } from '../fonts.ts';
+import { loadTerminalFont, terminalTypeface } from '../fonts.ts';
 import { paneRects, placePanes, type Intent, type SplitDir } from './layout.ts';
 import { readTerminalTabs, readTerminalWorkspace, terminalRestoreRequest, type SavedTerminal } from './terminalSession.ts';
 import { measureTerminalSizes } from './terminalSizing.ts';
@@ -42,15 +42,15 @@ export function requestTerminalOpen(terminal: SavedTerminal): void {
 }
 
 async function flushTerminalOpens(): Promise<void> {
-  const font = terminalStack(core.snap.settings?.terminalFont);
-  const fontSize = core.snap.settings?.terminalFontSize ?? 13;
-  await loadTerminalFont(font, fontSize);
+  const { terminalFont, terminalFontSize, terminalFontWeight } = core.snap.settings ?? {};
+  const typeface = terminalTypeface(terminalFont, terminalFontSize, terminalFontWeight);
+  await loadTerminalFont(typeface);
   const batch = new Map(pendingOpens);
   pendingOpens.clear();
   const ids = [...new Set([...core.snap.ptys.map((pty) => pty.id), ...intents.keys(), ...batch.keys()])];
   const wanted = placePanes(readTerminalTabs(localStorage), ids, intents).flatMap((tab) => paneRects(tab)).filter((rect) => batch.has(rect.id));
   const area = document.querySelector<HTMLElement>('.term-panes');
-  const sizes = area ? measureTerminalSizes(area, wanted, font, fontSize) : undefined;
+  const sizes = area ? measureTerminalSizes(area, wanted, typeface) : undefined;
   batch.forEach((terminal, id) => core.send(terminalRestoreRequest(terminal, sizes?.get(id) ?? DEFAULT_TERMINAL_SIZE)));
 }
 

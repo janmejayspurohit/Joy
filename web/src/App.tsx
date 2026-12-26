@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react';
 import { core, useCore, type PtyInfo } from './client.ts';
-import { terminalStack } from './fonts.ts';
+import { terminalTypeface } from './fonts.ts';
 import type { SettingsTab } from './settings/Settings.tsx';
 import { PendingPreviewList } from './preview/PendingPreviewList.tsx';
 import type { PreviewDraft } from './preview/PreviewGallery.tsx';
@@ -87,6 +87,7 @@ export function App(): ReactElement {
     mq.addEventListener('change', fn);
     return () => mq.removeEventListener('change', fn);
   }, []);
+  const typeface = useMemo(() => terminalTypeface(s?.terminalFont, s?.terminalFontSize, s?.terminalFontWeight), [s?.terminalFont, s?.terminalFontSize, s?.terminalFontWeight]);
   const colors = useMemo(() => terminalColors(theme, s?.terminalColors, s?.customTerminalColors), [theme, s?.terminalColors, s?.customTerminalColors]);
   // Graphs read these colours when they first draw, in an effect that runs before this component's own.
   useLayoutEffect(function paint() { applyTheme(theme); }, [theme]);
@@ -241,7 +242,7 @@ export function App(): ReactElement {
       {nativeWindow && <div className="window-grip" aria-hidden="true" />}
       {snap.lastError && <div className="banner" role="alert">{snap.lastError}<button type="button" className="tiny" onClick={() => core.clearError()}>Dismiss</button></div>}
       <main className="main" data-sidebar-open={sidebarOpen ? '' : undefined}>
-        <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} font={terminalStack(s?.terminalFont)} fontSize={s?.terminalFontSize ?? 13} colors={colors} cwd={cwd} full={!sidebarOpen} toggleFull={toggleSidebar} />
+        <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} full={!sidebarOpen} toggleFull={toggleSidebar} />
         <Sidebar open={sidebarOpen} toggle={toggleSidebar} connected={snap.connected} conditions={conditions}
           previews={snap.previews.length} openPreviews={() => setPreviewTarget(snap.previews.length === 1 ? snap.previews[0].id : 'list')}
           settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} />

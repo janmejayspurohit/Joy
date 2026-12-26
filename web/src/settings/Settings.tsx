@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 
 import { core, type Settings as S } from '../client.ts';
 import { THEMES, ACCENTS, type Resolved } from '../themes.ts';
 import { APP_ICONS } from '../appIcons.ts';
-import { TERMINAL_FONTS, TERMINAL_SIZES, terminalStack } from '../fonts.ts';
+import { TERMINAL_FONTS, TERMINAL_SIZES, WEIGHT_NAMES, terminalTypeface } from '../fonts.ts';
 import { Permissions } from './Permissions.tsx';
 import { TerminalColorsSettings } from './TerminalColorsSettings.tsx';
 import type { SpaceShortcutState } from '../voice/spaceKeys.ts';
@@ -101,11 +101,13 @@ function useBackgroundShortcut(): SpaceShortcutState {
 
 function Terminal({ settings, theme, set, openPermissions }: { settings: S; theme: Resolved; set: (p: Partial<S>) => void; openPermissions: () => void }): ReactElement {
   const shortcut = useBackgroundShortcut();
+  const { family, size, weight, weights } = terminalTypeface(settings.terminalFont, settings.terminalFontSize, settings.terminalFontWeight);
   return <>
     <fieldset className="font-pick"><legend>Terminal font</legend>
       <label>Font<select value={settings.terminalFont} onChange={(e) => set({ terminalFont: e.target.value })}>{Object.entries(TERMINAL_FONTS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}</select></label>
+      <label>Weight<select value={weight} onChange={(e) => set({ terminalFontWeight: Number(e.target.value) })}>{weights.map((n) => <option key={n} value={n}>{WEIGHT_NAMES[n]}</option>)}</select></label>
       <label>Size<select value={settings.terminalFontSize} onChange={(e) => set({ terminalFontSize: Number(e.target.value) })}>{TERMINAL_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
-      <p className="font-sample" style={{ fontFamily: terminalStack(settings.terminalFont), fontSize: settings.terminalFontSize }}>~/code $ git status 0O 1lI {'=> != []'}</p>
+      <p className="font-sample" style={{ fontFamily: family, fontSize: size, fontWeight: weight }}>~/code $ git status 0O 1lI {'=> != []'}</p>
     </fieldset>
     <TerminalColorsSettings settings={settings} theme={theme} set={set} />
     <fieldset><legend>Dictation</legend>
