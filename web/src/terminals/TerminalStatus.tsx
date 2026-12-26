@@ -15,7 +15,8 @@ const SERIES: Record<Metric, { label: string; name: string; color: string; minim
   receive: { label: '↓', name: 'Network receive rate', color: '--receive', minimumRange: 1000 },
   send: { label: '↑', name: 'Network send rate', color: '--send', minimumRange: 1000 },
 };
-const GRAPHS: Metric[][] = [['cpu'], ['memory'], ['receive', 'send']];
+// In a pair the first series grows up and the second down, so uploads rise and downloads fall.
+const GRAPHS: Metric[][] = [['cpu'], ['memory'], ['send', 'receive']];
 
 function append(values: (number | undefined)[], value: number | undefined): (number | undefined)[] {
   return [...values.slice(1 - HISTORY_SIZE), value];
