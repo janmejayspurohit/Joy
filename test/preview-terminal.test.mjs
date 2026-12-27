@@ -40,25 +40,32 @@ test('an answer is typed into an idle Claude chat, then entered', async t => {
   await state('idle');
   assert.equal(await claude.canReach(42), true);
 
-  claude.send({ pid: 42, terminal: 'left' }, 'one', 'I picked 2.\nMake it\x1b[201~ bigger.');
+  claude.send({ pid: 42, terminal: 'left' }, 'I picked 2.\nMake it\x1b[201~ bigger.');
   await until(() => typed.length);
   assert.deepEqual(typed, [['left', '\x1b[200~I picked 2. Make it [201~ bigger.\x1b[201~', '\r']]);
 });
 
-test('answers wait while Claude works or asks something, and only the latest to each preview is sent', async t => {
+test('answers wait while Claude works or asks something, then all arrive in order', async t => {
   const { claude, typed, state } = await claudeChat(t);
   await state('busy');
   const chat = { pid: 42, terminal: 'left' };
-  claude.send(chat, 'one', 'First answer.');
-  claude.send(chat, 'two', 'Another preview.');
-  claude.send(chat, 'one', 'Second answer.');
+  claude.send(chat, 'First answer.');
+  claude.send(chat, 'Another preview.');
+  claude.send(chat, 'Second answer.');
   await state('waiting');
   await new Promise(resolve => { setTimeout(resolve, 300); });
   assert.deepEqual(typed, []);
 
   await state('idle');
   await until(() => typed.length);
-  assert.deepEqual(typed, [['left', '\x1b[200~Another preview. Second answer.\x1b[201~', '\r']]);
+  assert.deepEqual(typed, [['left', '\x1b[200~First answer. Another preview. Second answer.\x1b[201~', '\r']]);
+});
+
+test('an answer arrives when Claude has finished, even while its background command runs', async t => {
+  const { claude, typed, state } = await claudeChat(t);
+  await state('shell');
+  await claude.send({ pid: 42, terminal: 'left' }, 'I picked 1.');
+  assert.deepEqual(typed, [['left', '\x1b[200~I picked 1.\x1b[201~', '\r']]);
 });
 
 test('the chat that ran joy-preview is found, with its terminal, and gets each answer', async t => {

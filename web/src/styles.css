@@ -56,7 +56,7 @@
   --sans: ui-sans-serif, system-ui, -apple-system, "SF Pro Text", sans-serif;
   --mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
   --good: #3ddc84;
-  --bad: #ff6b6b; --warn: #ffd23f; --cool: #4aa8ff;
+  --bad: #ff6b6b; --warn: #ffd23f; --wait: #f0b45a; --cool: #4aa8ff;
   --r-lg: 18px;
   --r-md: 12px;
   --r-sm: 8px;
@@ -64,7 +64,7 @@
   --glow: 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent), 0 18px 50px -20px rgb(0 0 0 / 0.7);
   --charge: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 24px -4px color-mix(in srgb, var(--accent) 60%, transparent);
 }
-[data-theme="light"] { color-scheme: light; --glow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 14px 36px -18px rgb(0 0 0 / 0.25); --good: #0b8a3e; --bad: #c22b2b; --warn: #b98500; --cool: #1d6fd1; }
+[data-theme="light"] { color-scheme: light; --glow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 14px 36px -18px rgb(0 0 0 / 0.25); --good: #0b8a3e; --bad: #c22b2b; --warn: #b98500; --wait: #b45f06; --cool: #1d6fd1; }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }

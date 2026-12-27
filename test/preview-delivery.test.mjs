@@ -70,6 +70,18 @@ test('an answered preview stays, and every new answer to it is delivered', async
   assert.deepEqual(registry.all()[0].answers.map(({ result }) => result.files[0].name), ['first.svg', 'second.svg']);
 });
 
+test('an answer to a busy chat is on its way until it arrives', async t => {
+  const { files, registry } = await fixture(t);
+  const { promise: arrived, resolve: arrive } = Promise.withResolvers();
+  const gallery = await registry.open(files, { answer: () => ({ arrived }) });
+  const changed = new Promise(resolve => { t.after(registry.onChange(resolve)); });
+  assert.equal(await registry.select(gallery.id, [], 'Bigger.'), true);
+  assert.equal(registry.all()[0].onItsWay, true);
+  arrive();
+  await changed;
+  assert.equal(registry.all()[0].onItsWay, undefined);
+});
+
 test('previews keep their own answers when another opens, and one that was looked at stays unanswered', async t => {
   const { files, registry } = await fixture(t);
   const [firstAnswer, secondAnswer] = [t.mock.fn(), t.mock.fn()];

@@ -9,10 +9,10 @@ import { WeatherBar } from './weather/WeatherBar.tsx';
 
 type Props = {
   open: boolean; toggle: () => void; connected: boolean; conditions?: Conditions;
-  freshPreviews: number; openPreviews: () => void; settingsReady: boolean; openSettings: (tab?: SettingsTab) => void;
+  freshPreviews: number; answerOnItsWay: boolean; openPreviews: () => void; settingsReady: boolean; openSettings: (tab?: SettingsTab) => void;
 };
 
-export function Sidebar({ open, toggle, connected, conditions, freshPreviews, openPreviews, settingsReady, openSettings }: Props): ReactElement {
+export function Sidebar({ open, toggle, connected, conditions, freshPreviews, answerOnItsWay, openPreviews, settingsReady, openSettings }: Props): ReactElement {
   const label = open ? 'Collapse sidebar' : 'Expand sidebar';
   return (
     <aside className="sidebar" data-open={open ? '' : undefined}>
@@ -20,11 +20,11 @@ export function Sidebar({ open, toggle, connected, conditions, freshPreviews, op
       <button type="button" className="icon side-toggle" title={`${label} (⇧⌘↩)`} aria-expanded={open} onClick={toggle}>
         <SidebarIcon /><span className="sr-only">{label}</span>
       </button>
-      <div className="side-body">{!open && <PreviewControl fresh={freshPreviews} onClick={openPreviews} />}</div>
+      <div className="side-body">{!open && <PreviewControl fresh={freshPreviews} onItsWay={answerOnItsWay} onClick={openPreviews} />}</div>
       <div className="app-controls">
         {!connected && <span className="reconnect" role="status" title="Core is restarting…"><span className="sr-only">Core is restarting…</span></span>}
         <StayAwake openPermissions={() => openSettings('permissions')} />
-        {open && <PreviewControl expanded fresh={freshPreviews} onClick={openPreviews} />}
+        {open && <PreviewControl expanded fresh={freshPreviews} onItsWay={answerOnItsWay} onClick={openPreviews} />}
         <button type="button" className="app-utility icon" aria-haspopup="dialog" disabled={!settingsReady} onClick={() => openSettings()} title="Settings">
           <GearIcon /><span className="app-utility-label">Settings</span>
         </button>

@@ -14,7 +14,8 @@ type Props = Omit<CardProps, 'preview'> & { previews: PreviewGallery[]; panes: R
 const MAX_PICTURES = 3;
 const WHOLE_WINDOW = { x: 0, y: 0, w: 1, h: 1 };
 
-function status({ files, answers, seen }: PreviewGallery): { label: string; title?: string } {
+function status({ files, answers, seen, onItsWay }: PreviewGallery): { label: string; title?: string } {
+  if (onItsWay) return { label: 'On its way', title: 'Your answer arrives when Claude finishes its turn' };
   const answer = answers?.[0].result;
   if (!answer) return { label: seen ? 'Waiting' : 'New' };
   if (isPlan(files)) return answer.status === 'selected' ? { label: '✓', title: 'You approved this plan' } : { label: 'Sent', title: 'You sent comments' };

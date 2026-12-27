@@ -270,7 +270,7 @@ export function App(): ReactElement {
       <main className="main" data-sidebar-open={sidebarOpen ? '' : undefined}>
         <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} full={!sidebarOpen} toggleFull={toggleSidebar} />
         <Sidebar open={sidebarOpen} toggle={toggleSidebar} connected={snap.connected} conditions={conditions}
-          freshPreviews={snap.previews.filter(({ seen }) => !seen).length} openPreviews={() => setPreviewTarget(HISTORY)}
+          freshPreviews={snap.previews.filter(({ seen }) => !seen).length} answerOnItsWay={snap.previews.some(({ onItsWay }) => onItsWay)} openPreviews={() => setPreviewTarget(HISTORY)}
           settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} />
         {visiblePlan && <Suspense fallback={null}>
           <PlanPanel key={visiblePlan.id} plan={visiblePlan} from={askingPane(visiblePlan) ?? 'this chat'} reviews={planReviews.current} mediaUrl={previewMediaUrl}

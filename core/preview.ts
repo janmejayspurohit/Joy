@@ -21,8 +21,10 @@ export type PreviewResult = PreviewWords & (
 export type PreviewSelection = { status: 'pending' | 'unavailable' } | PreviewResult;
 export type StoredAnswer = { time: number; result: PreviewResult };
 // Its answers are kept newest first.
-export type PreviewGallery = { id: string; files: PreviewFile[]; opened: number; version?: number; terminal?: string; seen?: true; answers?: StoredAnswer[] };
-export type PreviewAnswer = (result: PreviewResult, gallery: PreviewGallery) => void | Promise<void>;
+export type PreviewGallery = { id: string; files: PreviewFile[]; opened: number; version?: number; terminal?: string; seen?: true; answers?: StoredAnswer[]; onItsWay?: true };
+// A busy chat gets the answer later, when "arrived" resolves.
+type Delivery = { arrived: Promise<void> };
+export type PreviewAnswer = (result: PreviewResult, gallery: PreviewGallery) => void | Promise<void> | Delivery;
 // Who opened a preview: the process that runs the chat, the terminal it runs in, and how to send it the answer.
 export type PreviewOwner = { pid?: number; terminal?: string; answer?: PreviewAnswer };
 
@@ -226,8 +228,9 @@ export class PreviewRegistry {
       const result: PreviewResult = files.length
         ? { status: 'selected', files, ...(feedback ? { feedback } : {}), ...attached }
         : { status: 'feedback', feedback, ...attached };
-      await current.answer?.(result, current.gallery);
+      const delivery = await current.answer?.(result, current.gallery);
       current.gallery = { ...current.gallery, seen: true, answers: [{ time: Date.now(), result }, ...current.gallery.answers ?? []] };
+      if (delivery) void this.#follow(current, delivery);
       this.#tell(current, result);
       return true;
     }).finally(() => {
@@ -237,6 +240,17 @@ export class PreviewRegistry {
     });
     current.sending = { submission, done };
     return done;
+  }
+
+  async #follow(preview: Preview, { arrived }: Delivery): Promise<void> {
+    preview.gallery = { ...preview.gallery, onItsWay: true };
+    await arrived;
+    preview.gallery = { ...preview.gallery, onItsWay: undefined };
+    this.#changed();
+  }
+
+  #changed(): void {
+    this.#changeListeners.forEach(listener => listener());
   }
 
   #tell({ waiting }: Preview, selection: PreviewSelection): void {
@@ -252,7 +266,7 @@ export class PreviewRegistry {
       this.#tell(preview, { status: 'unavailable' });
     });
     this.#scheduleExpiry();
-    this.#changeListeners.forEach(listener => listener());
+    this.#changed();
   }
 
   #prune(): void {

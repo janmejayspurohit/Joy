@@ -3,7 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-type Waiting = { terminal: string; messages: Map<string, string>; watcher: FSWatcher };
+type Waiting = { terminal: string; messages: { text: string; typed: () => void }[]; watcher: FSWatcher };
+
+// The turn is over. With "shell" a command it started still runs in the background.
+const FINISHED = new Set<unknown>(['idle', 'shell']);
 
 // Sends a message to a Claude chat by typing it into its terminal.
 export class ClaudeMessages {
@@ -20,13 +23,14 @@ export class ClaudeMessages {
     return typeof await this.#status(pid) === 'string';
   }
 
-  // A later message with the same id replaces one that has not been typed yet.
-  send({ pid, terminal }: { pid: number; terminal: string }, id: string, text: string): void {
-    const waiting = this.#waiting.get(pid) ?? { terminal, messages: new Map<string, string>(), watcher: this.#watch(pid) };
-    waiting.messages.delete(id);
-    waiting.messages.set(id, text.replace(/[\s\p{Cc}]+/gu, ' ').trim());
+  // Resolves once the message is typed, which is when Claude has finished its turn.
+  send({ pid, terminal }: { pid: number; terminal: string }, text: string): Promise<void> {
+    const waiting = this.#waiting.get(pid) ?? { terminal, messages: [], watcher: this.#watch(pid) };
     this.#waiting.set(pid, waiting);
-    void this.#deliver(pid);
+    return new Promise((typed) => {
+      waiting.messages.push({ text: text.replace(/[\s\p{Cc}]+/gu, ' ').trim(), typed });
+      void this.#deliver(pid);
+    });
   }
 
   forget(pid: number): void {
@@ -41,11 +45,12 @@ export class ClaudeMessages {
 
   // In the middle of a turn Claude can be asking for permission, and Return would grant it.
   async #deliver(pid: number): Promise<void> {
-    if (await this.#status(pid) !== 'idle') return;
+    if (!FINISHED.has(await this.#status(pid))) return;
     const waiting = this.#waiting.get(pid);
     if (!waiting) return;
     this.forget(pid);
-    this.#type(waiting.terminal, `\x1b[200~${[...waiting.messages.values()].join(' ')}\x1b[201~`, '\r');
+    this.#type(waiting.terminal, `\x1b[200~${waiting.messages.map(({ text }) => text).join(' ')}\x1b[201~`, '\r');
+    waiting.messages.forEach(({ typed }) => typed());
   }
 
   async #status(pid: number): Promise<unknown> {

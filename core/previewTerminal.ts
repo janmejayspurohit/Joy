@@ -1,5 +1,4 @@
 import { execFile } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import { processSnapshot } from '../ptyd/assistantSessions.ts';
 import { readAssistantSession, type AssistantSession } from '../ptyd/sessionIdentity.ts';
 import type { ClaudeMessages } from './claudeMessages.ts';
@@ -65,11 +64,7 @@ export async function previewOwner({ pid, session, terminal }: Chat, claude: Cla
   let answer: PreviewAnswer | undefined;
   if (session?.provider === 'codex') answer = (result, gallery) => sendToCodex(session.id, answerText(result, gallery));
   if (session?.provider === 'claude' && pid && terminal && await claude.canReach(pid)) {
-    answer = (result, gallery) => {
-      // A message that is still waiting is replaced by the next one with its name.
-      const message = isPlan(gallery.files) || hasComments(result, gallery) ? randomUUID() : gallery.id;
-      claude.send({ pid, terminal }, message, answerText(result, gallery));
-    };
+    answer = (result, gallery) => ({ arrived: claude.send({ pid, terminal }, answerText(result, gallery)) });
   }
   return { pid, terminal, answer };
 }
