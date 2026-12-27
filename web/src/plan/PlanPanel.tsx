@@ -164,10 +164,8 @@ export function PlanPanel({ plan, from, reviews, mediaUrl, onSubmit, onClose }: 
     try {
       // Approves the version on screen, never a newer one that has not been shown.
       await onSubmit(approve ? [current.file] : [], update.join('\n') || undefined);
-      const done = markSent(saved);
-      reviews.set(plan.id, done);
-      setReview(done);
-      if (approve) onClose();
+      reviews.set(plan.id, markSent(saved));
+      onClose();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Couldn’t submit your comments. Try again.');
     } finally {

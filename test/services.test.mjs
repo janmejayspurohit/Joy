@@ -276,7 +276,7 @@ scenario(async () => {
   await write('.comment-card', ' Or 40.');
   await submit();
   result.second = await message(2);
-  await click('.plan .preview-close');
+  // Submitting closes it. It opens again from the previews, with what was written.
   await until(async () => !(await texts('.plan')).length);
   await click('.preview-control');
   await until(async () => (await texts('.preview-card')).length === 1);
