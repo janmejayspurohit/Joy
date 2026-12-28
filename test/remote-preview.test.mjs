@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -11,7 +12,7 @@ import { startRemotePreviews } from '../core/remotePreviews.ts';
 const run = promisify(execFile);
 const cli = fileURLToPath(new URL('../bin/preview.ts', import.meta.url));
 const login = fileURLToPath(new URL('../ptyd/login/.zshenv', import.meta.url));
-const key = 'a'.repeat(32);
+const key = randomBytes(16).toString('hex');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 async function until(check) {

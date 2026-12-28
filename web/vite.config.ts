@@ -9,6 +9,8 @@ export default defineConfig({
   build: {
     // The page's security policy refuses fonts and images embedded as data.
     assetsInlineLimit: 0,
+    // Joy reads its files from disk, so large ones cost nothing to download.
+    chunkSizeWarningLimit: 1000,
     outDir: resolve(import.meta.dirname, '../dist/app/web'),
     emptyOutDir: true,
   },

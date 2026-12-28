@@ -1,0 +1,121 @@
+// Shows a script's work as a short list that changes in place. A failed step prints its full message.
+const WIDTH = 46;
+const SPINNER = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
+const live = process.stdout.isTTY && process.stdout.columns > WIDTH;
+
+const paint = (code) => (text) => (live ? `\x1b[${code}m${text}\x1b[0m` : text);
+const orange = paint('38;2;255;122;26');
+const green = paint('38;2;93;220;124');
+const red = paint('38;2;255;90;77');
+const blue = paint('38;2;95;184;255');
+const dim = paint('38;2;111;119;126');
+const faint = paint('38;2;34;39;43');
+const bold = paint('1');
+
+const seconds = (from, to = performance.now()) => `${((to - from) / 1000).toFixed(1)}s`;
+export const highlight = orange;
+export const link = (url) => (live ? `\x1b]8;;${url}\x1b\\${blue(url.replace('https://', ''))}\x1b]8;;\x1b\\` : url);
+
+/** A failure we know the way out of: what happened, and what to type. */
+export class Problem extends Error {
+  constructor(message, { type, output } = {}) {
+    super(message);
+    this.type = type;
+    this.output = output;
+  }
+}
+
+function mark({ state }) {
+  if (state === 'running') return orange(SPINNER[Math.floor(performance.now() / 80) % SPINNER.length]);
+  return { waiting: dim('·'), done: green('✓'), failed: red('✗') }[state];
+}
+
+function row(step) {
+  if (step.state === 'waiting') return `${mark(step)} ${dim(step.name)}`;
+  return `${mark(step)} ${step.name.padEnd(12)}${dim(step.detail.padEnd(17) + seconds(step.from, step.to).padStart(7))}`;
+}
+
+function bar(steps) {
+  const filled = Math.round(WIDTH * steps.reduce((sum, { share }) => sum + share, 0) / steps.length);
+  const color = steps.some(({ state }) => state === 'failed') ? red : orange;
+  return color('━'.repeat(filled)) + faint('━'.repeat(WIDTH - filled));
+}
+
+function explain(error, step, consequence) {
+  const lines = ['', bold(red(error instanceof Problem ? error.message : `${step?.name ?? 'The script'} failed.`))];
+  if (consequence) lines.push(consequence);
+  if (error.type) lines.push('', dim('Type this, then run it again:'), `  ${bold(error.type)}`);
+  // A build error lists its places in the message, and its stack only points into the build tool.
+  const output = error.output ?? (error instanceof Problem ? '' : error.errors ? error.message : error.stack);
+  if (output) lines.push('', output.trim());
+  return lines.join('\n');
+}
+
+/** Runs `work(step)`, which calls `step(name, task)` for each name and returns the last lines to print. */
+export async function showSteps(title, names, work, { ifFailed = () => '' } = {}) {
+  const steps = names.map((name) => ({ name, state: 'waiting', detail: '', share: 0 }));
+  const started = performance.now();
+  const warnings = [];
+  const warn = console.warn;
+  let drawn = 0;
+
+  function draw() {
+    const lines = [bold(orange(title)), '', ...steps.map(row), '', bar(steps)];
+    process.stdout.write(`${drawn ? `\x1b[${drawn}A` : ''}${lines.map((line) => `${line}\x1b[K\n`).join('')}`);
+    drawn = lines.length;
+  }
+
+  async function run(name, task) {
+    const current = steps.find((entry) => entry.name === name);
+    Object.assign(current, { state: 'running', from: performance.now() });
+    try {
+      const detail = await task((progress) => Object.assign(current, progress));
+      Object.assign(current, { state: 'done', share: 1, detail: detail ?? '' });
+    } catch (error) {
+      current.state = 'failed';
+      throw error;
+    } finally {
+      current.to = performance.now();
+      if (!live) console.log(row(current));
+    }
+  }
+
+  const running = [];
+  function step(name, task) {
+    const result = run(name, task);
+    running.push(result);
+    return result;
+  }
+
+  function leave() {
+    process.stdout.write('\x1b[?25h');
+    process.exit(130);
+  }
+
+  if (live) {
+    // npm repeats the command in four lines first.
+    const underNpm = process.env.npm_lifecycle_event && process.env.npm_config_loglevel !== 'silent';
+    process.stdout.write(`${underNpm ? '\x1b[4A\x1b[J\n' : ''}\x1b[?25l`);
+    process.once('SIGINT', leave);
+  }
+  const timer = live ? setInterval(draw, 80) : undefined;
+  // A warning in the middle would break the list, so it waits for the end.
+  console.warn = (text) => warnings.push(text);
+  let ending;
+  try {
+    const last = await work(step);
+    ending = ['', `${bold(last[0])}  ${dim(seconds(started))}`, ...last.slice(1)].join('\n');
+  } catch (error) {
+    process.exitCode = 1;
+    // Steps that run side by side finish before the list is drawn for the last time.
+    await Promise.allSettled(running);
+    const failed = steps.find(({ state }) => state === 'failed');
+    ending = explain(error, failed, ifFailed(failed?.name));
+  } finally {
+    console.warn = warn;
+    clearInterval(timer);
+    process.off('SIGINT', leave);
+  }
+  if (live) draw();
+  console.log([...warnings, ending, ''].join('\n') + (live ? '\x1b[?25h' : ''));
+}
