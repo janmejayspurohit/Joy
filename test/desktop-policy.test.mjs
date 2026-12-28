@@ -64,7 +64,7 @@ test('the bundled sandbox preload exposes its bridges only to the trusted page',
   const page = bridges(`${origin}/`);
   assert.deepEqual(Object.keys(page), ['joy', 'joyAwake', 'joyEar', 'joyUpdates']);
   assert.equal(page.joy.port, 4777);
-  for (const name of ['onTerminalClose', 'setIcon', 'permissions', 'fixPermission', 'quit', 'findFiles', 'openFile', 'conditions', 'terminalMetrics']) assert.equal(typeof page.joy[name], 'function', name);
+  for (const name of ['onTerminalClose', 'setIcon', 'permissions', 'fixPermission', 'quit', 'findFiles', 'openFile', 'isOnStudio', 'sendToStudio', 'conditions', 'terminalMetrics']) assert.equal(typeof page.joy[name], 'function', name);
   assert.equal(typeof page.joyEar.start, 'function');
   assert.equal(typeof page.joyAwake.set, 'function');
   assert.deepEqual(bridges(`${origin}/`, false), {});

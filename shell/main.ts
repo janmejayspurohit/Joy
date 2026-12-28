@@ -18,7 +18,7 @@ import { AWAKE_DURATIONS, type AwakeDuration, type AwakeState } from '../web/src
 import type { City } from '../core/settings.ts';
 import type { UpdateState } from '../web/src/updates.ts';
 import type { Conditions } from '../web/src/weather/conditions.ts';
-import { HOME, JOY_HOME, LOG_DIR, ensureDirs } from '../core/paths.ts';
+import { CONTROL_DIR, HOME, JOY_HOME, LOG_DIR, ensureDirs } from '../core/paths.ts';
 import { APP_ORIGIN, devUiOrigin, externalLink, isJoyPage, isJoySender } from './desktopPolicy.ts';
 import { findFiles, openFile } from './files.ts';
 import { quitActivity } from './quitActivity.ts';
@@ -26,6 +26,7 @@ import { leaveFullScreenSpace, restoreAwakeDuration, restoreWindowPlacement, sav
 import { Recording } from './recording.ts';
 import { RotatingLog } from './rotatingLog.ts';
 import { Services, type CoreLink } from './services.ts';
+import { isOnStudio, isOutgoingFile, sendToStudio } from './studioFiles.ts';
 import { saveTerminalResume, trackTerminalResume } from './terminalResume.ts';
 import { registerUiScheme, serveUi } from './uiProtocol.ts';
 import { Updates } from './updates.ts';
@@ -482,6 +483,12 @@ function filePosition(value: unknown): number | undefined {
 ipcMain.handle('find-files', function onFindFiles(event, cwd: unknown, paths: unknown): Promise<(string | undefined)[]> | undefined {
   if (!fromWindow(event) || typeof cwd !== 'string' || !Array.isArray(paths) || paths.length > MAX_LINK_PATHS || !paths.every(isPath)) return undefined;
   return findFiles(cwd, paths);
+});
+ipcMain.handle('on-studio', function onStudio(event, terminal: unknown): Promise<boolean> | undefined {
+  return fromWindow(event) && typeof terminal === 'string' ? isOnStudio(CONTROL_DIR, terminal) : undefined;
+});
+ipcMain.handle('send-to-studio', function onSendToStudio(event, files: unknown): Promise<string[]> | undefined {
+  return fromWindow(event) && Array.isArray(files) && files.every(isOutgoingFile) ? sendToStudio(files) : undefined;
 });
 ipcMain.on('open-file', function onOpenFile(event, path: unknown, line: unknown, column: unknown): void {
   if (!fromWindow(event) || !isPath(path) || !isAbsolute(path)) return;

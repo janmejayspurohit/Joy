@@ -18,6 +18,10 @@ This repository is private, so each Mac needs a key once: Settings → Updates a
 
 In a Joy terminal, `ssh studio` also carries previews: what a chat there opens with `joy-preview` shows in the Joy you connected from, and your answer goes back to that chat. No other host gets this. Both Macs need Joy 0.2.0 or later.
 
+## Files over SSH
+
+Drop a file or a picture on a terminal that is connected with `ssh studio`, or paste a copied one with ⌘V, and Joy puts a copy in a private folder under `/tmp` on the Studio and types where it is there. Other terminals get the path on this Mac.
+
 ## Release
 
 Set the new version in `package.json`, commit and push, then:

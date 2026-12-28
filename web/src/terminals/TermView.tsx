@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type PointerEvent, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type PointerEvent, type ReactElement } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
@@ -6,7 +6,7 @@ import { core, type PtyReplayStatus, type TerminalColors } from '../client.ts';
 import { xtermTheme } from '../terminalColors.ts';
 import { matchTrackpadInPrograms, smoothScroll } from './smoothScroll.ts';
 import { installTerminalShortcuts } from './shortcuts.ts';
-import { droppedFilePastes } from './fileDrop.ts';
+import { droppedFilePastes, outgoingFiles } from './fileDrop.ts';
 import { TerminalSearch } from './TerminalSearch.tsx';
 import { registerTerminalDictationTarget } from './terminalDictation.ts';
 import { installProgramCopy, installTerminalSelectionCopy } from './terminalSelection.ts';
@@ -21,6 +21,9 @@ const replayMessage: Record<Exclude<PtyReplayStatus, 'live'>, string> = {
   unavailable: 'Terminal output did not reconnect.',
 };
 
+const SENDING = 'Sending to the Studio…';
+const NOT_SENT = 'Could not send the file to the Studio';
+
 function isEditable(element: Element | null): boolean {
   return element instanceof HTMLElement && (element.isContentEditable || element.matches('input, textarea, select'));
 }
@@ -30,6 +33,7 @@ export function TermView({ id, typeface, colors, focused, listUnavailable }: { i
   const term = useRef<Terminal | undefined>(undefined);
   const refit = useRef<() => void>(undefined);
   const [connection, setConnection] = useState<PtyReplayStatus>('detached');
+  const [transfer, setTransfer] = useState<typeof SENDING | typeof NOT_SENT>();
   useEffect(function mount() {
     if (!host.current) return undefined;
     const pane = host.current;
@@ -112,6 +116,11 @@ export function TermView({ id, typeface, colors, focused, listUnavailable }: { i
     void loadTerminalFont(typeface).then(apply);
     return function cancel(): void { canceled = true; };
   }, [id, typeface]);
+  useEffect(function clearFailure() {
+    if (transfer !== NOT_SENT) return undefined;
+    const timer = setTimeout(() => setTransfer(undefined), 4000);
+    return function cancel(): void { clearTimeout(timer); };
+  }, [transfer]);
   useEffect(function takeFocus() { if (focused) term.current?.focus(); }, [focused]);
   useEffect(function retheme() { if (term.current) term.current.options.theme = xtermTheme(colors); }, [colors]);
 
@@ -128,6 +137,31 @@ export function TermView({ id, typeface, colors, focused, listUnavailable }: { i
     event.dataTransfer.dropEffect = 'copy';
   }
 
+  // A pane connected to the Studio gets a copy of the files there; any other pane uses the files on this Mac.
+  async function giveFiles(terminal: Terminal, files: File[], elsewhere: () => void): Promise<void> {
+    const joy = window.joy;
+    if (!joy?.pathForDroppedFile || !joy.sendToStudio || !await joy.isOnStudio?.(id)) { elsewhere(); return; }
+    setTransfer(SENDING);
+    try {
+      const paths = await joy.sendToStudio(await outgoingFiles(files, joy.pathForDroppedFile)) ?? [];
+      setTransfer(undefined);
+      if (term.current === terminal) droppedFilePastes(paths).forEach((paste) => terminal.paste(paste));
+    } catch {
+      setTransfer(NOT_SENT);
+    }
+  }
+
+  function pasteFiles(event: ClipboardEvent<HTMLDivElement>): void {
+    const terminal = term.current;
+    const files = Array.from(event.clipboardData.files);
+    const text = event.clipboardData.getData('text/plain');
+    // Copied text can bring a picture of itself; a copied file brings its name as text.
+    if (!terminal || !files.length || (text && !files.some((file) => window.joy?.pathForDroppedFile?.(file)))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void giveFiles(terminal, files, () => terminal.paste(text));
+  }
+
   function dropFiles(event: DragEvent<HTMLDivElement>): void {
     if (!event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
@@ -135,16 +169,17 @@ export function TermView({ id, typeface, colors, focused, listUnavailable }: { i
     const terminal = term.current;
     const filePath = window.joy?.pathForDroppedFile;
     if (!terminal || !filePath) return;
-    const pastes = droppedFilePastes(Array.from(event.dataTransfer.files, (file) => filePath(file)));
-    if (!pastes.length) return;
+    const files = Array.from(event.dataTransfer.files);
+    const pastes = droppedFilePastes(files.map((file) => filePath(file)));
     terminal.focus();
-    pastes.forEach((paste) => terminal.paste(paste));
+    void giveFiles(terminal, files, () => pastes.forEach((paste) => terminal.paste(paste)));
   }
 
   const status = connection === 'detached' && listUnavailable ? 'unavailable' : connection;
   return <>
     <TerminalSearch terminal={term} focused={focused} />
-    <div className="term-host" ref={host} onPointerEnter={hoverTerminal} onPointerMove={hoverTerminal} onDragOver={dragFiles} onDrop={dropFiles} />
+    <div className="term-host" ref={host} onPointerEnter={hoverTerminal} onPointerMove={hoverTerminal} onDragOver={dragFiles} onDrop={dropFiles} onPasteCapture={pasteFiles} />
+    {status === 'live' && transfer && <div className="term-reconnect"><span role="status">{transfer}</span></div>}
     {status !== 'live' && (
       <div className="term-reconnect" data-pending={status !== 'unavailable' ? '' : undefined}>
         <span role="status">{replayMessage[status]}</span>

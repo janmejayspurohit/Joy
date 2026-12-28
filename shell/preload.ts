@@ -5,6 +5,7 @@ import type { AwakeDuration } from '../web/src/awake.ts';
 import type { Microphones, Permission, Permissions } from '../web/src/permissions.ts';
 import type { UpdateState } from '../web/src/updates.ts';
 import type { Conditions } from '../web/src/weather/conditions.ts';
+import type { OutgoingFile } from '../web/src/terminals/fileDrop.ts';
 import type { TerminalMetrics } from '../web/src/terminals/terminalMetrics.ts';
 import { isJoyPage } from './desktopPolicy.ts';
 
@@ -23,6 +24,8 @@ const joy = {
   port: Number(arg('joy-port')),
   token: arg('joy-token'),
   pathForDroppedFile: function pathForDroppedFile(file: File): string { return webUtils.getPathForFile(file); },
+  isOnStudio: function isOnStudio(terminal: string): Promise<boolean | undefined> { return ipcRenderer.invoke('on-studio', terminal); },
+  sendToStudio: function sendToStudio(files: OutgoingFile[]): Promise<string[] | undefined> { return ipcRenderer.invoke('send-to-studio', files); },
   conditions: function conditions(): Promise<Conditions | undefined> { return ipcRenderer.invoke('weather-conditions'); },
   onConditions: function onConditions(fn: (conditions: Conditions) => void): () => void { return listen('weather-conditions', fn); },
   setCity: function setCity(city: City | null): void { ipcRenderer.send('weather-city', city); },

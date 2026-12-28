@@ -1,6 +1,7 @@
 import type { AppIcon, City } from '../../core/settings.ts';
 import type { AwakeDuration, AwakeState } from './awake.ts';
 import type { Microphones, Permission, Permissions } from './permissions.ts';
+import type { OutgoingFile } from './terminals/fileDrop.ts';
 import type { TerminalMetrics } from './terminals/terminalMetrics.ts';
 import type { EarLine } from './voice/dictation.ts';
 import type { SpaceShortcut, SpaceShortcutState } from './voice/spaceKeys.ts';
@@ -13,6 +14,8 @@ declare global {
       port: number;
       token: string;
       pathForDroppedFile?: (file: File) => string;
+      isOnStudio?: (terminal: string) => Promise<boolean | undefined>;
+      sendToStudio?: (files: OutgoingFile[]) => Promise<string[] | undefined>;
       conditions?: () => Promise<Conditions | undefined>;
       onConditions?: (fn: (conditions: Conditions) => void) => () => void;
       setCity?: (city: City | null) => void;
