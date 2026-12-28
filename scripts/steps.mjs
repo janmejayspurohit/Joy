@@ -1,7 +1,15 @@
 // Shows a script's work as a short list that changes in place. A failed step prints its full message.
+import { stripVTControlCharacters } from 'node:util';
+
 const WIDTH = 46;
+const LIST = 38;
+const NAME = 12;
+const TIME = 7;
+const NARROWEST = 2 + NAME + TIME + 1;
 const SPINNER = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
-const live = process.stdout.isTTY && process.stdout.columns > WIDTH;
+const live = process.stdout.isTTY && process.stdout.columns >= NARROWEST;
+// A full line would wrap, so the last column stays free. A pane can change its width while a step runs.
+const room = (most) => (live ? Math.max(0, Math.min(most, process.stdout.columns - 1)) : most);
 
 const paint = (code) => (text) => (live ? `\x1b[${code}m${text}\x1b[0m` : text);
 const orange = paint('38;2;255;122;26');
@@ -32,13 +40,15 @@ function mark({ state }) {
 
 function row(step) {
   if (step.state === 'waiting') return `${mark(step)} ${dim(step.name)}`;
-  return `${mark(step)} ${step.name.padEnd(12)}${dim(step.detail.padEnd(17) + seconds(step.from, step.to).padStart(7))}`;
+  const detail = Math.max(0, room(LIST) - 2 - NAME - TIME);
+  return `${mark(step)} ${step.name.padEnd(NAME)}${dim(step.detail.slice(0, detail).padEnd(detail) + seconds(step.from, step.to).padStart(TIME))}`;
 }
 
 function bar(steps) {
-  const filled = Math.round(WIDTH * steps.reduce((sum, { share }) => sum + share, 0) / steps.length);
+  const width = room(WIDTH);
+  const filled = Math.round(width * steps.reduce((sum, { share }) => sum + share, 0) / steps.length);
   const color = steps.some(({ state }) => state === 'failed') ? red : orange;
-  return color('━'.repeat(filled)) + faint('━'.repeat(WIDTH - filled));
+  return color('━'.repeat(filled)) + faint('━'.repeat(width - filled));
 }
 
 function explain(error, step, consequence) {
@@ -57,12 +67,14 @@ export async function showSteps(title, names, work, { ifFailed = () => '' } = {}
   const started = performance.now();
   const warnings = [];
   const warn = console.warn;
-  let drawn = 0;
+  let drawn = [];
 
   function draw() {
     const lines = [bold(orange(title)), '', ...steps.map(row), '', bar(steps)];
-    process.stdout.write(`${drawn ? `\x1b[${drawn}A` : ''}${lines.map((line) => `${line}\x1b[K\n`).join('')}`);
-    drawn = lines.length;
+    // In a pane that became narrower, a line drawn before can take several rows.
+    const rows = drawn.reduce((sum, length) => sum + Math.max(1, Math.ceil(length / process.stdout.columns)), 0);
+    process.stdout.write(`${rows ? `\x1b[${rows}A\x1b[J` : ''}${lines.map((line) => `${line}\n`).join('')}`);
+    drawn = lines.map((line) => stripVTControlCharacters(line).length);
   }
 
   async function run(name, task) {
