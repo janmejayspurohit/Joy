@@ -1,7 +1,7 @@
-import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, shell, ipcMain, powerMonitor, safeStorage, session, systemPreferences, Tray, type MessageBoxOptions } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, shell, ipcMain, powerMonitor, session, systemPreferences, Tray, type MessageBoxOptions } from 'electron';
 import { Console } from 'node:console';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { Stayup } from './stayup.ts';
@@ -65,13 +65,13 @@ if (!app.requestSingleInstanceLock()) {
 globalThis.console = new Console(new RotatingLog(join(LOG_DIR, 'joy.log')));
 const services = new Services(APP_DIR);
 
-const UPDATE_KEY = join(JOY_HOME, 'update-key');
 const updates = app.isPackaged ? new Updates({
   version: app.getVersion(), bundle: resolve(APP_DIR, '../../..'), folder: join(JOY_HOME, 'update'),
-  readKey: () => readFile(UPDATE_KEY).then((saved) => safeStorage.decryptString(saved), () => undefined),
   publish: (state) => win?.webContents.send('update-state', state),
   restart: restartWindow,
 }) : undefined;
+// Joy 0.2.0 and 0.2.1 could save a GitHub key here, from when the releases were private.
+void rm(join(JOY_HOME, 'update-key'), { force: true });
 
 function readCommand(argv: string[]): string | undefined {
   return argv.map((arg) => COMMAND.exec(arg)?.[1]).find(Boolean);
@@ -549,10 +549,6 @@ ipcMain.handle('update-state', function updateState(event): UpdateState | undefi
 });
 ipcMain.on('update-now', function onUpdate(event): void {
   if (!quitting && fromWindow(event)) void updates?.updateNow();
-});
-ipcMain.on('update-key', function onUpdateKey(event, key: unknown): void {
-  if (quitting || !fromWindow(event) || typeof key !== 'string') return;
-  void writeFile(UPDATE_KEY, safeStorage.encryptString(key), { mode: 0o600 }).then(() => updates?.updateNow());
 });
 
 // Nobody is typing behind a locked screen.

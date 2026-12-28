@@ -36,7 +36,6 @@ declare global {
       onState: (fn: (state: UpdateState) => void) => () => void;
       onOpen: (fn: () => void) => () => void;
       update: () => void;
-      setKey: (key: string) => void;
     };
     joyAwake?: {
       state: () => Promise<AwakeState>;

@@ -12,8 +12,6 @@ Open `Joy.dmg` and drag Joy to Applications. Joy is signed with a personal certi
 
 Joy looks for a newer release on GitHub at most twice a day and downloads it. It installs when the screen locks or you quit Joy, or at once from Joy → Check for Updates…. Terminals keep running. An update must carry the same signature as the Joy it replaces.
 
-This repository is private, so each Mac needs a key once: Settings → Updates asks for a fine-grained GitHub token for this repository, with Contents set to read-only.
-
 ## Previews over SSH
 
 In a Joy terminal, `ssh studio` also carries previews: what a chat there opens with `joy-preview` shows in the Joy you connected from, and your answer goes back to that chat. No other host gets this. Both Macs need Joy 0.2.0 or later.

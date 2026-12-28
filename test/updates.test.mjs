@@ -38,7 +38,7 @@ async function makeImage(version, identifier) {
 }
 
 // An installed 1.0.0, and a GitHub that offers what it is given.
-async function installed(t, { tag = 'v1.1.0', image = 'good', requirement = JOY, key, status = 200 } = {}) {
+async function installed(t, { tag = 'v1.1.0', image = 'good', requirement = JOY, status = 200 } = {}) {
   const home = await mkdtemp('/tmp/joy-updates-test-');
   t.after(() => rm(home, { recursive: true, force: true }));
   const bundle = join(home, 'Joy.app');
@@ -47,7 +47,7 @@ async function installed(t, { tag = 'v1.1.0', image = 'good', requirement = JOY,
   const [asked, states, restarts] = [[], [], []];
   const updates = new Updates({
     version: '1.0.0', bundle, folder: join(home, 'update'), requirement,
-    readKey: async () => key, publish: state => states.push(state), restart: async () => { restarts.push(await versionOf(bundle)); },
+    publish: state => states.push(state), restart: async () => { restarts.push(await versionOf(bundle)); },
     async fetch(url, { headers }) {
       asked.push([url.replace(API, ''), headers.Authorization]);
       if (status !== 200) return new Response('', { status });
@@ -63,9 +63,9 @@ test('versions compare by number', () => {
 });
 
 test('Check for Updates downloads the newer Joy, puts it in place and restarts', async t => {
-  const { updates, bundle, asked, states, restarts } = await installed(t, { key: 'secret' });
+  const { updates, bundle, asked, states, restarts } = await installed(t);
   await updates.updateNow();
-  assert.deepEqual(asked, [['/latest', 'Bearer secret'], ['/assets/7', 'Bearer secret']]);
+  assert.deepEqual(asked, [['/latest', undefined], ['/assets/7', undefined]]);
   assert.deepEqual([...new Set(states.map(({ status }) => status))], ['checking', 'downloading', 'ready', 'installing']);
   assert.deepEqual([restarts, await versionOf(bundle)], [['1.1.0'], '1.1.0']);
   execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', bundle]);
@@ -80,9 +80,9 @@ test('by itself Joy only gets it ready, and asks GitHub at most twice a day', as
   assert.deepEqual(restarts, ['1.1.0']);
 });
 
-test('nothing changes when there is nothing newer, no key, another signer or another version inside', async t => {
+test('nothing changes when there is nothing newer, no answer, another signer or another version inside', async t => {
   const cases = [
-    [{ tag: 'v1.0.0' }, 'latest', undefined], [{ status: 404 }, 'key', undefined], [{ status: 401, key: 'old' }, 'key', /did not accept/],
+    [{ tag: 'v1.0.0' }, 'latest', undefined], [{ status: 404 }, 'failed', /404/],
     [{ status: 500 }, 'failed', /500/], [{ image: 'stranger' }, 'failed', /not signed by the same person/],
     [{ requirement: null }, 'failed', /not signed by the same person/], [{ image: 'mislabelled' }, 'failed', /says it is 9\.0\.0/],
   ];

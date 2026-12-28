@@ -15,14 +15,11 @@ type Options = {
   version: string;
   bundle: string;
   folder: string;
-  readKey: () => Promise<string | undefined>;
   publish: (state: UpdateState) => void;
   restart: () => Promise<void>;
   requirement?: string;
   fetch?: typeof fetch;
 };
-
-class KeyNeeded extends Error {}
 
 export function isNewer(next: string, current: string): boolean {
   const [a, b] = [next, current].map((version) => version.split('.').map(Number));
@@ -108,10 +105,8 @@ export class Updates {
   }
 
   async #get(url: string, accept: string): Promise<Response> {
-    const key = await this.#options.readKey();
-    const response = await (this.#options.fetch ?? fetch)(url, { headers: { Accept: accept, ...(key ? { Authorization: `Bearer ${key}` } : {}) } });
+    const response = await (this.#options.fetch ?? fetch)(url, { headers: { Accept: accept } });
     if (response.ok) return response;
-    if ([401, 403, 404].includes(response.status)) throw new KeyNeeded(key ? 'GitHub did not accept the key.' : undefined);
     throw new Error(`GitHub answered ${response.status}.`);
   }
 
@@ -149,8 +144,8 @@ export class Updates {
 
   #fail(error: unknown): void {
     const { message } = error as Error;
-    if (!(error instanceof KeyNeeded)) console.warn('Joy could not update:', message);
-    this.#set({ status: error instanceof KeyNeeded ? 'key' : 'failed', problem: message || undefined });
+    console.warn('Joy could not update:', message);
+    this.#set({ status: 'failed', problem: message });
   }
 
   #set(state: Omit<UpdateState, 'version'>): void {

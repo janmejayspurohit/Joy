@@ -247,10 +247,6 @@ select { appearance: none; min-height: 36px; padding: 0 34px 0 10px; border-radi
 .permission button { flex: none; }
 .updates { justify-items: start; }
 .updates > p { margin: 0; }
-.update-key { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; inline-size: 100%; }
-.update-key > label { display: grid; gap: 4px; }
-.update-key input { min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid var(--grid); border-radius: var(--r-sm); background: var(--surface); }
-.update-key > p { grid-column: 1 / -1; margin: 0; }
 .microphone-picker, .city-picker { position: relative; display: flex; align-items: center; gap: 12px; padding-bottom: 12px; }
 .microphone-picker select { flex: 1; min-width: 0; }
 .city-picker input { flex: 1; min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid var(--grid); border-radius: var(--r-sm); background: var(--surface); }

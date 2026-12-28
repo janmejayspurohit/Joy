@@ -60,7 +60,6 @@ const updates = {
   onState: function onState(fn: (state: UpdateState) => void): () => void { return listen('update-state', fn); },
   onOpen: function onOpen(fn: () => void): () => void { return listen('update-open', fn); },
   update: function update(): void { ipcRenderer.send('update-now'); },
-  setKey: function setKey(key: string): void { ipcRenderer.send('update-key', key); },
 };
 
 const ear = {
