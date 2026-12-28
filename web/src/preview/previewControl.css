@@ -1,13 +1,9 @@
 .preview-control {
+  --icon-button-width: min(30px, 100%);
   position: relative;
   flex: none;
-  align-self: flex-start;
-  -webkit-app-region: no-drag;
-}
-
-.sidebar:not([data-open]) .preview-control {
   align-self: center;
-  --icon-button-width: min(30px, 100%);
+  -webkit-app-region: no-drag;
 }
 
 .preview-control:focus-visible {
@@ -28,11 +24,20 @@
   color: var(--plane);
   font: 700 9px/1 var(--mono);
 }
-.preview-control-count[data-on-its-way] { background: var(--wait); }
-.preview-control-count:empty { min-inline-size: 10px; min-block-size: 10px; padding: 0; }
 
-.app-utility .preview-control-count {
-  position: static;
-  margin-inline-start: auto;
-  padding-inline: 4px;
+.preview-control-arrow {
+  position: absolute;
+  inset: -5px -5px auto auto;
+  inline-size: 15px;
+  block-size: 15px;
+  color: #ff8a1f;
+  filter: drop-shadow(0 0 2.5px var(--plane)) drop-shadow(0 0 3px rgb(255 122 0 / 53%));
+  animation: preview-answer-leaves 1.6s infinite ease-in-out;
 }
+.preview-control-count + .preview-control-arrow { inset-inline: -5px auto; }
+
+@keyframes preview-answer-leaves {
+  0%, 100% { transform: translateY(1.2px); }
+  50% { transform: translateY(-1.8px); }
+}
+@media (prefers-reduced-motion: reduce) { .preview-control-arrow { animation: none; } }

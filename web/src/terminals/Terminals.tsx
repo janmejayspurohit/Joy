@@ -13,9 +13,9 @@ import './panes.css';
 const arrowKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 const TERMINAL_ZOOM_KEY = 'joy.terminalZoom';
 
-type Props = { ptys: PtyInfo[]; typeface: Typeface; colors: TerminalColors; cwd: string; full: boolean; toggleFull: () => void; workspaceReady: boolean; restoring: boolean; isRestoringTerminal: (id: string) => boolean; listReady: boolean; listUnavailable: boolean };
+type Props = { ptys: PtyInfo[]; typeface: Typeface; colors: TerminalColors; cwd: string; workspaceReady: boolean; restoring: boolean; isRestoringTerminal: (id: string) => boolean; listReady: boolean; listUnavailable: boolean };
 
-export function Terminals({ ptys, typeface, colors, cwd, full, toggleFull, workspaceReady, restoring, isRestoringTerminal, listReady, listUnavailable }: Props): ReactElement {
+export function Terminals({ ptys, typeface, colors, cwd, workspaceReady, restoring, isRestoringTerminal, listReady, listUnavailable }: Props): ReactElement {
   const wanted = useSyncExternalStore(subscribeFocus, getFocusedTerminal);
   const [savedTabs, setSavedTabs] = useState(() => readTerminalTabs(localStorage));
   const [zoomed, setZoomed] = useState(() => localStorage.getItem(TERMINAL_ZOOM_KEY) ?? undefined);
@@ -166,7 +166,6 @@ export function Terminals({ ptys, typeface, colors, cwd, full, toggleFull, works
         <button type="button" className="term-new" title="Split right (⌘D)" disabled={!ptys.length} onClick={() => splitTerminal('row', ptys, cwd)}>Split right</button>
         <button type="button" className="term-new" title="Split down (⇧⌘D)" disabled={!ptys.length} onClick={() => splitTerminal('column', ptys, cwd)}>Split down</button>
         {split && <button type="button" className="term-new" title="Zoom pane (⌥⌘↩)" aria-pressed={zoom} onClick={toggleZoom}>{zoom ? 'Restore splits' : 'Zoom pane'}</button>}
-        <button type="button" className="term-new" title="Full screen (⇧⌘↩)" aria-pressed={full} onClick={toggleFull}>{full ? 'Restore' : 'Full screen'}</button>
       </div>}
       <div className="term-panes" ref={paneArea}>
         {(!workspaceReady || !rects.length) && (

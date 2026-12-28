@@ -16,6 +16,8 @@
   -webkit-app-region: no-drag;
 }
 .preview-history::backdrop { background: rgb(0 0 0 / 45%); }
+/* It waits, unseen, behind a preview opened from it. */
+body:has(.visual-preview[open]) .preview-history { visibility: hidden; }
 .preview-history > div { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; block-size: 100%; padding: 10px; }
 .preview-history[data-empty] { inline-size: 340px; block-size: fit-content; }
 .preview-history[data-empty] > div { padding: 14px; }

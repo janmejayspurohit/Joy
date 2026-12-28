@@ -21,8 +21,6 @@ import { afterDictation } from './voice/afterDictation.ts';
 import { useConditions } from './weather/WeatherBar.tsx';
 
 const TERMINAL_RESTORE_SETTLE_MS = 3000;
-const SIDEBAR_KEY = 'joy.side';
-const HISTORY = 'history';
 const UpdateProgress = lazy(() => import('./updating/UpdateProgress.tsx').then(({ UpdateProgress }) => ({ default: UpdateProgress })));
 const WhatsNew = lazy(() => import('./updating/WhatsNew.tsx').then(({ WhatsNew }) => ({ default: WhatsNew })));
 const PreviewGallery = lazy(() => import('./preview/PreviewGallery.tsx').then(({ PreviewGallery }) => ({ default: PreviewGallery })));
@@ -38,15 +36,16 @@ function preventFileNavigation(event: DragEvent): void {
 
 export function App(): ReactElement {
   const snap = useCore();
+  const [previewListOpen, setPreviewListOpen] = useState(false);
   const [previewTarget, setPreviewTarget] = useState<string>();
   const [planTarget, setPlanTarget] = useState<string>();
+  const planFromList = useRef<string>(undefined);
   const previewDrafts = useRef(new Map<string, PreviewDraft>());
   const planReviews = useRef(new Map<string, PlanReview>());
   const handledPreviewNotice = useRef<string>(undefined);
   const [SettingsDialog, setSettingsDialog] = useState<typeof import('./settings/Settings.tsx').Settings>();
   const [settingsTab, setSettingsTab] = useState<SettingsTab>();
   const showSettings = Boolean(SettingsDialog);
-  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem(SIDEBAR_KEY) === 'open');
   const [nativeFull, setNativeFull] = useState(false);
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [restoringWorkspace, setRestoringWorkspace] = useState(false);
@@ -69,10 +68,13 @@ export function App(): ReactElement {
       handledPreviewNotice.current = notice;
       const opened = snap.previews.find(({ files }) => files[0].id === notice);
       if (!opened) return;
-      const setTarget = isPlan(opened.files) ? setPlanTarget : setPreviewTarget;
-      setTarget((current) => current === HISTORY || snap.previews.some(({ id }) => id === current) ? current : opened.id);
+      const plan = isPlan(opened.files);
+      // The list already shows it as new.
+      if (previewListOpen && !plan) return;
+      const setTarget = plan ? setPlanTarget : setPreviewTarget;
+      setTarget((current) => snap.previews.some(({ id }) => id === current) ? current : opened.id);
     });
-  }, [snap.previewNotice, snap.previews]);
+  }, [snap.previewNotice, snap.previews, previewListOpen]);
   useEffect(function prunePreviewDrafts() {
     [previewDrafts.current, planReviews.current].forEach((drafts) => {
       [...drafts.keys()].filter((id) => !snap.previews.some((preview) => preview.id === id)).forEach((id) => drafts.delete(id));
@@ -101,7 +103,6 @@ export function App(): ReactElement {
   const recordingsFolder = s?.recordingsFolder;
   useEffect(function recordInto() { if (recordingsFolder !== undefined) window.joyEar?.setRecordingsFolder?.(recordingsFolder); }, [recordingsFolder]);
   useEffect(function showIcon() { if (icon) window.joy?.setIcon?.(icon); }, [icon]);
-  useEffect(function rememberSidebar() { localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? 'open' : 'collapsed'); }, [sidebarOpen]);
 
   const finishRestore = useCallback(function finishRestore(): void {
     const wanted = restoreFocus.current;
@@ -211,13 +212,10 @@ export function App(): ReactElement {
     function onKey(e: KeyboardEvent): void {
       if (e.defaultPrevented || e.isComposing || !e.metaKey || e.ctrlKey || e.altKey || showSettings) return;
       const key = e.key.toLowerCase();
-      const sidebarKey = key === 'enter' && e.shiftKey;
-      if (!sidebarKey && key !== 'e' && key !== 'd') return;
+      if (key !== 'e' && key !== 'd') return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.repeat) return;
-      if (sidebarKey) setSidebarOpen((open) => !open);
-      else if (snap.connected) splitTerminal(e.shiftKey ? 'column' : 'row', snap.ptys, cwd);
+      if (!e.repeat && snap.connected) splitTerminal(e.shiftKey ? 'column' : 'row', snap.ptys, cwd);
     }
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -239,8 +237,6 @@ export function App(): ReactElement {
   const showsUpdate = update?.asked && ['downloading', 'ready', 'installing'].includes(update.status);
   useEffect(() => window.joyUpdates?.onOpen(() => void openSettings('updates')), []);
 
-  function toggleSidebar(): void { setSidebarOpen(!sidebarOpen); }
-
   const nativeWindow = Boolean(window.joy) && !nativeFull;
   const visiblePreview = snap.previews.find(preview => preview.id === previewTarget);
   const visiblePlan = snap.previews.find(({ id }) => id === planTarget);
@@ -248,7 +244,7 @@ export function App(): ReactElement {
   const unseenPreview = looking && !looking.seen ? looking.files[0].id : undefined;
   const lookingAt = looking?.id;
   useEffect(function markSeen() { if (unseenPreview) core.send({ t: 'preview.seen', id: lookingAt }); }, [unseenPreview, lookingAt]);
-  const free = workspaceReady && !looking && previewTarget !== HISTORY && !showSettings && !showsUpdate;
+  const free = workspaceReady && !looking && !previewListOpen && !showSettings && !showsUpdate;
   useEffect(function showNewsOnce() {
     if (!free || !s || !version || s.seenVersion === version) return undefined;
     return afterDictation(function show() {
@@ -257,38 +253,47 @@ export function App(): ReactElement {
       core.send({ t: 'settings.update', patch: { seenVersion: version } });
     });
   }, [free, s, version]);
-  const panes = previewTarget || visiblePlan ? readPanes(snap.ptys, snap.home) : undefined;
+  const panes = previewListOpen || visiblePreview || visiblePlan ? readPanes(snap.ptys, snap.home) : undefined;
 
   function askingPane(preview: PreviewGalleryData): string | undefined {
     const pane = preview.terminal ? panes?.names.get(preview.terminal) : undefined;
     return pane && `${snap.ptys.length > 1 ? `Pane ${pane.number}` : 'this chat'} · ${pane.folder}`;
   }
 
-  function openPreview(id: string): void {
+  function openFromList(id: string): void {
     const plan = snap.previews.some((preview) => preview.id === id && isPlan(preview.files));
-    setPreviewTarget(plan ? undefined : id);
-    if (plan) setPlanTarget(id);
+    if (!plan) { setPreviewTarget(id); return; }
+    // A plan sits beside the chat, so the list makes room until the plan closes.
+    planFromList.current = id;
+    setPlanTarget(id);
+    setPreviewListOpen(false);
+  }
+
+  function closePlan(): void {
+    setPlanTarget(undefined);
+    if (planFromList.current === planTarget) setPreviewListOpen(true);
+    planFromList.current = undefined;
   }
 
   return (
     <div className="app" data-native-window={nativeWindow ? '' : undefined} onDragOver={preventFileNavigation} onDrop={preventFileNavigation}>
       {nativeWindow && <div className="window-grip" aria-hidden="true" />}
       {snap.lastError && <div className="banner" role="alert">{snap.lastError}<button type="button" className="tiny" onClick={() => core.clearError()}>Dismiss</button></div>}
-      <main className="main" data-sidebar-open={sidebarOpen ? '' : undefined}>
-        <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} full={!sidebarOpen} toggleFull={toggleSidebar} />
-        <Sidebar open={sidebarOpen} toggle={toggleSidebar} connected={snap.connected} conditions={conditions}
-          freshPreviews={snap.previews.filter(({ seen }) => !seen).length} answerOnItsWay={snap.previews.some(({ onItsWay }) => onItsWay)} openPreviews={() => setPreviewTarget(HISTORY)}
+      <main className="main">
+        <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} />
+        <Sidebar connected={snap.connected} conditions={conditions}
+          freshPreviews={snap.previews.filter(({ seen }) => !seen).length} answerOnItsWay={snap.previews.some(({ onItsWay }) => onItsWay)} openPreviews={() => setPreviewListOpen(true)}
           settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} />
         {visiblePlan && <Suspense fallback={null}>
           <PlanPanel key={visiblePlan.id} plan={visiblePlan} from={askingPane(visiblePlan) ?? 'this chat'} reviews={planReviews.current} mediaUrl={previewMediaUrl}
-            onSubmit={(fileIds, feedback) => core.confirmPreview(visiblePlan.id, { fileIds, feedback, images: [], comments: [] })} onClose={() => setPlanTarget(undefined)} />
+            onSubmit={(fileIds, feedback) => core.confirmPreview(visiblePlan.id, { fileIds, feedback, images: [], comments: [] })} onClose={closePlan} />
         </Suspense>}
       </main>
       {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} initialTab={settingsTab} showNews={() => version && setNews({ version, releases: unseenReleases(version, null) })} onClose={() => setSettingsDialog(undefined)} />}
       {showsUpdate && s && <Suspense fallback={null}><UpdateProgress state={update} icon={s.icon} /></Suspense>}
       {news && s && <Suspense fallback={null}><WhatsNew news={news} icon={s.icon} onClose={() => setNews(undefined)} /></Suspense>}
-      {previewTarget === HISTORY && panes && (
-        <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={openPreview} onClose={() => setPreviewTarget(undefined)} />
+      {previewListOpen && panes && (
+        <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={openFromList} onClose={() => setPreviewListOpen(false)} />
       )}
       {visiblePreview && <Suspense fallback={null}>
         <PreviewGallery preview={visiblePreview} from={askingPane(visiblePreview)} mediaUrl={previewMediaUrl} initialDraft={previewDrafts.current.get(visiblePreview.id)}

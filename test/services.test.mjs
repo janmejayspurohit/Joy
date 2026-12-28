@@ -175,6 +175,10 @@ scenario(async () => {
   await start(right, 'right');
   await until(async () => (await texts('.preview-control-count'))[0] === '1');
   await click('.visual-preview .preview-close');
+  // One the chat opened goes back to the terminals. One opened from the list goes back to the list.
+  const listShows = () => page("(() => { const list = document.querySelector('.preview-history'); return Boolean(list) && getComputedStyle(list).visibility; })()");
+  await until(async () => !(await texts('.visual-preview')).length);
+  result.list = [await listShows()];
   await click('.preview-control');
   await until(async () => (await texts('.preview-card')).length === 2);
   result.panes = await page("[...document.querySelectorAll('.preview-panes > section')].map((e) => [e.style.left, e.querySelector('h3').textContent.split(' · ')[0], e.querySelector('.preview-card-name').textContent, e.querySelector('.preview-card-status').textContent])");
@@ -183,28 +187,29 @@ scenario(async () => {
   const answer = async (choice, words) => {
     await click('.preview-panes > section:first-child .preview-card');
     await click('.visual-preview-option:nth-child(' + choice + ') input');
+    result.list.push(await listShows());
     await page("document.querySelector('.visual-preview [contenteditable]').focus()");
     if (words) await webContents.insertText(words);
     await click('.visual-preview .send:not(:disabled)');
     await until(async () => !(await texts('.visual-preview')).length);
+    result.list.push(await listShows());
   };
   await answer(1);
   await until(async () => heard('left').length === 1);
-  await click('.preview-control');
   result.ticked = await page("document.querySelectorAll('.visual-preview input:checked').length");
   await answer(2, 'Make it bigger.');
   await until(async () => heard('left').length === 2);
   result.heard = [heard('left').map((line) => line.replace(/preview [0-9a-f]{8}/, 'preview ID')), heard('right').filter(Boolean)];
 
-  await click('.preview-control');
   await click('.preview-panes > section:first-child .preview-card');
   result.answered = [await until(async () => { const past = await texts('.past-answers p'); return past.length && past; }), await texts('.visual-preview-option:has(.visual-preview-picked) .visual-preview-choice-name')];
   result.blank = await page("!document.querySelector('.visual-preview input:checked') && !document.querySelector('.visual-preview [contenteditable]').textContent");
   await click('.visual-preview .preview-close');
+  await until(async () => !(await texts('.visual-preview')).length);
+  result.list.push(await listShows());
 
   const size = () => page("(() => { const { width, height } = document.querySelector('.preview-history').getBoundingClientRect(); return [width / innerWidth, height / innerHeight].map((share) => Math.round(share * 100)); })()");
   await terminals({ op: 'close', id: right });
-  await click('.preview-control');
   await until(async () => (await texts('.preview-panes > section')).length === 1);
   result.left = await texts('.preview-card-name');
   result.size = await size();
@@ -289,10 +294,12 @@ scenario(async () => {
   await click('.preview-control');
   await until(async () => (await texts('.preview-card')).length === 1);
   await click('.preview-card');
+  result.listMakesRoom = await until(async () => !(await texts('.preview-history')).length);
   result.kept = await until(async () => { const kept = await page("[...document.querySelectorAll('.plan .comment-pin')].map((pin) => pin.title)"); return kept.length && kept; });
   await click('.plan-actions > button:not(.primary):not(:disabled)');
   result.approved = await message(3);
   await until(async () => !(await texts('.plan')).length);
+  result.backInList = await until(async () => (await texts('.preview-card')).length === 1);
   services.stop({ keepTerminals: false });
   await wait(300);
 });
@@ -514,6 +521,7 @@ test('previews from two panes stay with their chats, and every answer reaches th
     scrolls: 0, ticked: 0,
     heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg. Make it bigger.'], []],
     answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true,
+    list: [false, 'hidden', 'visible', 'hidden', 'visible', 'visible'],
     left: ['left-1.svg and 1 more'],
     size: [70, 70], emptyIsSmall: true,
   }, errors);
@@ -532,7 +540,7 @@ test('a plan opens beside its chat, takes comments, shows the next version in pl
     first: 'My comments on your plan (Joy preview ID): On “20 sentences”: Make it 30. On “Then pick the best one.”: By when? Keep it short.',
     changed: ['Record 30 sentences'], stays: true,
     second: 'My comments on your plan (Joy preview ID): On “Record 30 sentences”, instead of “Make it 30.”: Make it 30. Or 40.',
-    kept: ['Make it 30. Or 40.', 'By when?'],
+    kept: ['Make it 30. Or 40.', 'By when?'], listMakesRoom: true, backInList: true,
     approved: 'I approve your plan (Joy preview ID). Go ahead.',
   }, errors);
 });

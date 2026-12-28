@@ -2,13 +2,13 @@ import type { ReactElement } from 'react';
 import { PictureIcon } from '../icons.tsx';
 import './previewControl.css';
 
-export function PreviewControl({ fresh, onItsWay, onClick, expanded = false }: { fresh: number; onItsWay: boolean; onClick: () => void; expanded?: boolean }): ReactElement {
+export function PreviewControl({ fresh, onItsWay, onClick }: { fresh: number; onItsWay: boolean; onClick: () => void }): ReactElement {
   const label = ['Previews', fresh > 0 && `${fresh} new`, onItsWay && 'an answer on its way'].filter(Boolean).join(', ');
   return (
-    <button type="button" className={`icon preview-control${expanded ? ' app-utility' : ''}`} title={label} aria-haspopup="dialog" onClick={onClick}>
+    <button type="button" className="icon preview-control" title={label} aria-haspopup="dialog" onClick={onClick}>
       <PictureIcon />
-      {expanded && <span className="app-utility-label" aria-hidden="true">Previews</span>}
-      {(fresh > 0 || onItsWay) && <span className="preview-control-count" data-on-its-way={onItsWay ? '' : undefined} aria-hidden="true">{fresh || ''}</span>}
+      {fresh > 0 && <span className="preview-control-count" aria-hidden="true">{fresh}</span>}
+      {onItsWay && <svg className="preview-control-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21V5M5 11.5l7-7 7 7" /></svg>}
       <span className="sr-only">{label}</span>
     </button>
   );

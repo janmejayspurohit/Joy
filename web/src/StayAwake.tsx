@@ -82,8 +82,8 @@ export function StayAwake({ openPermissions }: { openPermissions: () => void }):
         if (e.key !== 'Escape') return;
         (document.activeElement as HTMLElement | null)?.blur();
       }}>
-      <button type="button" className="app-utility icon" aria-pressed={on} title={on ? undefined : idle} onClick={toggle}>
-        <CoffeeIcon /><span className="app-utility-label">Stay awake</span>
+      <button type="button" className="icon" aria-pressed={on} title={on ? undefined : idle} onClick={toggle}>
+        <CoffeeIcon /><span className="sr-only">Stay awake</span>
       </button>
       {on && (
         <div className="stayup-menu">

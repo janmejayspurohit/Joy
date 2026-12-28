@@ -39,7 +39,7 @@ function useMinute(): number {
   return minute;
 }
 
-export function WeatherBar({ conditions, expanded = false }: { conditions: Conditions | undefined; expanded?: boolean }): ReactElement | null {
+export function WeatherBar({ conditions }: { conditions: Conditions | undefined }): ReactElement | null {
   const minute = useMinute();
   const weather = conditions?.weather;
   if (!conditions || !weather) return null;
@@ -50,8 +50,8 @@ export function WeatherBar({ conditions, expanded = false }: { conditions: Condi
   const summary = weather.summary.trim();
   const hasSummary = summary.length > 0 && summary.toLowerCase() !== 'unknown';
   return (
-    <div className="weather-bar" data-expanded={expanded ? '' : undefined} data-sky={scene.kind} data-night={scene.night}>
-      <span className={expanded && hasSummary ? 'weather-summary' : 'sr-only'}>{hasSummary ? summary : 'Weather conditions unavailable'}</span>
+    <div className="weather-bar" data-sky={scene.kind} data-night={scene.night}>
+      <span className="sr-only">{hasSummary ? summary : 'Weather conditions unavailable'}</span>
       <WeatherIcon kind={kind} night={scene.night} />
     </div>
   );

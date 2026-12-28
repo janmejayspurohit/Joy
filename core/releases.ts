@@ -7,6 +7,9 @@ export const RELEASES: Release[] = [
     { title: 'Updates worth watching', text: 'The Sharingan or the Rasengan, whichever is your app icon.', art: 'icons' },
     { title: 'Three quick spaces, fixed', text: 'Dictation keeps listening and no longer hangs.', art: 'spaces' },
     { title: 'No GitHub key', text: 'Joy updates without asking you for one.', art: 'key' },
+    { title: 'Back to your previews', text: 'Close a preview you opened from the list, and the list is there again.' },
+    { title: 'An orange arrow', text: 'It rises from the previews button while your answer is on its way.' },
+    { title: 'Only the narrow sidebar', text: 'The wide one and its button are gone, so your terminals keep the room.' },
   ] },
   { version: '0.2.1', notes: [
     { title: 'Clear it all', text: 'Hold ⌘⌫ to keep clearing lines, or press ⌘⇧⌫ to clear everything you typed.' },
