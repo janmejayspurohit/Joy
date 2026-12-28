@@ -181,7 +181,7 @@ function showMain(): void {
 }
 
 type EarLineSink = (line: Record<string, unknown>) => void;
-type EarSession = { id: string; send: EarLineSink; process: ChildProcess; stopping: boolean; finished: boolean; failed: boolean; deadline?: ReturnType<typeof setTimeout> };
+type EarSession = { id: string; send: EarLineSink; process: ChildProcess; listening: boolean; stopping: boolean; finished: boolean; failed: boolean; deadline?: ReturnType<typeof setTimeout> };
 
 let ear: EarSession | undefined;
 let microphoneId: string | null = null;
@@ -246,7 +246,7 @@ ipcMain.on('ear-start', function onEarStart(event, id: unknown): void {
 
 function startEar(id: string, send: EarLineSink): void {
   const p = spawn(EAR, microphoneId ? ['--microphone', microphoneId] : [], { stdio: ['ignore', 'pipe', 'ignore'] });
-  const session: EarSession = { id, send, process: p, stopping: false, finished: false, failed: false };
+  const session: EarSession = { id, send, process: p, listening: false, stopping: false, finished: false, failed: false };
   ear = session;
   spaceShortcut.resetTaps();
   let buf = '';
@@ -268,6 +268,7 @@ function startEar(id: string, send: EarLineSink): void {
         p.kill('SIGKILL');
         return;
       }
+      if (line.type === 'status' && line.text === 'listening') session.listening = true;
       if (line.type === 'status' && line.text === 'stopped') session.finished = true;
       send(line);
     }
@@ -281,7 +282,8 @@ function startEar(id: string, send: EarLineSink): void {
   p.on('close', function closed(code) {
     clearTimeout(session.deadline);
     if (ear !== session) return;
-    if (code !== 0 || !session.stopping || !session.finished || buf.length) earFailed(session, 'The microphone stopped before finishing. What you said was kept.');
+    const complete = !session.listening || (code === 0 && session.finished && !buf.length);
+    if (!session.stopping || !complete) earFailed(session, 'The microphone stopped before finishing. What you said was kept.');
     ear = undefined;
     send({ type: 'status', text: 'exited', final: false });
   });
@@ -294,6 +296,8 @@ function stopEar(id: string | undefined, immediate = false): void {
   if (session.stopping) return;
   session.stopping = true;
   spaceShortcut.resetTaps();
+  // Nothing has been heard yet, and the helper could only answer once its speech model is loaded.
+  if (!session.listening) { session.process.kill('SIGKILL'); return; }
   session.deadline = setTimeout(function stopStalledHelper() {
     earFailed(session, 'The microphone took too long to finish. What you said was kept.');
     session.process.kill('SIGKILL');

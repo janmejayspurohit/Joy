@@ -135,8 +135,12 @@ scenario(async () => {
   result.redrawn = await shows('drawn once');
 
   let dictation;
+  let stops = 0;
   ipcMain.on('ear-start', (_event, id) => { dictation = id; });
-  webContents.send('ear-space-shortcut', 'double-space');
+  ipcMain.on('ear-stop', () => { stops += 1; });
+  const space = () => webContents.executeJavaScript("document.querySelector('.xterm-helper-textarea').dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true, cancelable: true }))");
+  for (let i = 0; i < 3; i += 1) await space();
+  webContents.send('ear-space-shortcut', 'space');
   await until(async () => dictation);
   const box = (selector) => webContents.executeJavaScript('(({ top, bottom, height }) => ({ top, bottom, height }))(document.querySelector(' + JSON.stringify(selector) + ').getBoundingClientRect())');
   const card = await box('.term-dictation-card');
@@ -144,6 +148,10 @@ scenario(async () => {
   const transcript = await box('.term-dictation-transcript');
   await until(async () => { const words = await box('.term-dictation-transcript p'); return words.top < transcript.top && words.bottom === transcript.bottom; });
   result.linesMoveUp = transcript.bottom < card.top && (await box('.term-dictation-card')).top === card.top;
+  await wait(400);
+  result.stopsAfterThreeSpaces = stops;
+  await space();
+  result.stopsAfterLaterSpace = stops;
   services.stop({ keepTerminals: false });
   await wait(300);
 });
@@ -440,6 +448,15 @@ case "$1" in
 esac
 `;
 
+// Is stopped while the speech model is still loading, and would only answer once that is done.
+const SLOW_EAR = `#!/bin/bash
+case "$1" in
+  --watch-space) echo ready; sleep 0.5; echo space; echo double-space; sleep 0.5; echo space; echo double-space; exec cat > /dev/null ;;
+  --*) echo '{}' ;;
+  *) trap '' TERM; exec sleep 30 ;;
+esac
+`;
+
 async function runInElectron(t, steps, env = {}) {
   const home = mkdtempSync(join(tmpdir(), 'joy-services-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
@@ -468,13 +485,13 @@ test('Core and the terminals survive the restarts they should, and a quit ends e
   });
 });
 
-test('the built window draws its graphs, a full-screen program is whole again after a reload, and dictated lines move up', { timeout: 40000 }, async (t) => {
+test('the built window draws its graphs, a full-screen program is whole again after a reload, and dictation survives a third space', { timeout: 40000 }, async (t) => {
   await buildApp();
   const program = join(mkdtempSync(join(tmpdir(), 'joy-program-')), 'program.mjs');
   t.after(() => rmSync(dirname(program), { recursive: true, force: true }));
   writeFileSync(program, FULL_SCREEN_PROGRAM);
   const { result, errors } = await runInElectron(t, WINDOW, { PROGRAM: `'${process.execPath}' '${program}'` });
-  assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true, linesMoveUp: true }, errors);
+  assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true, linesMoveUp: true, stopsAfterThreeSpaces: 0, stopsAfterLaterSpace: 1 }, errors);
 });
 
 function chatFolder(t) {
@@ -538,14 +555,14 @@ test('comments pinned on a preview reach the chat with their place and a picture
   }, errors);
 });
 
-async function recordOffScreen(t, settings = {}) {
+async function recordOffScreen(t, { settings = {}, ear = EAR, note = 'Recording saved' } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'joy-off-screen-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const [app, home, menuBar] = ['app', 'home', 'menu-bar.txt'].map((name) => join(root, name));
   mkdirSync(join(app, 'bin'), { recursive: true });
   for (const name of readdirSync(APP_DIR)) if (name !== 'package.json' && name !== 'bin') symlinkSync(join(APP_DIR, name), join(app, name));
   for (const name of readdirSync(join(APP_DIR, 'bin'))) if (name !== 'joy-ear') symlinkSync(join(APP_DIR, 'bin', name), join(app, 'bin', name));
-  writeFileSync(join(app, 'bin', 'joy-ear'), EAR);
+  writeFileSync(join(app, 'bin', 'joy-ear'), ear);
   chmodSync(join(app, 'bin', 'joy-ear'), 0o755);
   writeFileSync(join(app, 'off-screen.cjs'), OFF_SCREEN);
   writeFileSync(join(app, 'package.json'), '{"name":"joy","main":"off-screen.cjs"}');
@@ -557,11 +574,15 @@ async function recordOffScreen(t, settings = {}) {
   const run = spawn(electron, [app], { env: { ...process.env, HOME: home, JOY_HOME: join(home, '.joy'), MENU_BAR: menuBar }, stdio: 'ignore' });
   const closed = new Promise((resolve) => { run.once('close', resolve); });
   const shown = () => { try { return readFileSync(menuBar, 'utf8').trim().split('\n'); } catch { return []; } };
-  for (let i = 0; i < 200 && shown().length < 2; i += 1) await new Promise((resolve) => { setTimeout(resolve, 50); });
+  async function until(count) { for (let i = 0; i < 200 && shown().length < count; i += 1) await new Promise((resolve) => { setTimeout(resolve, 50); }); }
+  await until(1);
+  const started = performance.now();
+  await until(2);
+  const seconds = (performance.now() - started) / 1000;
   run.kill('SIGTERM');
   await closed;
-  assert.deepEqual(shown(), ['● Recording', 'Recording saved']);
-  return home;
+  assert.deepEqual(shown(), ['● Recording', note]);
+  return { home, seconds };
 }
 
 function savedRecording(dir) {
@@ -575,8 +596,9 @@ test('double-tapping space off screen records to the Desktop or the chosen folde
   await buildApp();
   const recordingsFolder = mkdtempSync(join(tmpdir(), 'joy-chosen-'));
   t.after(() => rmSync(recordingsFolder, { recursive: true, force: true }));
-  const [home] = await Promise.all([recordOffScreen(t), recordOffScreen(t, { recordingsFolder })]);
+  const [{ home }, , unheard] = await Promise.all([recordOffScreen(t), recordOffScreen(t, { settings: { recordingsFolder } }), recordOffScreen(t, { ear: SLOW_EAR, note: 'Nothing recorded' })]);
   const said = 'The first phrase. The second phrase.\n';
   assert.equal(savedRecording(join(home, 'Desktop', 'Joy Recordings')), said);
   assert.equal(savedRecording(recordingsFolder), said);
+  assert.ok(unheard.seconds < 2, `stopping before the microphone was ready took ${unheard.seconds} s`);
 });

@@ -261,15 +261,11 @@ struct JoyEar {
       watchSpace(milliseconds: milliseconds)
       return
     }
-    // Space can be pressed again before the mic is up, so the stop request has to be caught from the start.
+    // Joy asks for a stop with SIGTERM once this has said it is listening; before that it simply ends the process.
     signal(SIGTERM, SIG_IGN)
-    let stopRequested = OSAllocatedUnfairLock(initialState: false)
     let (stops, stop) = AsyncStream<Void>.makeStream()
     let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global())
-    term.setEventHandler {
-      stopRequested.withLock { $0 = true }
-      stop.yield()
-    }
+    term.setEventHandler { stop.yield() }
     term.resume()
     let filePath = args.firstIndex(of: "--file").map { args[$0 + 1] }
     let locale = Locale(identifier: args.firstIndex(of: "--locale").map { args[$0 + 1] } ?? "en-US")
@@ -333,10 +329,6 @@ struct JoyEar {
       input.installTap(onBus: 0, bufferSize: 2048, format: inFormat) { buffer, _ in
         feeder.feed(buffer)
         waveform.sample(buffer)
-      }
-      if stopRequested.withLock({ $0 }) {
-        emit("status", "stopped")
-        exit(0)
       }
       engine.prepare()
       try engine.start()

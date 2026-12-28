@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { core } from '../client.ts';
-import { clearRecoveredDictation, getTerminalDictationTarget, readRecoveredDictation, subscribeRecoveredDictation, terminalSpaceTaps } from '../terminals/terminalDictation.ts';
+import { clearRecoveredDictation, getTerminalDictationTarget, readRecoveredDictation, subscribeRecoveredDictation, terminalSpaceTaps, type TerminalDictationTarget } from '../terminals/terminalDictation.ts';
 import { DictationStars } from './DictationStars.tsx';
 import { REDUCED_MOTION, useDictation } from './dictation.ts';
 import { MicWaveform } from './MicWaveform.tsx';
-import { plainDictationKey } from './spaceKeys.ts';
+import { DOUBLE_SPACE_INTERVAL_MS, plainDictationKey } from './spaceKeys.ts';
 
 const OPEN_DIALOG = 'dialog[open], [aria-modal="true"]';
 
@@ -93,9 +93,17 @@ function RecoveredDictation(): ReactElement | null {
 
 export function TerminalVoice({ focusedId }: { focusedId?: string }): ReactElement {
   const { available, phase, status, error, terminalTranscript, waveform, getPhase, getTerminalTarget, start, finish } = useDictation(noField);
+  const startedAt = useRef(0);
   const sentWith = useRef<'space' | 'enter'>(undefined);
   const focused = useRef(focusedId);
   focused.current = focusedId;
+
+  const begin = useCallback(function begin(target: TerminalDictationTarget): void {
+    startedAt.current = performance.now();
+    start('', target);
+  }, [start]);
+  // A third quick space belongs to the double tap that started the dictation.
+  const stillTapping = useCallback(() => performance.now() - startedAt.current < DOUBLE_SPACE_INTERVAL_MS, []);
 
   const stopAndSend = useCallback(function stopAndSend(): void {
     const terminal = getTerminalTarget();
@@ -109,7 +117,7 @@ export function TerminalVoice({ focusedId }: { focusedId?: string }): ReactEleme
 
   useEffect(function voiceKeys() {
     if (!available) return undefined;
-    const taps = terminalSpaceTaps((target) => start('', target));
+    const taps = terminalSpaceTaps(begin);
     function onKey(event: KeyboardEvent): void {
       const key = plainDictationKey(event);
       if (!key || document.querySelector(OPEN_DIALOG)) {
@@ -124,7 +132,7 @@ export function TerminalVoice({ focusedId }: { focusedId?: string }): ReactEleme
       if (repeatingSend || (dictatingTo && (target || event.target === dictatingTo.element || event.target === document.body))) {
         event.preventDefault();
         event.stopPropagation();
-        if (!event.repeat && getPhase() === 'listening') {
+        if (!event.repeat && getPhase() === 'listening' && !(key === 'space' && stillTapping())) {
           sentWith.current = key;
           stopAndSend();
         }
@@ -143,12 +151,12 @@ export function TerminalVoice({ focusedId }: { focusedId?: string }): ReactEleme
       window.removeEventListener('pointerdown', taps.reset, true);
       document.removeEventListener('focusin', taps.reset);
     };
-  }, [available, getPhase, getTerminalTarget, start, stopAndSend]);
+  }, [available, begin, getPhase, getTerminalTarget, stillTapping, stopAndSend]);
 
   useEffect(function backgroundKeys() {
     return window.joyEar?.onSpaceShortcut?.(function gesture(press) {
       const current = getPhase();
-      if (current === 'listening') stopAndSend();
+      if (current === 'listening' && !stillTapping()) stopAndSend();
       if (current !== 'idle' || press !== 'double-space') return;
       // Without a terminal in sight, what is said goes to a file instead.
       if (document.hidden) {
@@ -158,10 +166,10 @@ export function TerminalVoice({ focusedId }: { focusedId?: string }): ReactEleme
       if (document.querySelector(OPEN_DIALOG)) return;
       const pane = focused.current && document.querySelector(`.term-pane[data-pane-id="${CSS.escape(focused.current)}"]`);
       const target = pane ? getTerminalDictationTarget(pane.querySelector('.xterm-helper-textarea')) : undefined;
-      if (target) start('', target);
+      if (target) begin(target);
       else window.joyEar?.record?.();
     });
-  }, [getPhase, start, stopAndSend]);
+  }, [begin, getPhase, stillTapping, stopAndSend]);
 
   useEffect(function escapeKey() {
     function onKey(event: KeyboardEvent): void {
