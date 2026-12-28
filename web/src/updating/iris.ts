@@ -1,6 +1,6 @@
 import { circle, radialLight } from './emblem.ts';
 
-const SIZE = 600;
+const SIZE = 800;
 const VERTEX = 'attribute vec2 corner; varying vec2 at; void main() { at = corner; gl_Position = vec4(corner, 0, 1); }';
 // `look` holds the seconds, the download's part, the flash and the turn of the eye.
 const FRAGMENT = `precision highp float;

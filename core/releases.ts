@@ -1,0 +1,30 @@
+export type Note = { title: string; text: string; art?: 'icons' | 'spaces' | 'key' };
+export type Release = { version: string; notes: Note[] };
+
+/** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
+export const RELEASES: Release[] = [
+  { version: '0.2.2', notes: [
+    { title: 'Updates worth watching', text: 'The Sharingan or the Rasengan, whichever is your app icon.', art: 'icons' },
+    { title: 'Three quick spaces, fixed', text: 'Dictation keeps listening and no longer hangs.', art: 'spaces' },
+    { title: 'No GitHub key', text: 'Joy updates without asking you for one.', art: 'key' },
+  ] },
+  { version: '0.2.1', notes: [
+    { title: 'Clear it all', text: 'Hold ⌘⌫ to keep clearing lines, or press ⌘⇧⌫ to clear everything you typed.' },
+    { title: 'Show Claude a picture', text: 'Files and pictures you drop or paste reach the Studio too.' },
+  ] },
+  { version: '0.2.0', notes: [
+    { title: 'Joy updates itself', text: 'New versions download and install on their own.' },
+    { title: 'At home over SSH', text: 'Previews and copying work in a terminal connected to the Studio.' },
+  ] },
+];
+
+export function isNewer(next: string, current: string): boolean {
+  const [a, b] = [next, current].map((version) => version.split('.').map(Number));
+  const at = a.findIndex((part, index) => part !== b[index]);
+  return at >= 0 && a[at] > b[at];
+}
+
+/** Every release after the one last seen, up to this one. A Joy that has not kept track yet gets only this one. */
+export function unseenReleases(version: string, seen: string | null): Release[] {
+  return RELEASES.filter((release) => (seen ? isNewer(release.version, seen) && !isNewer(release.version, version) : release.version === version));
+}

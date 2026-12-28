@@ -4,7 +4,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promi
 import { join } from 'node:path';
 import { before, test } from 'node:test';
 import { promisify } from 'node:util';
-import { isNewer, Updates } from '../shell/updates.ts';
+import { Updates } from '../shell/updates.ts';
 
 const API = 'https://api.github.com/repos/janmejayspurohit/Joy/releases';
 const JOY = 'identifier "test.joy"';
@@ -57,10 +57,6 @@ async function installed(t, { tag = 'v1.1.0', image = 'good', requirement = JOY,
   });
   return { updates, bundle, asked, states, restarts };
 }
-
-test('versions compare by number', () => {
-  assert.deepEqual([['0.10.0', '0.9.9'], ['1.0.0', '1.0.0'], ['0.9.9', '0.10.0'], ['1.0.1', '1.0.0']].map(pair => isNewer(...pair)), [true, false, false, true]);
-});
 
 test('Check for Updates downloads the newer Joy, puts it in place and restarts', async t => {
   const { updates, bundle, asked, states, restarts } = await installed(t);

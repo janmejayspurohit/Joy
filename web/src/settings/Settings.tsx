@@ -19,7 +19,7 @@ const BACKGROUND_SHORTCUT: Record<SpaceShortcutState, string> = {
   unavailable: 'Background shortcut unavailable',
 };
 
-export function Settings({ settings, theme, initialTab = 'look', onClose }: { settings: S; theme: Resolved; initialTab?: SettingsTab; onClose: () => void }): ReactElement {
+export function Settings({ settings, theme, initialTab = 'look', showNews, onClose }: { settings: S; theme: Resolved; initialTab?: SettingsTab; showNews: () => void; onClose: () => void }): ReactElement {
   const [tab, setTab] = useState(initialTab);
   const dialog = useRef<HTMLDialogElement>(null);
   const set = (patch: Partial<S>): void => core.send({ t: 'settings.update', patch });
@@ -42,7 +42,7 @@ export function Settings({ settings, theme, initialTab = 'look', onClose }: { se
           {tab === 'look' && <Look settings={settings} set={set} />}
           {tab === 'terminal' && <Terminal settings={settings} theme={theme} set={set} openPermissions={() => setTab('permissions')} />}
           {tab === 'permissions' && <Permissions settings={settings} set={set} />}
-          {tab === 'updates' && <Updates />}
+          {tab === 'updates' && <Updates settings={settings} set={set} showNews={showNews} />}
         </div>
       </div>
     </dialog>

@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, open, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { isNewer } from '../core/releases.ts';
 import type { UpdateState } from '../web/src/updates.ts';
 
 const run = promisify(execFile);
@@ -20,12 +21,6 @@ type Options = {
   requirement?: string;
   fetch?: typeof fetch;
 };
-
-export function isNewer(next: string, current: string): boolean {
-  const [a, b] = [next, current].map((version) => version.split('.').map(Number));
-  const at = a.findIndex((part, index) => part !== b[index]);
-  return at >= 0 && a[at] > b[at];
-}
 
 // What macOS uses to tell that two apps come from the same signer.
 async function signerOf(bundle: string): Promise<string> {

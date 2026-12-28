@@ -2,8 +2,8 @@ export const EMBLEM_WIDTH = 380;
 export const EMBLEM_HEIGHT = 270;
 export const TURN = Math.PI * 2;
 
-/** `part` goes from 0 to 1 with the download. `finish` counts seconds once the update is ready to go in. */
-export type Frame = { seconds: number; step: number; part: number; finish: number };
+/** `part` goes from 0 to 1 with the download, and `rush` from 0 to 1 with the speed of the turn. `finish` counts seconds once the update is ready to go in. */
+export type Frame = { seconds: number; step: number; part: number; rush: number; finish: number };
 export type Draw = (frame: Frame) => void;
 export type Emblem = { finishSeconds: number; prepare: (canvas: HTMLCanvasElement) => Draw };
 
@@ -25,7 +25,7 @@ export function many<T>(count: number, make: (index: number) => T): T[] {
 }
 
 export function drawingContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
-  const scale = Math.max(2, window.devicePixelRatio);
+  const scale = Math.max(2, window.devicePixelRatio * canvas.clientWidth / EMBLEM_WIDTH);
   canvas.width = EMBLEM_WIDTH * scale;
   canvas.height = EMBLEM_HEIGHT * scale;
   const c = canvas.getContext('2d');

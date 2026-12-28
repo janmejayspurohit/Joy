@@ -1,13 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { AppIcon } from '../../../core/settings.ts';
 import type { UpdateState } from '../updates.ts';
 import { REDUCED_MOTION } from '../voice/dictation.ts';
-import { EMBLEM_HEIGHT, EMBLEM_WIDTH, clamp, type Emblem } from './emblem.ts';
-import { rasengan } from './rasengan.ts';
-import { sharingan } from './sharingan.ts';
+import { EMBLEM_HEIGHT, EMBLEM_WIDTH } from './emblem.ts';
+import { EMBLEMS } from './emblems.ts';
+import { useModal } from './useModal.ts';
 import './updateProgress.css';
 
-const EMBLEMS: Record<AppIcon, Emblem> = { sharingan, rasengan };
 const LEAVE_MS = 450;
 // A fast download still takes this long to fill the picture.
 const FULL_SECONDS = 1.6;
@@ -21,13 +20,11 @@ function words({ status, next, percent = 100, size = 0 }: UpdateState): [string,
 
 /** Covers the window while an update the user asked for downloads, then installs it. */
 export function UpdateProgress({ state, icon }: { state: UpdateState; icon: AppIcon }): ReactElement {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModal();
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(state);
   latest.current = state;
   const [leaving, setLeaving] = useState(false);
-
-  useLayoutEffect(function open() { dialog.current?.showModal(); }, []);
 
   useEffect(function animate() {
     if (!canvas.current) return undefined;
@@ -46,7 +43,7 @@ export function UpdateProgress({ state, icon }: { state: UpdateState; icon: AppI
         part = Math.min(target, part + step / FULL_SECONDS);
       }
       if (status === 'ready' && part === 1) finish += step;
-      draw({ seconds, step: still ? 0 : step, part, finish: still ? 0 : finish });
+      draw({ seconds, step: still ? 0 : step, part, rush: part ** 2, finish: still ? 0 : finish });
       if (still ? finish > 0 : finish >= finishSeconds) setLeaving(true);
       else frame = requestAnimationFrame(next);
     });

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react';
 import { isPlan } from '../../core/previewLimits.ts';
+import { unseenReleases } from '../../core/releases.ts';
 import type { PreviewGallery as PreviewGalleryData } from '../../core/preview.ts';
 import { core, useCore, type PtyInfo } from './client.ts';
 import { terminalTypeface } from './fonts.ts';
@@ -15,12 +16,15 @@ import { lostTerminals, readTerminalWorkspace, terminalStartupPlan, type SavedTe
 import { terminalColors } from './terminalColors.ts';
 import { applyTheme, resolveTheme } from './themes.ts';
 import { useUpdateState } from './updates.ts';
+import type { News } from './updating/WhatsNew.tsx';
+import { afterDictation } from './voice/afterDictation.ts';
 import { useConditions } from './weather/WeatherBar.tsx';
 
 const TERMINAL_RESTORE_SETTLE_MS = 3000;
 const SIDEBAR_KEY = 'joy.side';
 const HISTORY = 'history';
 const UpdateProgress = lazy(() => import('./updating/UpdateProgress.tsx').then(({ UpdateProgress }) => ({ default: UpdateProgress })));
+const WhatsNew = lazy(() => import('./updating/WhatsNew.tsx').then(({ WhatsNew }) => ({ default: WhatsNew })));
 const PreviewGallery = lazy(() => import('./preview/PreviewGallery.tsx').then(({ PreviewGallery }) => ({ default: PreviewGallery })));
 const PlanPanel = lazy(() => import('./plan/PlanPanel.tsx').then(({ PlanPanel }) => ({ default: PlanPanel })));
 
@@ -61,27 +65,13 @@ export function App(): ReactElement {
   useEffect(function openAfterDictation() {
     const notice = snap.previewNotice;
     if (!notice || notice === handledPreviewNotice.current) return undefined;
-    function open(): void {
+    return afterDictation(function open() {
       handledPreviewNotice.current = notice;
       const opened = snap.previews.find(({ files }) => files[0].id === notice);
       if (!opened) return;
       const setTarget = isPlan(opened.files) ? setPlanTarget : setPreviewTarget;
       setTarget((current) => current === HISTORY || snap.previews.some(({ id }) => id === current) ? current : opened.id);
-    }
-    function recording(): boolean {
-      return document.querySelector('.term-dictation-status') !== null;
-    }
-    if (!recording()) {
-      open();
-      return undefined;
-    }
-    const observer = new MutationObserver(function dictationFinished() {
-      if (recording()) return;
-      observer.disconnect();
-      open();
     });
-    observer.observe(document.body, { subtree: true, childList: true });
-    return function cancel(): void { observer.disconnect(); };
   }, [snap.previewNotice, snap.previews]);
   useEffect(function prunePreviewDrafts() {
     [previewDrafts.current, planReviews.current].forEach((drafts) => {
@@ -244,6 +234,8 @@ export function App(): ReactElement {
   }
 
   const update = useUpdateState();
+  const version = update?.version;
+  const [news, setNews] = useState<News>();
   const showsUpdate = update?.asked && ['downloading', 'ready', 'installing'].includes(update.status);
   useEffect(() => window.joyUpdates?.onOpen(() => void openSettings('updates')), []);
 
@@ -256,6 +248,15 @@ export function App(): ReactElement {
   const unseenPreview = looking && !looking.seen ? looking.files[0].id : undefined;
   const lookingAt = looking?.id;
   useEffect(function markSeen() { if (unseenPreview) core.send({ t: 'preview.seen', id: lookingAt }); }, [unseenPreview, lookingAt]);
+  const free = workspaceReady && !looking && previewTarget !== HISTORY && !showSettings && !showsUpdate;
+  useEffect(function showNewsOnce() {
+    if (!free || !s || !version || s.seenVersion === version) return undefined;
+    return afterDictation(function show() {
+      const releases = unseenReleases(version, s.seenVersion);
+      if (releases.length && !s.hideWhatsNew) setNews({ version, from: s.seenVersion ?? undefined, releases });
+      core.send({ t: 'settings.update', patch: { seenVersion: version } });
+    });
+  }, [free, s, version]);
   const panes = previewTarget || visiblePlan ? readPanes(snap.ptys, snap.home) : undefined;
 
   function askingPane(preview: PreviewGalleryData): string | undefined {
@@ -283,8 +284,9 @@ export function App(): ReactElement {
             onSubmit={(fileIds, feedback) => core.confirmPreview(visiblePlan.id, { fileIds, feedback, images: [], comments: [] })} onClose={() => setPlanTarget(undefined)} />
         </Suspense>}
       </main>
-      {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} initialTab={settingsTab} onClose={() => setSettingsDialog(undefined)} />}
+      {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} initialTab={settingsTab} showNews={() => version && setNews({ version, releases: unseenReleases(version, null) })} onClose={() => setSettingsDialog(undefined)} />}
       {showsUpdate && s && <Suspense fallback={null}><UpdateProgress state={update} icon={s.icon} /></Suspense>}
+      {news && s && <Suspense fallback={null}><WhatsNew news={news} icon={s.icon} onClose={() => setNews(undefined)} /></Suspense>}
       {previewTarget === HISTORY && panes && (
         <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={openPreview} onClose={() => setPreviewTarget(undefined)} />
       )}

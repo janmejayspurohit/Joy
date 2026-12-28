@@ -161,10 +161,10 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     c.globalCompositeOperation = 'source-over';
   }
 
-  return function draw({ seconds, step, part, finish }) {
+  return function draw({ seconds, step, part, rush, finish }) {
     const done = clamp(finish / CHANGE_SECONDS);
     const spin = clamp(finish / 1.15);
-    const speed = 0.45 + 2.4 * part ** 2 * (1 - clamp(done * 3)) + 70 * spin * (1 - spin);
+    const speed = 0.45 + 2.4 * rush * (1 - clamp(done * 3)) + 70 * spin * (1 - spin);
     turn += speed * step;
     const open = ease((seconds - 0.1) / 0.75) * (1 - ease((finish - CLOSE_AT) / 0.4));
     const changed = ease((done - 0.16) / 0.2);
