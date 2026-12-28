@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
 import type { Release } from '../../../core/releases.ts';
 import type { AppIcon } from '../../../core/settings.ts';
 import { CloseButton } from '../preview/CloseButton.tsx';
@@ -21,6 +21,9 @@ export function WhatsNew({ news: { version, from, releases }, icon, onClose }: {
   const dialog = useModal();
   const emblem = useRef<HTMLCanvasElement>(null);
   const sky = useRef<HTMLCanvasElement>(null);
+  const done = useRef<HTMLButtonElement>(null);
+  // An opening dialog gives the keyboard to a list that scrolls before it gives it to a button.
+  useLayoutEffect(function readyForEnter() { done.current?.focus(); }, []);
 
   useEffect(function animate() {
     const [canvas, backdrop] = [emblem.current, sky.current];
@@ -69,7 +72,7 @@ export function WhatsNew({ news: { version, from, releases }, icon, onClose }: {
             ))}
           </section>)}
         </div>
-        <footer><span>Read it again in Settings → Updates</span><button type="button" autoFocus onClick={onClose}>Got it</button></footer>
+        <footer><span>Read it again in Settings → Updates</span><button ref={done} type="button" onClick={onClose}>Done</button></footer>
       </div>
       <CloseButton onClick={onClose} />
     </dialog>

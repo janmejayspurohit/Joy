@@ -1,5 +1,5 @@
-.whats-new { --light: 255, 74, 74; --glow-deep: 120, 8, 20; --deep: 22, 4, 9; --note: #d79a98; --on-light: #12040a; position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; padding: 0; border: 0; overflow: hidden; color: #fff; background: radial-gradient(circle at 27% 47%, rgba(var(--glow-deep), 0.75), rgba(var(--deep), 0.94) 46%, rgb(0 0 0 / 0.96) 78%); animation: whats-new-in 0.4s; }
-.whats-new[data-icon='rasengan'] { --light: 92, 184, 255; --glow-deep: 14, 60, 150; --deep: 4, 12, 28; --note: #93b9da; --on-light: #03101f; }
+.whats-new { --light: 255, 74, 74; --glow-deep: 120, 8, 20; --deep: 22, 4, 9; --note: #d79a98; position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; padding: 0; border: 0; overflow: hidden; color: #fff; background: radial-gradient(circle at 27% 47%, rgba(var(--glow-deep), 0.75), rgba(var(--deep), 0.94) 46%, rgb(0 0 0 / 0.96) 78%); animation: whats-new-in 0.4s; }
+.whats-new[data-icon='rasengan'] { --light: 92, 184, 255; --glow-deep: 14, 60, 150; --deep: 4, 12, 28; --note: #93b9da; }
 .whats-new[open] { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; }
 .whats-new::backdrop { background: none; }
 body:has(.whats-new) .modal { visibility: hidden; }
@@ -19,8 +19,14 @@ body:has(.whats-new) .modal { visibility: hidden; }
 .whats-new-list article:not(:has(.note-art)) { padding-left: 18px; }
 .whats-new-list article b { font: 600 15.5px/1.4 system-ui; }
 .whats-new-list article p { margin: 0; color: var(--note); font: 13.5px/1.4 system-ui; }
-.whats-new-list footer { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; color: var(--note); font-size: 12px; animation: whats-new-rise 0.6s 3.1s both; }
-.whats-new-list footer button { min-height: 36px; padding: 0 24px; border: 0; border-radius: 18px; color: var(--on-light); background: rgb(var(--light)); font: 600 14px system-ui; box-shadow: 0 0 28px rgba(var(--light), 0.6); }
+.whats-new-list footer { isolation: isolate; display: flex; align-items: center; justify-content: space-between; margin-top: 14px; color: var(--note); font-size: 12px; animation: whats-new-rise 0.6s 3.1s both; }
+/* A light runs around the button's edge. It marks the button for the keyboard too, so there is no focus ring. */
+@property --light-at { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+.whats-new-list footer button { position: relative; min-height: 38px; padding: 0 26px; border: 0; border-radius: 19px; outline: 0; color: #fff; background: #000; font: 600 14px system-ui; box-shadow: 0 0 22px rgba(var(--light), 0.22); transition: box-shadow 0.25s, scale 0.25s; animation: whats-new-light 3.2s linear infinite; }
+.whats-new-list footer button::before { content: ''; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; background: conic-gradient(from var(--light-at), rgba(var(--light), 0.28) 0 58%, rgb(var(--light)) 84%, #fff 92%, rgba(var(--light), 0.28)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.whats-new-list footer button::after { content: ''; position: absolute; inset: -3px; z-index: -1; border-radius: 22px; background: conic-gradient(from var(--light-at), transparent 62%, rgb(var(--light)) 88%, transparent); filter: blur(8px); opacity: 0.85; }
+.whats-new-list footer button:hover { box-shadow: 0 0 34px rgba(var(--light), 0.65), inset 0 0 0 1.5px rgb(var(--light)); }
+.whats-new-list footer button:active { scale: 0.95; }
 .note-art { position: relative; flex: none; width: 104px; height: 74px; border-radius: 11px; background: rgb(0 0 0 / 0.42); color: rgb(var(--light)); }
 .note-art[data-art='icons'] img { position: absolute; inset: 0; width: 58px; height: 58px; margin: auto; animation: note-swap 5s infinite; }
 .note-art[data-art='icons'] img + img { animation-delay: -2.5s; }
@@ -33,6 +39,7 @@ body:has(.whats-new) .modal { visibility: hidden; }
 @keyframes whats-new-aside { from { transform: translateX(24vw); } }
 @keyframes whats-new-rise { from { opacity: 0; transform: translateY(16px); filter: blur(8px); } }
 @keyframes whats-new-fly { from { opacity: 0; transform: translateX(-22vw) scale(0.25); filter: blur(12px); } }
+@keyframes whats-new-light { to { --light-at: 360deg; } }
 @keyframes note-swap { 0%, 40%, 100% { opacity: 1; transform: none; filter: none; } 50%, 90% { opacity: 0; transform: scale(0.5) rotate(90deg); filter: blur(6px); } }
 @keyframes note-tap { 0%, 4%, 8%, 12%, 16%, 20%, 100% { transform: none; filter: none; } 2%, 10%, 18% { transform: translateY(3px); filter: brightness(2.4); } }
 @keyframes note-voice { from { transform: scaleY(0.14); } }
