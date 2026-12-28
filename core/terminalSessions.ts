@@ -1,4 +1,5 @@
 import { connect } from 'node:net';
+import { messageKeys } from './claudeMessages.ts';
 import { readAssistantSession, type AssistantSession, type TerminalResumeEntry } from '../ptyd/sessionIdentity.ts';
 import { PTYD_SOCK } from './paths.ts';
 
@@ -65,8 +66,8 @@ export async function findTerminal({ provider, id }: AssistantSession): Promise<
   return terminals.find(({ resume }) => resume?.provider === provider && resume.id === id)?.id;
 }
 
-export function typeIntoTerminal(id: string, ...keys: string[]): void {
+export function typeIntoTerminal(id: string, text: string): void {
   const socket = connect(PTYD_SOCK);
   socket.on('error', () => socket.destroy());
-  socket.end(keys.map(data => `${JSON.stringify({ op: 'write', id, data })}\n`).join(''));
+  socket.end(messageKeys(text).map(data => `${JSON.stringify({ op: 'write', id, data })}\n`).join(''));
 }

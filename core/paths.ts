@@ -7,13 +7,15 @@ export const JOY_HOME = process.env.JOY_HOME ?? join(HOME, '.joy');
 export const DB_PATH = join(JOY_HOME, 'joy.db');
 export const PTYD_SOCK = join(JOY_HOME, 'ptyd.sock');
 export const CONTROL_DIR = join(JOY_HOME, 'control');
+// Drawings that arrive over SSH, for as long as Core runs.
+export const REMOTE_DIR = join(JOY_HOME, 'remote-previews');
 export const LOG_DIR = join(JOY_HOME, 'logs');
 // Only files under these folders can be opened in a visual preview.
 export const PREVIEW_ROOTS = ['/tmp', join(HOME, 'code')];
 
 const UID = process.getuid?.();
 
-function privateDirectory(path: string): void {
+export function privateDirectory(path: string): void {
   if (!lstatSync(path, { throwIfNoEntry: false })) mkdirSync(path, { recursive: true, mode: 0o700 });
   const info = lstatSync(path);
   if (!info.isDirectory() || info.uid !== UID) throw new Error(`Expected a private Joy directory: ${path}`);

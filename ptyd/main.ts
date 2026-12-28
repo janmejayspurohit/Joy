@@ -132,6 +132,7 @@ function open(r: Req, id: string): Term {
     env.JOY_TERMINAL_RESUME_PROVIDER = r.resume?.provider ?? '';
     env.JOY_TERMINAL_RESUME_ID = r.resume?.id ?? '';
   }
+  env.JOY_TERMINAL = id;
   const proc = pty.spawn(shell, r.cmd ? ['-lc', r.cmd] : ['-l'], { cols: r.cols ?? 100, rows: r.rows ?? 30, cwd: r.cwd ?? process.env.HOME, env, name: 'xterm-256color' });
   const t: Term = { id, title: r.title ?? (r.cmd ? r.cmd.slice(0, 40) : 'zsh'), cwd: r.cwd ?? String(process.env.HOME), proc, buf: new Scrollback(SCROLLBACK_CODE_UNITS), viewers: new Set(), acked: new Map() };
   if (!r.cmd) t.cwdProbe = { running: false, pending: false };

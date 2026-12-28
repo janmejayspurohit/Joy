@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { ClaudeMessages } from '../core/claudeMessages.ts';
+import { ClaudeMessages, messageKeys } from '../core/claudeMessages.ts';
 import { PreviewRegistry, startPreviewControl } from '../core/preview.ts';
 
 const run = promisify(execFile);
@@ -24,7 +24,7 @@ async function folder(t) {
 async function claudeChat(t) {
   const sessions = await folder(t);
   const typed = [];
-  const claude = new ClaudeMessages((...keys) => typed.push(keys), sessions);
+  const claude = new ClaudeMessages((terminal, text) => typed.push([terminal, ...messageKeys(text)]), sessions);
   t.after(() => claude.forget(42));
   const state = status => writeFile(join(sessions, '42.json'), JSON.stringify({ status }));
   return { claude, typed, state };

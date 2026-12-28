@@ -8,13 +8,18 @@ type Waiting = { terminal: string; messages: { text: string; typed: () => void }
 // The turn is over. With "shell" a command it started still runs in the background.
 const FINISHED = new Set<unknown>(['idle', 'shell']);
 
+// Pasted as one line, so nothing in the message acts as a key before Return.
+export function messageKeys(text: string): string[] {
+  return [`\x1b[200~${text.replace(/[\s\p{Cc}]+/gu, ' ').trim()}\x1b[201~`, '\r'];
+}
+
 // Sends a message to a Claude chat by typing it into its terminal.
 export class ClaudeMessages {
   #waiting = new Map<number, Waiting>();
-  readonly #type: (terminal: string, ...keys: string[]) => void;
+  readonly #type: (terminal: string, text: string) => void;
   readonly #sessions: string;
 
-  constructor(type: (terminal: string, ...keys: string[]) => void, sessions = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'sessions')) {
+  constructor(type: (terminal: string, text: string) => void, sessions = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'sessions')) {
     this.#type = type;
     this.#sessions = sessions;
   }
@@ -28,7 +33,7 @@ export class ClaudeMessages {
     const waiting = this.#waiting.get(pid) ?? { terminal, messages: [], watcher: this.#watch(pid) };
     this.#waiting.set(pid, waiting);
     return new Promise((typed) => {
-      waiting.messages.push({ text: text.replace(/[\s\p{Cc}]+/gu, ' ').trim(), typed });
+      waiting.messages.push({ text, typed });
       void this.#deliver(pid);
     });
   }
@@ -49,7 +54,7 @@ export class ClaudeMessages {
     const waiting = this.#waiting.get(pid);
     if (!waiting) return;
     this.forget(pid);
-    this.#type(waiting.terminal, `\x1b[200~${waiting.messages.map(({ text }) => text).join(' ')}\x1b[201~`, '\r');
+    this.#type(waiting.terminal, waiting.messages.map(({ text }) => text).join(' '));
     waiting.messages.forEach(({ typed }) => typed());
   }
 

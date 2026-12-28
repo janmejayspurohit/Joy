@@ -27,6 +27,24 @@ function _joy_terminal_ready {
     }
   fi
 
+  # Previews that a chat on the Studio opens come back to this terminal, over the same connection.
+  if (( ! ${+functions[ssh]} )); then
+    function ssh {
+      if [[ -z ${JOY_TERMINAL-} ]] || ! command ssh -G "$@" 2>/dev/null | command grep -qx 'host studio'; then
+        command ssh "$@"
+        return
+      fi
+      local control="${JOY_HOME:-$HOME/.joy}/control" key="${$(/usr/bin/uuidgen)//-/}"
+      key="${key:l}"
+      (umask 077; print -rn -- "$JOY_TERMINAL" > "$control/ssh-$key")
+      {
+        LC_JOY="$key" command ssh -o SendEnv=LC_JOY -R "/tmp/joy-$key.sock:$control/remote.sock" "$@"
+      } always {
+        command rm -f "$control/ssh-$key"
+      }
+    }
+  fi
+
   case "$provider" in
     codex) codex -c 'tui.resume_cwd="session"' resume "$session_id" ;;
     claude) claude --resume "$session_id" ;;

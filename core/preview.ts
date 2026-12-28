@@ -24,9 +24,9 @@ export type StoredAnswer = { time: number; result: PreviewResult };
 export type PreviewGallery = { id: string; files: PreviewFile[]; opened: number; version?: number; terminal?: string; seen?: true; answers?: StoredAnswer[]; onItsWay?: true };
 // A busy chat gets the answer later, when "arrived" resolves.
 type Delivery = { arrived: Promise<void> };
-export type PreviewAnswer = (result: PreviewResult, gallery: PreviewGallery) => void | Promise<void> | Delivery;
-// Who opened a preview: the process that runs the chat, the terminal it runs in, and how to send it the answer.
-export type PreviewOwner = { pid?: number; terminal?: string; answer?: PreviewAnswer };
+export type PreviewAnswer = (result: PreviewResult, gallery: PreviewGallery) => void | Delivery | Promise<void | Delivery>;
+// Who opened a preview: the process that runs the chat, or its name on another Mac, the terminal it runs in, and how to send it the answer.
+export type PreviewOwner = { pid?: number; remote?: string; terminal?: string; answer?: PreviewAnswer };
 
 type Media = { kind: PreviewKind; mime: string };
 type FileStamp = { dev: number; ino: number; size: number; ctimeMs: number };
@@ -37,7 +37,7 @@ type FeedbackImage = { data: Buffer; extension: string };
 type Preview = {
   gallery: PreviewGallery;
   expires: number;
-  chat?: number;
+  chat?: number | string;
   answer?: PreviewAnswer;
   sending?: { submission: Submission; done: Promise<boolean> };
   waiting: Set<AnswerListener>;
@@ -111,9 +111,14 @@ function readImages(encoded: readonly unknown[]): FeedbackImage[] | undefined {
   return images.length === encoded.length && size <= MAX_IMAGE_BYTES ? images : undefined;
 }
 
-// The answer goes to a program in a terminal, which can only be given paths. macOS clears this folder by itself.
+// macOS clears this folder by itself.
+export function feedbackFolder(): Promise<string> {
+  return mkdtemp(join(tmpdir(), 'joy-feedback-'));
+}
+
+// The answer goes to a program in a terminal, which can only be given paths.
 async function saveImages(images: readonly FeedbackImage[]): Promise<string[]> {
-  const folder = await mkdtemp(join(tmpdir(), 'joy-feedback-'));
+  const folder = await feedbackFolder();
   return Promise.all(images.map(async ({ data, extension }, index) => {
     const path = join(folder, `image-${index + 1}.${extension}`);
     await writeFile(path, data, { mode: 0o600 });
@@ -303,11 +308,16 @@ export class PreviewRegistry {
     });
   }
 
+  // The chat that would get this answer is gone.
+  forget(answer: PreviewAnswer): void {
+    this.#remove([...this.#previews.values()].filter(preview => preview.answer === answer));
+  }
+
   delivers(id: string): boolean {
     return Boolean(this.#previews.get(id)?.answer);
   }
 
-  async open(files: readonly string[], { pid, terminal, answer }: PreviewOwner = {}): Promise<PreviewGallery> {
+  async open(files: readonly string[], { pid, remote, terminal, answer }: PreviewOwner = {}): Promise<PreviewGallery> {
     if (!Array.isArray(files) || !files.length || files.length > MAX_FILES || files.some(path => typeof path !== 'string' || !isAbsolute(path))) {
       throw new Error(`Select between 1 and ${MAX_FILES} local files using absolute paths.`);
     }
@@ -315,13 +325,14 @@ export class PreviewRegistry {
       .flatMap(result => result.status === 'fulfilled' ? [result.value + sep] : []);
     const items = await Promise.all(files.map(path => this.#inspect(path, roots)));
     this.#prune();
-    const expires = pid ? Infinity : Date.now() + MAX_ASSET_AGE_MS;
+    const chat = pid ?? remote;
+    const expires = chat ? Infinity : Date.now() + MAX_ASSET_AGE_MS;
     const gallery = items.map(({ name, asset }) => {
       const id = randomUUID();
       this.#assets.set(id, { ...asset, expires });
       return { id, name, kind: asset.kind };
     });
-    const earlier = pid && isPlan(gallery) ? this.#earlierPlan(pid, items[0].asset.path) : undefined;
+    const earlier = chat && isPlan(gallery) ? this.#earlierPlan(chat, items[0].asset.path) : undefined;
     const result = {
       id: earlier?.gallery.id ?? randomUUID(), files: gallery, opened: Date.now(),
       ...(earlier ? { version: (earlier.gallery.version ?? 1) + 1 } : {}), ...(terminal ? { terminal } : {}),
@@ -330,7 +341,7 @@ export class PreviewRegistry {
       this.#assets.delete(earlier.gallery.files[0].id);
       this.#previews.delete(result.id);
     }
-    this.#previews.set(result.id, { gallery: result, expires, chat: pid, answer, waiting: earlier?.waiting ?? new Set() });
+    this.#previews.set(result.id, { gallery: result, expires, chat, answer, waiting: earlier?.waiting ?? new Set() });
     if (pid) this.#watch(pid);
     if (this.#previews.size > MAX_PREVIEWS) this.#remove([this.#oldest()]);
     this.#scheduleExpiry();
@@ -338,7 +349,7 @@ export class PreviewRegistry {
   }
 
   // The same file opened again by the same chat is a new version of its plan.
-  #earlierPlan(chat: number, path: string): Preview | undefined {
+  #earlierPlan(chat: number | string, path: string): Preview | undefined {
     return [...this.#previews.values()].find((preview) => preview.chat === chat && isPlan(preview.gallery.files)
       && this.#assets.get(preview.gallery.files[0].id)?.path === path);
   }
@@ -480,7 +491,7 @@ function socketUnavailable(path: string): Promise<boolean> {
   });
 }
 
-async function prepareSocket(path: string): Promise<void> {
+export async function prepareSocket(path: string): Promise<void> {
   const folder = lstatSync(dirname(path));
   const uid = process.getuid?.();
   if (!folder.isDirectory() || folder.uid !== uid || (folder.mode & 0o077)) {
