@@ -10,6 +10,7 @@
 .settings nav button[aria-selected="true"] { color: var(--ink); background: var(--raised); }
 .settings nav svg { width: 18px; height: 18px; }
 .settings nav em { margin-left: auto; color: var(--ink); font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
+.settings nav .update-badge { margin-left: auto; }
 .settings > aside > p { display: flex; align-items: center; gap: 9px; margin: auto 0 0; padding: 14px 8px 0; color: var(--ink-2); font-size: 12.5px; }
 
 .settings-page { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -87,6 +88,12 @@
 .update-hero .setting-controls { margin-top: 11px; }
 .update-hero button { border-color: #30343c; color: #f0f2f5; background: #15171b; }
 .update-hero .update-now { border-color: transparent; color: #0a0204; background: rgb(var(--light)); font-weight: 600; }
+/* An update is ready: an electric blue and a violet light chase each other around the button. */
+.update-hero .update-now[data-ready] { --edge: conic-gradient(from var(--light-at), transparent 4%, #1f7bff 30%, #fff 34%, transparent 35.5% 54%, #9a5cff 80%, #fff 84%, transparent 85.5%); position: relative; animation: light-runs 3.4s linear infinite; }
+.update-now[data-ready]::before, .update-now[data-ready]::after { content: ""; position: absolute; inset: -4px; padding: 1.5px; border-radius: 13px; background: var(--edge); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+/* Its soft light. The clear border leaves room for the blur, and the mask keeps it off the button. */
+.update-now[data-ready]::after { inset: -12px; padding: 4px; border: 8px solid transparent; border-radius: 22px; background: var(--edge) padding-box; filter: blur(3px); opacity: 0.75; }
+@media (prefers-reduced-motion: reduce) { .update-hero .update-now[data-ready] { animation: none; } }
 
 .settings details { padding: 0 15px; }
 .settings summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; list-style: none; cursor: pointer; }

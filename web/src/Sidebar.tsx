@@ -25,14 +25,15 @@ function UpdateRing({ update, icon }: { update: UpdateState; icon?: AppIcon }): 
 }
 
 function settingsTitle(update: UpdateState | undefined): string {
-  if (update?.status === 'failed') return 'Settings: the update did not work';
+  if (update?.status === 'ready') return `Settings: Joy ${update.next} is ready`;
+  if (!update?.asked) return 'Settings';
+  if (update.status === 'failed') return 'Settings: the update did not work';
   const percent = downloaded(update);
   return percent === undefined ? 'Settings' : `Settings: the update is at ${percent}%`;
 }
 
 export function Sidebar({ connected, conditions, freshPreviews, answerOnItsWay, openPreviews, settingsReady, openSettings, update, icon }: Props): ReactElement {
-  const asked = update?.asked ? update : undefined;
-  const title = settingsTitle(asked);
+  const title = settingsTitle(update);
   return (
     <aside className="sidebar">
       <WeatherBar conditions={conditions} />
@@ -41,7 +42,7 @@ export function Sidebar({ connected, conditions, freshPreviews, answerOnItsWay, 
         {!connected && <span className="reconnect" role="status" title="Core is restarting…"><span className="sr-only">Core is restarting…</span></span>}
         <StayAwake openPermissions={() => openSettings('permissions')} />
         <button type="button" className="icon settings-button" aria-haspopup="dialog" disabled={!settingsReady} onClick={() => openSettings(title === 'Settings' ? undefined : 'updates')} title={title}>
-          <GearIcon />{asked && <UpdateRing update={asked} icon={icon} />}<span className="sr-only">{title}</span>
+          <GearIcon />{update?.asked && <UpdateRing update={update} icon={icon} />}{update?.status === 'ready' && <span className="update-badge" aria-hidden="true">1</span>}<span className="sr-only">{title}</span>
         </button>
         <div className="brand-orb" aria-hidden="true"><OrbArt /></div>
       </div>

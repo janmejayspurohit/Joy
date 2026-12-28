@@ -5,7 +5,7 @@ export type Release = { version: string; notes: Note[] };
 export const RELEASES: Release[] = [
   { version: '0.2.6', notes: [
     { title: 'Word by word in any shell', text: '⌥← ⌥→ and ⌥⌫ stop at every word, and ⌘⌫ clears only what is before the cursor, over SSH too.' },
-    { title: 'Updates, out of your way', text: 'A small pill tells you what is new, and it leaves by itself.' },
+    { title: 'Updates, out of your way', text: 'An orange 1 on the gear says one is ready, and a small pill tells you what is new.' },
   ] },
   { version: '0.2.5', notes: [
     { title: 'Select from the first letter', text: 'The divider between panes takes the mouse only when you are on it.' },

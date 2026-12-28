@@ -39,7 +39,7 @@ export function Settings({ settings, theme, update, initialTab = 'look', showNew
       <aside>
         <h1 id="settings-title">Settings</h1>
         <nav role="tablist" aria-orientation="vertical">{TABS.map(({ id, label, Icon }) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-          <Icon />{label}{id === 'updates' && percent !== undefined && <em>{percent}%</em>}
+          <Icon />{label}{id === 'updates' && percent !== undefined && <em>{percent}%</em>}{id === 'updates' && update?.status === 'ready' && <span className="update-badge">1</span>}
         </button>)}</nav>
         <p><img src={APP_ICONS[settings.icon].image} alt="" width="28" height="28" />Joy {update?.version}</p>
       </aside>

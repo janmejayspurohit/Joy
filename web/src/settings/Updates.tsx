@@ -37,7 +37,7 @@ export function Updates({ settings, state, set, showNews }: { settings: Settings
         <h3>{headline(state)}</h3>
         <p role="status">{describe(state)}</p>
         {status === 'downloading' && <small>You can close Settings. The download goes on.</small>}
-        {!BUSY.has(status) && !leaving && <p className="setting-controls"><button type="button" className="update-now" onClick={() => window.joyUpdates?.update()}>{status === 'ready' ? 'Install now' : 'Check for updates'}</button>
+        {!BUSY.has(status) && !leaving && <p className="setting-controls"><button type="button" className="update-now" data-ready={status === 'ready' ? '' : undefined} onClick={() => window.joyUpdates?.update()}>{status === 'ready' ? 'Install now' : 'Check for updates'}</button>
           <button type="button" onClick={showNews}>Show what’s new</button></p>}
       </div>
     </div>

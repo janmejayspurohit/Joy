@@ -23,8 +23,7 @@
 .whats-new-list article p { margin: 1px 0 0; color: #b4babf; font: 13.5px/1.45 system-ui; }
 .whats-new footer { isolation: isolate; display: flex; align-items: center; justify-content: space-between; margin-top: 12px; color: #8d949b; font-size: 12px; }
 /* A light runs around the button's edge. It marks the button for the keyboard too, so there is no focus ring. */
-@property --light-at { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
-.whats-new footer button { position: relative; min-height: 38px; padding: 0 26px; border: 0; border-radius: 19px; outline: 0; color: #fff; background: #000; font: 600 14px system-ui; box-shadow: 0 0 22px rgba(var(--light), 0.22); transition: box-shadow 0.25s, scale 0.25s; animation: whats-new-light 3.2s linear infinite; }
+.whats-new footer button { position: relative; min-height: 38px; padding: 0 26px; border: 0; border-radius: 19px; outline: 0; color: #fff; background: #000; font: 600 14px system-ui; box-shadow: 0 0 22px rgba(var(--light), 0.22); transition: box-shadow 0.25s, scale 0.25s; animation: light-runs 3.2s linear infinite; }
 .whats-new footer button::before { content: ''; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; background: conic-gradient(from var(--light-at), rgba(var(--light), 0.28) 0 58%, rgb(var(--light)) 84%, #fff 92%, rgba(var(--light), 0.28)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .whats-new footer button::after { content: ''; position: absolute; inset: -3px; z-index: -1; border-radius: 22px; background: conic-gradient(from var(--light-at), transparent 62%, rgb(var(--light)) 88%, transparent); filter: blur(8px); opacity: 0.85; }
 .whats-new footer button:hover { box-shadow: 0 0 34px rgba(var(--light), 0.65), inset 0 0 0 1.5px rgb(var(--light)); }
@@ -43,7 +42,6 @@
 }
 
 @keyframes whats-new-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
-@keyframes whats-new-light { to { --light-at: 360deg; } }
 @keyframes update-pill-leaves { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) {
   .whats-new, .whats-new::backdrop, .whats-new footer button { animation: none; }
