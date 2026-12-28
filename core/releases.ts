@@ -3,9 +3,11 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.6', notes: [
+    { title: 'Word by word in any shell', text: '⌥← ⌥→ and ⌥⌫ stop at every word, and ⌘⌫ clears only what is before the cursor, over SSH too.' },
+  ] },
   { version: '0.2.5', notes: [
     { title: 'Select from the first letter', text: 'The divider between panes takes the mouse only when you are on it.' },
-    { title: 'Word by word in any shell', text: '⌥← ⌥→ and ⌥⌫ stop at every word, and ⌘⌫ clears only what is before the cursor, over SSH too.' },
   ] },
   { version: '0.2.4', notes: [
     { title: 'New Settings', text: 'Clean rows, icons on the left and the red button to close.' },
