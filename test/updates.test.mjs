@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { execFile, execFileSync } from 'node:child_process';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { before, test } from 'node:test';
+import { promisify } from 'node:util';
+import { isNewer, Updates } from '../shell/updates.ts';
+
+const API = 'https://api.github.com/repos/janmejayspurohit/Joy/releases';
+const JOY = 'identifier "test.joy"';
+
+async function makeApp(path, version, identifier = 'test.joy') {
+  await mkdir(join(path, 'Contents', 'MacOS'), { recursive: true });
+  await copyFile('/usr/bin/true', join(path, 'Contents', 'MacOS', 'Joy'));
+  await writeFile(join(path, 'Contents', 'Info.plist'), `<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Joy</string>
+    <key>CFBundleIdentifier</key><string>${identifier}</string><key>CFBundleShortVersionString</key><string>${version}</string></dict></plist>`);
+  execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', path], { stdio: 'ignore' });
+}
+
+const versionOf = async app => (await readFile(join(app, 'Contents', 'Info.plist'), 'utf8')).match(/String<\/key><string>([^<]+)/)[1];
+
+// Making a disk image takes seconds, so every test shares these three.
+const images = {};
+before(async () => {
+  const contents = { good: ['1.1.0'], stranger: ['1.1.0', 'test.other'], mislabelled: ['9.0.0'] };
+  await Promise.all(Object.entries(contents).map(async ([name, app]) => { images[name] = await makeImage(...app); }));
+});
+
+async function makeImage(version, identifier) {
+  const home = await mkdtemp('/tmp/joy-updates-image-');
+  try {
+    await makeApp(join(home, 'image', 'Joy.app'), version, identifier);
+    await promisify(execFile)('/usr/bin/hdiutil', ['create', '-quiet', '-srcfolder', join(home, 'image'), join(home, 'made.dmg')]);
+    return await readFile(join(home, 'made.dmg'));
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}
+
+// An installed 1.0.0, and a GitHub that offers what it is given.
+async function installed(t, { tag = 'v1.1.0', image = 'good', requirement = JOY, key, status = 200 } = {}) {
+  const home = await mkdtemp('/tmp/joy-updates-test-');
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const bundle = join(home, 'Joy.app');
+  await makeApp(bundle, '1.0.0');
+  const dmg = images[image];
+  const [asked, states, restarts] = [[], [], []];
+  const updates = new Updates({
+    version: '1.0.0', bundle, folder: join(home, 'update'), requirement,
+    readKey: async () => key, publish: state => states.push(state), restart: async () => { restarts.push(await versionOf(bundle)); },
+    async fetch(url, { headers }) {
+      asked.push([url.replace(API, ''), headers.Authorization]);
+      if (status !== 200) return new Response('', { status });
+      if (url.endsWith('/latest')) return Response.json({ tag_name: tag, assets: [{ name: 'Joy.dmg', url: `${API}/assets/7`, size: dmg.length }] });
+      return new Response(dmg);
+    },
+  });
+  return { updates, bundle, asked, states, restarts };
+}
+
+test('versions compare by number', () => {
+  assert.deepEqual([['0.10.0', '0.9.9'], ['1.0.0', '1.0.0'], ['0.9.9', '0.10.0'], ['1.0.1', '1.0.0']].map(pair => isNewer(...pair)), [true, false, false, true]);
+});
+
+test('Check for Updates downloads the newer Joy, puts it in place and restarts', async t => {
+  const { updates, bundle, asked, states, restarts } = await installed(t, { key: 'secret' });
+  await updates.updateNow();
+  assert.deepEqual(asked, [['/latest', 'Bearer secret'], ['/assets/7', 'Bearer secret']]);
+  assert.deepEqual([...new Set(states.map(({ status }) => status))], ['checking', 'downloading', 'ready', 'installing']);
+  assert.deepEqual([restarts, await versionOf(bundle)], [['1.1.0'], '1.1.0']);
+  execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', bundle]);
+});
+
+test('by itself Joy only gets it ready, and asks GitHub at most twice a day', async t => {
+  const { updates, bundle, asked, restarts } = await installed(t);
+  await updates.checkIfDue();
+  await updates.checkIfDue();
+  assert.deepEqual([updates.state.status, updates.state.next, asked.length, restarts.length, await versionOf(bundle)], ['ready', '1.1.0', 2, 0, '1.0.0']);
+  await updates.install();
+  assert.deepEqual(restarts, ['1.1.0']);
+});
+
+test('nothing changes when there is nothing newer, no key, another signer or another version inside', async t => {
+  const cases = [
+    [{ tag: 'v1.0.0' }, 'latest', undefined], [{ status: 404 }, 'key', undefined], [{ status: 401, key: 'old' }, 'key', /did not accept/],
+    [{ status: 500 }, 'failed', /500/], [{ image: 'stranger' }, 'failed', /not signed by the same person/],
+    [{ requirement: null }, 'failed', /not signed by the same person/], [{ image: 'mislabelled' }, 'failed', /says it is 9\.0\.0/],
+  ];
+  await Promise.all(cases.map(async ([given, status, problem]) => {
+    const { updates, bundle, restarts } = await installed(t, given);
+    await updates.updateNow();
+    assert.equal(updates.state.status, status, JSON.stringify(given));
+    if (problem) assert.match(updates.state.problem, problem);
+    assert.deepEqual([restarts.length, await versionOf(bundle)], [0, '1.0.0']);
+  }));
+});

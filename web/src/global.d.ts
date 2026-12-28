@@ -4,6 +4,7 @@ import type { Microphones, Permission, Permissions } from './permissions.ts';
 import type { TerminalMetrics } from './terminals/terminalMetrics.ts';
 import type { EarLine } from './voice/dictation.ts';
 import type { SpaceShortcut, SpaceShortcutState } from './voice/spaceKeys.ts';
+import type { UpdateState } from './updates.ts';
 import type { Conditions } from './weather/conditions.ts';
 
 declare global {
@@ -26,6 +27,13 @@ declare global {
       quit?: () => void;
       findFiles?: (cwd: string, paths: string[]) => Promise<(string | undefined)[]>;
       openFile?: (path: string, line?: number, column?: number) => void;
+    };
+    joyUpdates?: {
+      state: () => Promise<UpdateState | undefined>;
+      onState: (fn: (state: UpdateState) => void) => () => void;
+      onOpen: (fn: () => void) => () => void;
+      update: () => void;
+      setKey: (key: string) => void;
     };
     joyAwake?: {
       state: () => Promise<AwakeState>;

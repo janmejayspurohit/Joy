@@ -1,8 +1,8 @@
-import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, shell, ipcMain, session, systemPreferences, Tray, type MessageBoxOptions } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, shell, ipcMain, powerMonitor, safeStorage, session, systemPreferences, Tray, type MessageBoxOptions } from 'electron';
 import { Console } from 'node:console';
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { isAbsolute, join, resolve } from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { Stayup } from './stayup.ts';
 import { checkPermissions, fixPermission, listMicrophones } from './permissions.ts';
@@ -16,6 +16,7 @@ import { DEFAULT_RECORDINGS_FOLDER } from '../web/src/voice/recordings.ts';
 import type { SpaceShortcutState } from '../web/src/voice/spaceKeys.ts';
 import { AWAKE_DURATIONS, type AwakeDuration, type AwakeState } from '../web/src/awake.ts';
 import type { City } from '../core/settings.ts';
+import type { UpdateState } from '../web/src/updates.ts';
 import type { Conditions } from '../web/src/weather/conditions.ts';
 import { HOME, JOY_HOME, LOG_DIR, ensureDirs } from '../core/paths.ts';
 import { APP_ORIGIN, devUiOrigin, externalLink, isJoyPage, isJoySender } from './desktopPolicy.ts';
@@ -27,6 +28,7 @@ import { RotatingLog } from './rotatingLog.ts';
 import { Services, type CoreLink } from './services.ts';
 import { saveTerminalResume, trackTerminalResume } from './terminalResume.ts';
 import { registerUiScheme, serveUi } from './uiProtocol.ts';
+import { Updates } from './updates.ts';
 
 if (process.env.JOY_DEVTOOLS === '1') {
   app.commandLine.appendSwitch('remote-debugging-port', '9333');
@@ -61,6 +63,14 @@ if (!app.requestSingleInstanceLock()) {
 }
 globalThis.console = new Console(new RotatingLog(join(LOG_DIR, 'joy.log')));
 const services = new Services(APP_DIR);
+
+const UPDATE_KEY = join(JOY_HOME, 'update-key');
+const updates = app.isPackaged ? new Updates({
+  version: app.getVersion(), bundle: resolve(APP_DIR, '../../..'), folder: join(JOY_HOME, 'update'),
+  readKey: () => readFile(UPDATE_KEY).then((saved) => safeStorage.decryptString(saved), () => undefined),
+  publish: (state) => win?.webContents.send('update-state', state),
+  restart: restartWindow,
+}) : undefined;
 
 function readCommand(argv: string[]): string | undefined {
   return argv.map((arg) => COMMAND.exec(arg)?.[1]).find(Boolean);
@@ -369,6 +379,7 @@ async function finishQuit(): Promise<void> {
   if (!windowCloseRequested && !await confirmQuitIfActive()) return;
   if (quitting) return;
   await saveWindow();
+  await updates?.replace();
   if (win) await leaveFullScreenSpace(win);
   if (quitting) return;
   console.info('Joy is quitting through the app lifecycle.');
@@ -522,6 +533,29 @@ ipcMain.on('awake-set', function setAwake(event, duration: unknown, onlyWhileAct
   stayup.set(duration);
 });
 
+ipcMain.handle('update-state', function updateState(event): UpdateState | undefined {
+  return fromWindow(event) ? updates?.state : undefined;
+});
+ipcMain.on('update-now', function onUpdate(event): void {
+  if (!quitting && fromWindow(event)) void updates?.updateNow();
+});
+ipcMain.on('update-key', function onUpdateKey(event, key: unknown): void {
+  if (quitting || !fromWindow(event) || typeof key !== 'string') return;
+  void writeFile(UPDATE_KEY, safeStorage.encryptString(key), { mode: 0o600 }).then(() => updates?.updateNow());
+});
+
+// Nobody is typing behind a locked screen.
+async function installWhileAway(): Promise<void> {
+  if (quitting || ear || updates?.state.status !== 'ready' || await services.hasWaitingPreviews()) return;
+  await updates.install();
+}
+
+function showUpdates(): void {
+  showMain();
+  win?.webContents.send('update-open');
+  void updates?.updateNow();
+}
+
 function closeTerminals(scope: 'one' | 'all'): void {
   if (win?.isFocused()) win.webContents.send('terminal-close', scope);
 }
@@ -529,7 +563,10 @@ function closeTerminals(scope: 'one' | 'all'): void {
 // Replaces the default menu so ⌘W and ⇧⌘W close terminal panes; ⌘W with none left quits Joy.
 function installMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { role: 'appMenu' },
+    { label: 'Joy', submenu: [
+      { role: 'about' }, { label: 'Check for Updates…', enabled: Boolean(updates), click: showUpdates }, { type: 'separator' },
+      { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' },
+    ] },
     { label: 'File', submenu: [
       { label: 'Close Terminal', accelerator: 'CommandOrControl+W', click: function one() { closeTerminals('one'); } },
       { label: 'Close All Terminals', accelerator: 'CommandOrControl+Shift+W', click: function all() { closeTerminals('all'); } },
@@ -554,6 +591,7 @@ app.whenReady().then(function ready() {
     app.exit(1);
   });
   globalShortcut.register('CommandOrControl+Shift+J', showMain);
+  powerMonitor.on('lock-screen', () => void installWhileAway());
 });
 
 app.on('second-instance', function again(_event, argv): void {
@@ -568,6 +606,7 @@ app.on('activate', showMain);
 app.on('browser-window-focus', function recheckAwake(): void {
   if (stayup.state().duration !== null) win?.webContents.send('awake-state', stayup.state());
 });
+app.on('browser-window-focus', () => void updates?.checkIfDue());
 app.on('window-all-closed', function keep() { return undefined; });
 app.on('will-quit', function cleanup() { globalShortcut.unregisterAll(); });
 process.on('SIGTERM', quitWithoutAsking);

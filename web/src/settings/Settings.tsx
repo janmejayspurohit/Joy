@@ -5,11 +5,12 @@ import { APP_ICONS } from '../appIcons.ts';
 import { TERMINAL_FONTS, TERMINAL_SIZES, WEIGHT_NAMES, terminalTypeface } from '../fonts.ts';
 import { Permissions } from './Permissions.tsx';
 import { TerminalColorsSettings } from './TerminalColorsSettings.tsx';
+import { Updates } from './Updates.tsx';
 import { DEFAULT_RECORDINGS_FOLDER } from '../voice/recordings.ts';
 import type { SpaceShortcutState } from '../voice/spaceKeys.ts';
 
-export type SettingsTab = 'look' | 'terminal' | 'permissions';
-const TABS: { id: SettingsTab; label: string }[] = [{ id: 'look', label: 'Appearance' }, { id: 'terminal', label: 'Terminals' }, { id: 'permissions', label: 'Permissions' }];
+export type SettingsTab = 'look' | 'terminal' | 'permissions' | 'updates';
+const TABS: { id: SettingsTab; label: string }[] = [{ id: 'look', label: 'Appearance' }, { id: 'terminal', label: 'Terminals' }, { id: 'permissions', label: 'Permissions' }, { id: 'updates', label: 'Updates' }];
 const MODES: Record<S['mode'], string> = { system: 'Match macOS', dark: 'Dark', light: 'Light' };
 const BACKGROUND_SHORTCUT: Record<SpaceShortcutState, string> = {
   starting: 'Background shortcut is starting',
@@ -41,6 +42,7 @@ export function Settings({ settings, theme, initialTab = 'look', onClose }: { se
           {tab === 'look' && <Look settings={settings} set={set} />}
           {tab === 'terminal' && <Terminal settings={settings} theme={theme} set={set} openPermissions={() => setTab('permissions')} />}
           {tab === 'permissions' && <Permissions settings={settings} set={set} />}
+          {tab === 'updates' && <Updates />}
         </div>
       </div>
     </dialog>

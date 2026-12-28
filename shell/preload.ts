@@ -3,6 +3,7 @@ import type { SpaceShortcut, SpaceShortcutState } from '../web/src/voice/spaceKe
 import type { AppIcon, City } from '../core/settings.ts';
 import type { AwakeDuration } from '../web/src/awake.ts';
 import type { Microphones, Permission, Permissions } from '../web/src/permissions.ts';
+import type { UpdateState } from '../web/src/updates.ts';
 import type { Conditions } from '../web/src/weather/conditions.ts';
 import type { TerminalMetrics } from '../web/src/terminals/terminalMetrics.ts';
 import { isJoyPage } from './desktopPolicy.ts';
@@ -51,6 +52,14 @@ const awake = {
   onState: function onState(fn: (state: unknown) => void): () => void { return listen('awake-state', fn); },
 };
 
+const updates = {
+  state: function state(): Promise<UpdateState | undefined> { return ipcRenderer.invoke('update-state'); },
+  onState: function onState(fn: (state: UpdateState) => void): () => void { return listen('update-state', fn); },
+  onOpen: function onOpen(fn: () => void): () => void { return listen('update-open', fn); },
+  update: function update(): void { ipcRenderer.send('update-now'); },
+  setKey: function setKey(key: string): void { ipcRenderer.send('update-key', key); },
+};
+
 const ear = {
   start: function start(id: string): void { ipcRenderer.send('ear-start', id); },
   stop: function stop(id: string): void { ipcRenderer.send('ear-stop', id); },
@@ -70,4 +79,5 @@ if (process.isMainFrame && isJoyPage(location.href, arg('joy-ui-origin'))) {
   contextBridge.exposeInMainWorld('joy', joy);
   contextBridge.exposeInMainWorld('joyAwake', awake);
   contextBridge.exposeInMainWorld('joyEar', ear);
+  contextBridge.exposeInMainWorld('joyUpdates', updates);
 }

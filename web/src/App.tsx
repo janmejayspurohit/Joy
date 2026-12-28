@@ -241,6 +241,8 @@ export function App(): ReactElement {
     }
   }
 
+  useEffect(() => window.joyUpdates?.onOpen(() => void openSettings('updates')), []);
+
   function toggleSidebar(): void { setSidebarOpen(!sidebarOpen); }
 
   const nativeWindow = Boolean(window.joy) && !nativeFull;

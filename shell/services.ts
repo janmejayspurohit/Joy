@@ -37,6 +37,14 @@ export class Services {
     return { ...core, token: this.#token };
   }
 
+  // A drawing that waits for its answer would be gone after a restart.
+  hasWaitingPreviews(): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.#core?.once('message', ({ waiting }: { waiting: boolean }) => resolve(waiting));
+      this.#core?.postMessage('waiting-previews');
+    });
+  }
+
   restartCore(): void {
     this.#stopCore();
   }
