@@ -48,22 +48,16 @@ export class Updates {
   }
 
   async checkIfDue(): Promise<void> {
-    if (Date.now() - this.#checkedAt >= CHECK_EVERY_MS && this.#state.status !== 'ready') await this.#check();
+    if (Date.now() - this.#checkedAt < CHECK_EVERY_MS || this.#state.status === 'ready' || this.#working) return;
+    this.#asked = false;
+    await this.#check();
   }
 
-  /** Someone asked for the update, so the window shows it until they hide it. */
+  /** Someone asked for the update, so Joy restarts with it as soon as it is ready. */
   async prepare(): Promise<void> {
-    this.#ask(true);
-    if (this.#state.status !== 'ready') await this.#check();
-  }
-
-  hide(): void {
-    this.#ask(false);
-  }
-
-  #ask(asked: boolean): void {
-    this.#asked = asked;
+    this.#asked = true;
     this.#set(this.#state);
+    if (this.#state.status !== 'ready') await this.#check();
   }
 
   async install(): Promise<void> {

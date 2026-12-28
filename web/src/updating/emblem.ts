@@ -2,10 +2,10 @@ export const EMBLEM_WIDTH = 380;
 export const EMBLEM_HEIGHT = 270;
 export const TURN = Math.PI * 2;
 
-/** `part` goes from 0 to 1 with the download, and `rush` from 0 to 1 with the speed of the turn. `finish` counts seconds once the update is ready to go in. */
+/** `part` goes from 0 to 1 with the download, and `rush` from 0 to 1 with the speed of the turn. `finish` counts the seconds since a finished update began to go in. */
 export type Frame = { seconds: number; step: number; part: number; rush: number; finish: number };
 export type Draw = (frame: Frame) => void;
-export type Emblem = { finishSeconds: number; prepare: (canvas: HTMLCanvasElement) => Draw };
+export type Emblem = { prepare: (canvas: HTMLCanvasElement) => Draw };
 
 export function clamp(value: number): number {
   return Math.max(0, Math.min(1, value));

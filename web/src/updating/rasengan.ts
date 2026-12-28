@@ -66,4 +66,4 @@ function prepare(canvas: HTMLCanvasElement): Draw {
   };
 }
 
-export const rasengan: Emblem = { finishSeconds: 1.3, prepare };
+export const rasengan: Emblem = { prepare };

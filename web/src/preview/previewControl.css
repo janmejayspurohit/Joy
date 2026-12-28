@@ -27,14 +27,14 @@
 
 .preview-control-arrow {
   position: absolute;
-  inset: -5px -5px auto auto;
-  inline-size: 15px;
-  block-size: 15px;
-  color: #ff8a1f;
-  filter: drop-shadow(0 0 2.5px var(--plane)) drop-shadow(0 0 3px rgb(255 122 0 / 53%));
+  inset: -2px -2px auto auto;
+  inline-size: 9px;
+  block-size: 9px;
+  color: var(--send);
+  filter: drop-shadow(0 0 2.5px var(--plane)) drop-shadow(0 0 2px var(--send)) drop-shadow(0 0 5px var(--send));
   animation: preview-answer-leaves 1.6s infinite ease-in-out;
 }
-.preview-control-count + .preview-control-arrow { inset-inline: -5px auto; }
+.preview-control-count + .preview-control-arrow { inset-inline: -2px auto; }
 
 @keyframes preview-answer-leaves {
   0%, 100% { transform: translateY(1.2px); }

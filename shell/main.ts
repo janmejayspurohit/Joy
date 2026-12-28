@@ -550,9 +550,6 @@ ipcMain.handle('update-state', function updateState(event): UpdateState | undefi
 ipcMain.on('update-now', function onUpdate(event): void {
   if (!quitting && fromWindow(event)) void updates?.prepare();
 });
-ipcMain.on('update-hide', function onHide(event): void {
-  if (fromWindow(event)) updates?.hide();
-});
 ipcMain.on('update-install', function onInstall(event): void {
   if (!quitting && fromWindow(event)) void updates?.install();
 });

@@ -21,7 +21,7 @@ import { afterDictation } from './voice/afterDictation.ts';
 import { useConditions } from './weather/WeatherBar.tsx';
 
 const TERMINAL_RESTORE_SETTLE_MS = 3000;
-const UpdateProgress = lazy(() => import('./updating/UpdateProgress.tsx').then(({ UpdateProgress }) => ({ default: UpdateProgress })));
+const UpdateFinish = lazy(() => import('./updating/UpdateFinish.tsx').then(({ UpdateFinish }) => ({ default: UpdateFinish })));
 const WhatsNew = lazy(() => import('./updating/WhatsNew.tsx').then(({ WhatsNew }) => ({ default: WhatsNew })));
 const PreviewGallery = lazy(() => import('./preview/PreviewGallery.tsx').then(({ PreviewGallery }) => ({ default: PreviewGallery })));
 const PlanPanel = lazy(() => import('./plan/PlanPanel.tsx').then(({ PlanPanel }) => ({ default: PlanPanel })));
@@ -234,7 +234,6 @@ export function App(): ReactElement {
   const update = useUpdateState();
   const version = update?.version;
   const [news, setNews] = useState<News>();
-  const showsUpdate = update?.asked && ['downloading', 'ready', 'installing'].includes(update.status);
   useEffect(() => window.joyUpdates?.onOpen(() => void openSettings('updates')), []);
 
   const nativeWindow = Boolean(window.joy) && !nativeFull;
@@ -244,7 +243,10 @@ export function App(): ReactElement {
   const unseenPreview = looking && !looking.seen ? looking.files[0].id : undefined;
   const lookingAt = looking?.id;
   useEffect(function markSeen() { if (unseenPreview) core.send({ t: 'preview.seen', id: lookingAt }); }, [unseenPreview, lookingAt]);
-  const free = workspaceReady && !looking && !previewListOpen && !showSettings && !showsUpdate;
+  const reading = Boolean(looking) || previewListOpen || Boolean(news);
+  // An answer that is being written comes first. The update waits for it.
+  const finishesUpdate = !reading && update?.asked && ['ready', 'installing'].includes(update.status);
+  const free = workspaceReady && !reading && !showSettings && !finishesUpdate;
   useEffect(function showNewsOnce() {
     if (!free || !s || !version || s.seenVersion === version) return undefined;
     return afterDictation(function show() {
@@ -283,14 +285,14 @@ export function App(): ReactElement {
         <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} />
         <Sidebar connected={snap.connected} conditions={conditions}
           freshPreviews={snap.previews.filter(({ seen }) => !seen).length} answerOnItsWay={snap.previews.some(({ onItsWay }) => onItsWay)} openPreviews={() => setPreviewListOpen(true)}
-          settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} />
+          settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} update={update} icon={s?.icon} />
         {visiblePlan && <Suspense fallback={null}>
           <PlanPanel key={visiblePlan.id} plan={visiblePlan} from={askingPane(visiblePlan) ?? 'this chat'} reviews={planReviews.current} mediaUrl={previewMediaUrl}
             onSubmit={(fileIds, feedback) => core.confirmPreview(visiblePlan.id, { fileIds, feedback, images: [], comments: [] })} onClose={closePlan} />
         </Suspense>}
       </main>
-      {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} initialTab={settingsTab} showNews={() => version && setNews({ version, releases: unseenReleases(version, null) })} onClose={() => setSettingsDialog(undefined)} />}
-      {showsUpdate && s && <Suspense fallback={null}><UpdateProgress state={update} icon={s.icon} /></Suspense>}
+      {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} update={update} initialTab={settingsTab} showNews={() => version && setNews({ version, releases: unseenReleases(version, null) })} onClose={() => setSettingsDialog(undefined)} />}
+      {finishesUpdate && s && <Suspense fallback={null}><UpdateFinish state={update} icon={s.icon} /></Suspense>}
       {news && s && <Suspense fallback={null}><WhatsNew news={news} icon={s.icon} onClose={() => setNews(undefined)} /></Suspense>}
       {previewListOpen && panes && (
         <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={openFromList} onClose={() => setPreviewListOpen(false)} />

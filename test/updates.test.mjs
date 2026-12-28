@@ -63,8 +63,6 @@ test('Check for Updates downloads the newer Joy, puts it in place and restarts',
   await updates.prepare();
   assert.deepEqual([updates.state.status, updates.state.asked, restarts.length], ['ready', true, 0]);
   assert.ok(states.every((state) => state.asked), 'the window shows it from the start');
-  updates.hide();
-  assert.deepEqual([updates.state.status, updates.state.asked], ['ready', false]);
   await updates.install();
   assert.deepEqual(asked, [['/latest', undefined], ['/assets/7', undefined]]);
   assert.deepEqual([...new Set(states.map(({ status }) => status))], ['idle', 'checking', 'downloading', 'ready', 'installing']);

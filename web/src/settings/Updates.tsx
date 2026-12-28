@@ -1,34 +1,56 @@
 import type { ReactElement } from 'react';
 import { RELEASES } from '../../../core/releases.ts';
 import type { Settings } from '../client.ts';
-import { useUpdateState, type UpdateState } from '../updates.ts';
+import { downloaded, type UpdateState } from '../updates.ts';
+import { UpdateEmblem } from '../updating/UpdateEmblem.tsx';
+import { Card, Row } from './rows.tsx';
 
 const BUSY = new Set(['checking', 'downloading', 'installing']);
 
-function describe({ status, next, percent, problem }: UpdateState): string {
+function describe({ status, asked, next, percent = 0, size = 0, problem }: UpdateState): string {
+  const total = Math.round(size / 1e6);
   switch (status) {
-    case 'checking': return 'Checking…';
-    case 'latest': return 'You have the latest version.';
-    case 'downloading': return `Downloading Joy ${next}… ${percent}%`;
-    case 'ready': return `Joy ${next} is downloaded. It installs by itself when your screen locks or you quit Joy.`;
-    case 'installing': return `Installing Joy ${next}…`;
+    case 'checking': return 'Looking for a new version…';
+    case 'latest': return '✓ You have the latest version.';
+    case 'downloading': return percent === 100 ? 'Checking that it is really from you…' : `Downloading Joy ${next} · ${Math.round(total * percent / 100)} of ${total} MB`;
+    case 'ready': return asked ? 'Checked, it is really from you. Joy restarts now.' : `Joy ${next} is downloaded. It installs by itself when your screen locks or you quit Joy.`;
+    case 'installing': return 'Joy restarts now. Your terminals keep running.';
     case 'failed': return `The update did not work. ${problem ?? ''}`;
     default: return 'Joy looks for updates by itself, at most twice a day.';
   }
 }
 
-export function Updates({ settings, set, showNews }: { settings: Settings; set: (patch: Partial<Settings>) => void; showNews: () => void }): ReactElement {
-  const state = useUpdateState();
-  if (!state) return <p className="muted">This copy of Joy runs from source and does not update itself.</p>;
-  const { version, status } = state;
-  return <fieldset className="updates"><legend>Joy {version}</legend>
-    <p role="status">{describe(state)}</p>
-    <p className="updates-actions"><button type="button" disabled={BUSY.has(status)} onClick={() => window.joyUpdates?.update()}>{status === 'ready' ? 'Install now' : 'Check for updates'}</button>
-      <button type="button" onClick={showNews}>Show what’s new</button></p>
-    <p className="muted">Checking here installs a new version at once. Joy restarts for a moment and your terminals keep running.</p>
-    <label className="switch"><input type="checkbox" role="switch" checked={settings.hideWhatsNew} onChange={(event) => set({ hideWhatsNew: event.target.checked })} />
-      <span>Hide what’s new after an update<small>{settings.hideWhatsNew ? 'On: Joy updates without showing it.' : 'Off: it shows once after each update.'}</small></span></label>
-    {RELEASES.map((release, index) => <details key={release.version} open={!index}><summary>{index ? release.version : `What’s new in ${release.version}`}</summary>
-      <ul>{release.notes.map(({ title, text }) => <li key={title}><b>{title}.</b> {text}</li>)}</ul></details>)}
-  </fieldset>;
+function headline(state: UpdateState): string {
+  const percent = downloaded(state);
+  if (percent !== undefined) return `${percent}%`;
+  return state.asked && ['ready', 'installing'].includes(state.status) ? '✓' : `Joy ${state.version}`;
+}
+
+export function Updates({ settings, state, set, showNews }: { settings: Settings; state?: UpdateState; set: (patch: Partial<Settings>) => void; showNews: () => void }): ReactElement {
+  if (!state) return <p className="setting-note">This copy of Joy runs from source and does not update itself.</p>;
+  const { status, asked } = state;
+  const leaving = asked && status === 'ready';
+  return <>
+    <div className="setting-card update-hero">
+      <UpdateEmblem state={state} icon={settings.icon} />
+      <div>
+        <h3>{headline(state)}</h3>
+        <p role="status">{describe(state)}</p>
+        {status === 'downloading' && <small>You can close Settings. The download goes on.</small>}
+        {!BUSY.has(status) && !leaving && <p className="setting-controls"><button type="button" className="update-now" onClick={() => window.joyUpdates?.update()}>{status === 'ready' ? 'Install now' : 'Check for updates'}</button>
+          <button type="button" onClick={showNews}>Show what’s new</button></p>}
+      </div>
+    </div>
+    <Card title="After an update">
+      <label className="switch"><Row title="Hide what’s new" note={settings.hideWhatsNew ? 'On: Joy updates without showing it' : 'Off: it shows once after each update'}>
+        <input type="checkbox" role="switch" checked={settings.hideWhatsNew} onChange={(event) => set({ hideWhatsNew: event.target.checked })} />
+      </Row></label>
+    </Card>
+    <Card title="Every version">
+      {RELEASES.map(({ version, notes }, index) => <details key={version} open={!index}>
+        <summary>Joy {version}<small>{notes.map(({ title }) => title).join(', ')}</small></summary>
+        {notes.map(({ title, text }) => <p key={title}><b>{title}.</b> {text}</p>)}
+      </details>)}
+    </Card>
+  </>;
 }

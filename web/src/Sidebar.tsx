@@ -4,15 +4,35 @@ import { GearIcon } from './icons.tsx';
 import { PreviewControl } from './preview/PreviewControl.tsx';
 import type { SettingsTab } from './settings/Settings.tsx';
 import { StayAwake } from './StayAwake.tsx';
+import { downloaded, type UpdateState } from './updates.ts';
 import type { Conditions } from './weather/conditions.ts';
 import { WeatherBar } from './weather/WeatherBar.tsx';
+import type { AppIcon } from '../../core/settings.ts';
 
 type Props = {
   connected: boolean; conditions?: Conditions;
   freshPreviews: number; answerOnItsWay: boolean; openPreviews: () => void; settingsReady: boolean; openSettings: (tab?: SettingsTab) => void;
+  update?: UpdateState; icon?: AppIcon;
 };
 
-export function Sidebar({ connected, conditions, freshPreviews, answerOnItsWay, openPreviews, settingsReady, openSettings }: Props): ReactElement {
+// Only an update someone asked for shows here.
+function UpdateRing({ update, icon }: { update: UpdateState; icon?: AppIcon }): ReactElement | null {
+  const percent = update.status === 'failed' ? 100 : downloaded(update);
+  if (percent === undefined) return null;
+  return <svg className="update-ring" viewBox="0 0 36 36" data-icon={icon} data-failed={update.status === 'failed' ? '' : undefined} aria-hidden="true">
+    <circle cx="18" cy="18" r="16.5" /><circle cx="18" cy="18" r="16.5" pathLength="100" strokeDasharray={`${percent} 100`} />
+  </svg>;
+}
+
+function settingsTitle(update: UpdateState | undefined): string {
+  if (update?.status === 'failed') return 'Settings: the update did not work';
+  const percent = downloaded(update);
+  return percent === undefined ? 'Settings' : `Settings: the update is at ${percent}%`;
+}
+
+export function Sidebar({ connected, conditions, freshPreviews, answerOnItsWay, openPreviews, settingsReady, openSettings, update, icon }: Props): ReactElement {
+  const asked = update?.asked ? update : undefined;
+  const title = settingsTitle(asked);
   return (
     <aside className="sidebar">
       <WeatherBar conditions={conditions} />
@@ -20,8 +40,8 @@ export function Sidebar({ connected, conditions, freshPreviews, answerOnItsWay, 
       <div className="app-controls">
         {!connected && <span className="reconnect" role="status" title="Core is restarting…"><span className="sr-only">Core is restarting…</span></span>}
         <StayAwake openPermissions={() => openSettings('permissions')} />
-        <button type="button" className="icon" aria-haspopup="dialog" disabled={!settingsReady} onClick={() => openSettings()} title="Settings">
-          <GearIcon /><span className="sr-only">Settings</span>
+        <button type="button" className="icon settings-button" aria-haspopup="dialog" disabled={!settingsReady} onClick={() => openSettings(title === 'Settings' ? undefined : 'updates')} title={title}>
+          <GearIcon />{asked && <UpdateRing update={asked} icon={icon} />}<span className="sr-only">{title}</span>
         </button>
         <div className="brand-orb" aria-hidden="true"><OrbArt /></div>
       </div>

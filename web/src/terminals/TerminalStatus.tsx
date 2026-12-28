@@ -4,16 +4,17 @@ import './terminalStatus.css';
 
 const HISTORY_SIZE = 50;
 const LINE_WIDTH = 2;
+const NEON_BLUR = 4;
 const MIB = 1024 ** 2;
 const GIB = MIB * 1024;
 type Metric = 'cpu' | 'memory' | 'receive' | 'send';
 type History = Record<Metric, (number | undefined)[]>;
 const emptyHistory: History = { cpu: [], memory: [], receive: [], send: [] };
-const SERIES: Record<Metric, { label: string; name: string; color: string; minimumRange: number }> = {
+const SERIES: Record<Metric, { label: string; name: string; color: string; minimumRange: number; glow?: true }> = {
   cpu: { label: 'CPU', name: 'System CPU', color: '--accent', minimumRange: 5 },
   memory: { label: 'RAM', name: 'Memory used', color: '--memory', minimumRange: 64 * MIB },
   receive: { label: '↓', name: 'Network receive rate', color: '--receive', minimumRange: 1000 },
-  send: { label: '↑', name: 'Network send rate', color: '--send', minimumRange: 1000 },
+  send: { label: '↑', name: 'Network send rate', color: '--send', minimumRange: 1000, glow: true },
 };
 // In a pair the first series grows up and the second down, so uploads rise and downloads fall.
 const GRAPHS: Metric[][] = [['cpu'], ['memory'], ['send', 'receive']];
@@ -97,20 +98,24 @@ function Graph({ metrics, history }: { metrics: Metric[]; history: History }): R
     const scaleFactor = window.devicePixelRatio;
     canvas.width = Math.round(width * scaleFactor);
     canvas.height = Math.round(height * scaleFactor);
-    const context = canvas.getContext('2d');
+    const context = canvas.getContext('2d', { colorSpace: 'display-p3' });
     if (!context) return;
     context.scale(scaleFactor, scaleFactor);
     const styles = getComputedStyle(canvas);
     const twin = metrics.length > 1;
     metrics.forEach((metric, index) => {
-      const { color, minimumRange } = SERIES[metric];
+      const { color, minimumRange, glow: neon } = SERIES[metric];
       const direction = index ? -1 : 1;
       const base = twin ? height / 2 - direction / 2 : height;
       const reach = twin ? direction * (height / 2 - LINE_WIDTH - 2) : height - LINE_WIDTH - 2;
       // Half the height leaves little room for the fade, so it starts stronger.
       const glow: [number, number] = twin ? [22, 80] : [2, 55];
-      drawSeries(context, sparklineLevels(history[metric], minimumRange), styles.getPropertyValue(color), width, base, reach, glow);
+      const ink = styles.getPropertyValue(color);
+      context.shadowColor = neon ? ink : 'transparent';
+      context.shadowBlur = NEON_BLUR * scaleFactor;
+      drawSeries(context, sparklineLevels(history[metric], minimumRange), ink, width, base, reach, glow);
     });
+    context.shadowColor = 'transparent';
     if (twin) {
       context.fillStyle = styles.getPropertyValue('--grid');
       context.fillRect(0, height / 2 - 0.5, width, 1);

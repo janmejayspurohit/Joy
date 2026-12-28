@@ -19,7 +19,7 @@
 .terminal-metric { display: flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
 .terminal-metric-label { color: var(--ink-2); }
 .terminal-metric-label[data-metric="receive"] { color: var(--receive); }
-.terminal-metric-label[data-metric="send"] { color: var(--send); }
+.terminal-metric-label[data-metric="send"] { color: var(--send); text-shadow: 0 0 3px, 0 0 8px; }
 .terminal-metric canvas { flex: 1; width: 0; min-width: 0; height: 26px; }
 @container (max-width: 480px) {
   .terminal-status { gap: 4px; padding-inline: 4px; font-size: 10px; }

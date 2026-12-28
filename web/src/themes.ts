@@ -44,8 +44,8 @@ export const ACCENTS: Record<string, { label: string; dark: string; light: strin
 };
 
 const METRIC_COLORS = {
-  dark: { memory: '#22c06a', receive: '#7d8fff', send: '#ff8f3f' },
-  light: { memory: '#0b7a43', receive: '#3346d1', send: '#b84d00' },
+  dark: { memory: '#22c06a', receive: '#7d8fff', send: 'color(display-p3 1 0.42 0)' },
+  light: { memory: '#0b7a43', receive: '#3346d1', send: '#e85500' },
 };
 
 export type Resolved = { dark: boolean; palette: Palette; accent: string; memory: string; receive: string; send: string };

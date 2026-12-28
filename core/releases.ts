@@ -3,6 +3,11 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.4', notes: [
+    { title: 'New Settings', text: 'Clean rows, icons on the left and the red button to close.' },
+    { title: 'Updates stay in Settings', text: 'Your symbol fills up on the Updates page. Close Settings, and a ring around the gear shows how far it is.' },
+    { title: 'Neon orange', text: 'The previews arrow, now smaller, the upload graph and the upload arrow glow in one colour.' },
+  ] },
   { version: '0.2.3', notes: [
     { title: 'A light on Done', text: 'The button that closes this page is black now, with a light running around it.' },
   ] },
