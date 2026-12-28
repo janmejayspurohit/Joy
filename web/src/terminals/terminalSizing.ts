@@ -29,7 +29,6 @@ export function measureTerminalSizes(area: HTMLElement, rects: Rect[], typeface:
     rects.forEach((rect) => {
       pane.style.width = `${rect.w * 100}%`;
       pane.style.height = `${rect.h * 100}%`;
-      pane.toggleAttribute('data-right-edge', rect.x + rect.w >= 1 - Number.EPSILON);
       const size = fit.proposeDimensions();
       if (size && Number.isInteger(size.cols) && Number.isInteger(size.rows)) {
         sizes.set(rect.id, { cols: Math.min(size.cols, 1024), rows: Math.min(size.rows, 1024) });
