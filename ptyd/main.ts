@@ -117,6 +117,8 @@ function shellEnv(): Record<string, string> {
   const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined));
   // Left set, it would turn every Electron app started from a pane into plain Node.
   delete env.ELECTRON_RUN_AS_NODE;
+  // Joy started over SSH would send its terminals' previews to the Mac that connection came from.
+  delete env.LC_JOY;
   // An app opened from the Dock has no locale, and shells then garble anything beyond ASCII.
   env.LANG ??= 'en_US.UTF-8';
   return Object.assign(env, { TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'Joy', JOY_EXEC: process.execPath, PATH: `${env.PATH}:${BIN_DIR}` });

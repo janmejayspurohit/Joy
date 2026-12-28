@@ -217,6 +217,21 @@ test('PTYs report the shell directory after cd without attaching a viewer', asyn
   assert.equal(terminal.msgs.some(message => message.ev === 'data'), false);
 });
 
+test('terminals do not take over the preview link of the connection Joy was started from', async function ownLink(t) {
+  const sock = daemon(t, { SHELL: '/bin/sh', LC_JOY: 'd'.repeat(32) });
+  await wait(800);
+  const terminal = client(sock);
+  await terminal.ready;
+  t.after(() => terminal.s.destroy());
+
+  terminal.send({ op: 'open', id: 'link', cwd: '/' });
+  await nextMessage(terminal, message => message.ev === 'opened' && message.term.id === 'link');
+  terminal.send({ op: 'attach', id: 'link' });
+  terminal.send({ op: 'write', id: 'link', data: 'echo "link=[$LC_JOY]"\r' });
+  await nextMessage(terminal, message => message.ev === 'data' && /link=\[d*\]/.test(message.chunk));
+  assert.match(text(terminal, 'link'), /link=\[\]/);
+});
+
 const output = (terminal, id) => terminal.msgs.filter((m) => m.ev === 'data' && m.id === id && !m.replay);
 const text = (terminal, id) => output(terminal, id).map((m) => m.chunk).join('');
 
