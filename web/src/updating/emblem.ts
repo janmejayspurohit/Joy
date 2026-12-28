@@ -1,0 +1,57 @@
+export const EMBLEM_WIDTH = 380;
+export const EMBLEM_HEIGHT = 270;
+export const TURN = Math.PI * 2;
+
+/** `part` goes from 0 to 1 with the download. `finish` counts seconds once the update is ready to go in. */
+export type Frame = { seconds: number; step: number; part: number; finish: number };
+export type Draw = (frame: Frame) => void;
+export type Emblem = { finishSeconds: number; prepare: (canvas: HTMLCanvasElement) => Draw };
+
+export function clamp(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+export function ease(value: number): number {
+  const x = clamp(value);
+  return x * x * (3 - 2 * x);
+}
+
+export function between(low: number, high: number): number {
+  return low + Math.random() * (high - low);
+}
+
+export function many<T>(count: number, make: (index: number) => T): T[] {
+  return Array.from({ length: count }, (_, index) => make(index));
+}
+
+export function drawingContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const scale = Math.max(2, window.devicePixelRatio);
+  canvas.width = EMBLEM_WIDTH * scale;
+  canvas.height = EMBLEM_HEIGHT * scale;
+  const c = canvas.getContext('2d');
+  if (!c) throw new Error('This window cannot draw.');
+  c.scale(scale, scale);
+  return c;
+}
+
+export function circle(c: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
+  c.beginPath();
+  c.arc(x, y, radius, 0, TURN);
+}
+
+/** Light that has faded out completely at `outer`, so it never ends in an edge. */
+export function radialLight(c: CanvasRenderingContext2D, x: number, y: number, inner: number, outer: number, stops: [number, string][]): CanvasGradient {
+  const light = c.createRadialGradient(x, y, inner, x, y, outer);
+  for (const [at, color] of stops) light.addColorStop(at, color);
+  return light;
+}
+
+export function shockwaves(c: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string, progress: number[]): void {
+  for (const wave of progress) {
+    if (wave <= 0 || wave >= 1) continue;
+    c.strokeStyle = `rgba(${color}, ${(1 - wave) * 0.85})`;
+    c.lineWidth = 5 * (1 - wave) + 0.5;
+    circle(c, x, y, radius + wave * 130);
+    c.stroke();
+  }
+}

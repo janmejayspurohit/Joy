@@ -64,18 +64,24 @@ test('versions compare by number', () => {
 
 test('Check for Updates downloads the newer Joy, puts it in place and restarts', async t => {
   const { updates, bundle, asked, states, restarts } = await installed(t);
-  await updates.updateNow();
+  await updates.prepare();
+  assert.deepEqual([updates.state.status, updates.state.asked, restarts.length], ['ready', true, 0]);
+  assert.ok(states.every((state) => state.asked), 'the window shows it from the start');
+  updates.hide();
+  assert.deepEqual([updates.state.status, updates.state.asked], ['ready', false]);
+  await updates.install();
   assert.deepEqual(asked, [['/latest', undefined], ['/assets/7', undefined]]);
-  assert.deepEqual([...new Set(states.map(({ status }) => status))], ['checking', 'downloading', 'ready', 'installing']);
+  assert.deepEqual([...new Set(states.map(({ status }) => status))], ['idle', 'checking', 'downloading', 'ready', 'installing']);
   assert.deepEqual([restarts, await versionOf(bundle)], [['1.1.0'], '1.1.0']);
   execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', bundle]);
 });
 
 test('by itself Joy only gets it ready, and asks GitHub at most twice a day', async t => {
-  const { updates, bundle, asked, restarts } = await installed(t);
+  const { updates, bundle, asked, states, restarts } = await installed(t);
   await updates.checkIfDue();
   await updates.checkIfDue();
   assert.deepEqual([updates.state.status, updates.state.next, asked.length, restarts.length, await versionOf(bundle)], ['ready', '1.1.0', 2, 0, '1.0.0']);
+  assert.equal(states.some((state) => state.asked), false, 'the window shows nothing');
   await updates.install();
   assert.deepEqual(restarts, ['1.1.0']);
 });
@@ -88,7 +94,8 @@ test('nothing changes when there is nothing newer, no answer, another signer or 
   ];
   await Promise.all(cases.map(async ([given, status, problem]) => {
     const { updates, bundle, restarts } = await installed(t, given);
-    await updates.updateNow();
+    await updates.prepare();
+    await updates.install();
     assert.equal(updates.state.status, status, JSON.stringify(given));
     if (problem) assert.match(updates.state.problem, problem);
     assert.deepEqual([restarts.length, await versionOf(bundle)], [0, '1.0.0']);

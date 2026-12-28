@@ -36,6 +36,8 @@ declare global {
       onState: (fn: (state: UpdateState) => void) => () => void;
       onOpen: (fn: () => void) => () => void;
       update: () => void;
+      hide: () => void;
+      install: () => void;
     };
     joyAwake?: {
       state: () => Promise<AwakeState>;

@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactElement } from 'react';
-import type { UpdateState } from '../updates.ts';
+import type { ReactElement } from 'react';
+import { useUpdateState, type UpdateState } from '../updates.ts';
 
 const BUSY = new Set(['checking', 'downloading', 'installing']);
 
@@ -16,12 +16,7 @@ function describe({ status, next, percent, problem }: UpdateState): string {
 }
 
 export function Updates(): ReactElement {
-  const [state, setState] = useState<UpdateState>();
-  useEffect(function follow() {
-    const updates = window.joyUpdates;
-    void updates?.state().then((current) => setState((latest) => latest ?? current));
-    return updates?.onState(setState);
-  }, []);
+  const state = useUpdateState();
   if (!state) return <p className="muted">This copy of Joy runs from source and does not update itself.</p>;
   const { version, status } = state;
   return <fieldset className="updates"><legend>Joy {version}</legend>

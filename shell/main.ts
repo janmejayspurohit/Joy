@@ -548,7 +548,13 @@ ipcMain.handle('update-state', function updateState(event): UpdateState | undefi
   return fromWindow(event) ? updates?.state : undefined;
 });
 ipcMain.on('update-now', function onUpdate(event): void {
-  if (!quitting && fromWindow(event)) void updates?.updateNow();
+  if (!quitting && fromWindow(event)) void updates?.prepare();
+});
+ipcMain.on('update-hide', function onHide(event): void {
+  if (fromWindow(event)) updates?.hide();
+});
+ipcMain.on('update-install', function onInstall(event): void {
+  if (!quitting && fromWindow(event)) void updates?.install();
 });
 
 // Nobody is typing behind a locked screen.
@@ -560,7 +566,7 @@ async function installWhileAway(): Promise<void> {
 function showUpdates(): void {
   showMain();
   win?.webContents.send('update-open');
-  void updates?.updateNow();
+  void updates?.prepare();
 }
 
 function closeTerminals(scope: 'one' | 'all'): void {

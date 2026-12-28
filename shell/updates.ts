@@ -40,11 +40,12 @@ export class Updates {
   readonly #options: Options;
   #state: UpdateState;
   #checkedAt = 0;
+  #asked = false;
   #working: Promise<void> | undefined;
 
   constructor(options: Options) {
     this.#options = options;
-    this.#state = { version: options.version, status: 'idle' };
+    this.#state = { version: options.version, status: 'idle', asked: false };
   }
 
   get state(): UpdateState {
@@ -55,9 +56,19 @@ export class Updates {
     if (Date.now() - this.#checkedAt >= CHECK_EVERY_MS && this.#state.status !== 'ready') await this.#check();
   }
 
-  async updateNow(): Promise<void> {
+  /** Someone asked for the update, so the window shows it until they hide it. */
+  async prepare(): Promise<void> {
+    this.#ask(true);
     if (this.#state.status !== 'ready') await this.#check();
-    await this.install();
+  }
+
+  hide(): void {
+    this.#ask(false);
+  }
+
+  #ask(asked: boolean): void {
+    this.#asked = asked;
+    this.#set(this.#state);
   }
 
   async install(): Promise<void> {
@@ -120,7 +131,7 @@ export class Updates {
         await file.writeFile(chunk);
         received += chunk.length;
         const percent = Math.floor(100 * received / size);
-        if (percent !== this.#state.percent) this.#set({ status: 'downloading', next, percent });
+        if (percent !== this.#state.percent) this.#set({ status: 'downloading', next, percent, size });
       }
     } finally {
       await file.close();
@@ -148,8 +159,8 @@ export class Updates {
     this.#set({ status: 'failed', problem: message });
   }
 
-  #set(state: Omit<UpdateState, 'version'>): void {
-    this.#state = { version: this.#options.version, ...state };
+  #set(state: Omit<UpdateState, 'version' | 'asked'>): void {
+    this.#state = { ...state, version: this.#options.version, asked: this.#asked };
     this.#options.publish(this.#state);
   }
 }

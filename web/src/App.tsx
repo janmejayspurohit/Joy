@@ -14,11 +14,13 @@ import { focusTerminal, openTerminal, requestTerminalOpen, splitTerminal } from 
 import { lostTerminals, readTerminalWorkspace, terminalStartupPlan, type SavedTerminal } from './terminals/terminalSession.ts';
 import { terminalColors } from './terminalColors.ts';
 import { applyTheme, resolveTheme } from './themes.ts';
+import { useUpdateState } from './updates.ts';
 import { useConditions } from './weather/WeatherBar.tsx';
 
 const TERMINAL_RESTORE_SETTLE_MS = 3000;
 const SIDEBAR_KEY = 'joy.side';
 const HISTORY = 'history';
+const UpdateProgress = lazy(() => import('./updating/UpdateProgress.tsx').then(({ UpdateProgress }) => ({ default: UpdateProgress })));
 const PreviewGallery = lazy(() => import('./preview/PreviewGallery.tsx').then(({ PreviewGallery }) => ({ default: PreviewGallery })));
 const PlanPanel = lazy(() => import('./plan/PlanPanel.tsx').then(({ PlanPanel }) => ({ default: PlanPanel })));
 
@@ -241,6 +243,8 @@ export function App(): ReactElement {
     }
   }
 
+  const update = useUpdateState();
+  const showsUpdate = update?.asked && ['downloading', 'ready', 'installing'].includes(update.status);
   useEffect(() => window.joyUpdates?.onOpen(() => void openSettings('updates')), []);
 
   function toggleSidebar(): void { setSidebarOpen(!sidebarOpen); }
@@ -280,6 +284,7 @@ export function App(): ReactElement {
         </Suspense>}
       </main>
       {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} initialTab={settingsTab} onClose={() => setSettingsDialog(undefined)} />}
+      {showsUpdate && s && <Suspense fallback={null}><UpdateProgress state={update} icon={s.icon} /></Suspense>}
       {previewTarget === HISTORY && panes && (
         <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={openPreview} onClose={() => setPreviewTarget(undefined)} />
       )}
