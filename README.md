@@ -10,7 +10,7 @@ Open `Joy.dmg` and drag Joy to Applications. Joy is signed with a personal certi
 
 ## Updates
 
-Joy looks for a newer release on GitHub at most twice a day and downloads it. It installs when the screen locks or you quit Joy, or at once from Joy → Check for Updates…. Terminals keep running. An update must carry the same signature as the Joy it replaces.
+Joy looks for a newer release on GitHub once a day and downloads it. It installs when the screen locks or you quit Joy, or at once from Joy → Check for Updates…. Terminals keep running. An update must carry the same signature as the Joy it replaces.
 
 ## Previews over SSH
 

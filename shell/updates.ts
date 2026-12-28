@@ -8,7 +8,7 @@ import type { UpdateState } from '../web/src/updates.ts';
 const run = promisify(execFile);
 const RELEASES = 'https://api.github.com/repos/janmejayspurohit/Joy/releases';
 const IMAGE = 'Joy.dmg';
-const CHECK_EVERY_MS = 12 * 60 * 60_000;
+const CHECK_EVERY_MS = 24 * 60 * 60_000;
 
 type Asset = { name: string; url: string; size: number };
 type Release = { tag_name: string; assets: Asset[] };

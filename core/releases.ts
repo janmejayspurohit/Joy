@@ -1,10 +1,11 @@
-export type Note = { title: string; text: string; art?: 'icons' | 'spaces' | 'key' };
+export type Note = { title: string; text: string };
 export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
   { version: '0.2.6', notes: [
     { title: 'Word by word in any shell', text: '⌥← ⌥→ and ⌥⌫ stop at every word, and ⌘⌫ clears only what is before the cursor, over SSH too.' },
+    { title: 'Updates, out of your way', text: 'A small pill tells you what is new, and it leaves by itself.' },
   ] },
   { version: '0.2.5', notes: [
     { title: 'Select from the first letter', text: 'The divider between panes takes the mouse only when you are on it.' },
@@ -18,9 +19,9 @@ export const RELEASES: Release[] = [
     { title: 'A light on Done', text: 'The button that closes this page is black now, with a light running around it.' },
   ] },
   { version: '0.2.2', notes: [
-    { title: 'Updates worth watching', text: 'The Sharingan or the Rasengan, whichever is your app icon.', art: 'icons' },
-    { title: 'Three quick spaces, fixed', text: 'Dictation keeps listening and no longer hangs.', art: 'spaces' },
-    { title: 'No GitHub key', text: 'Joy updates without asking you for one.', art: 'key' },
+    { title: 'Updates worth watching', text: 'The Sharingan or the Rasengan, whichever is your app icon.' },
+    { title: 'Three quick spaces, fixed', text: 'Dictation keeps listening and no longer hangs.' },
+    { title: 'No GitHub key', text: 'Joy updates without asking you for one.' },
     { title: 'Back to your previews', text: 'Close a preview you opened from the list, and the list is there again.' },
     { title: 'An orange arrow', text: 'It rises from the previews button while your answer is on its way.' },
     { title: 'Only the narrow sidebar', text: 'The wide one and its button are gone, so your terminals keep the room.' },

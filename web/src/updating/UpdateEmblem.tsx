@@ -9,8 +9,8 @@ const FULL_SECONDS = 1.6;
 // How fast the turn gets to its new speed.
 const SPIN_PER_SECOND = 4;
 
-/** The app icon as a living picture. It fills with the download and turns faster while Joy works. `finished` is how many seconds of its ending have played already. */
-export function UpdateEmblem({ state, icon, finished = 0, className = 'update-emblem' }: { state: UpdateState; icon: AppIcon; finished?: number; className?: string }): ReactElement {
+/** The app icon as a living picture. It fills with the download and turns faster while Joy works. */
+export function UpdateEmblem({ state, icon, className = 'update-emblem' }: { state: UpdateState; icon: AppIcon; className?: string }): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(state);
   latest.current = state;
@@ -19,7 +19,7 @@ export function UpdateEmblem({ state, icon, finished = 0, className = 'update-em
     if (!canvas.current) return undefined;
     const draw = EMBLEMS[icon].prepare(canvas.current);
     const still = window.matchMedia(REDUCED_MOTION).matches;
-    let [seconds, part, rush, finish, before] = [2, latest.current.status === 'downloading' ? 0 : 1, 0, finished, performance.now()];
+    let [seconds, part, rush, finish, before] = [2, latest.current.status === 'downloading' ? 0 : 1, 0, 0, performance.now()];
     let frame = requestAnimationFrame(function next(now) {
       const step = still ? 0 : Math.min(0.05, (now - before) / 1000);
       before = now;

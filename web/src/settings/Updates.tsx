@@ -16,7 +16,7 @@ function describe({ status, asked, next, percent = 0, size = 0, problem }: Updat
     case 'ready': return asked ? 'Checked, it is really from you. Joy restarts now.' : `Joy ${next} is downloaded. It installs by itself when your screen locks or you quit Joy.`;
     case 'installing': return 'Joy restarts now. Your terminals keep running.';
     case 'failed': return `The update did not work. ${problem ?? ''}`;
-    default: return 'Joy looks for updates by itself, at most twice a day.';
+    default: return 'Joy looks for updates by itself, once a day.';
   }
 }
 

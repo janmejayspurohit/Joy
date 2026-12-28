@@ -243,7 +243,7 @@ export function App(): ReactElement {
   const unseenPreview = looking && !looking.seen ? looking.files[0].id : undefined;
   const lookingAt = looking?.id;
   useEffect(function markSeen() { if (unseenPreview) core.send({ t: 'preview.seen', id: lookingAt }); }, [unseenPreview, lookingAt]);
-  const reading = Boolean(looking) || previewListOpen || Boolean(news);
+  const reading = Boolean(looking) || previewListOpen || Boolean(news?.open);
   // An answer that is being written comes first. The update waits for it.
   const finishesUpdate = !reading && update?.asked && ['ready', 'installing'].includes(update.status);
   const free = workspaceReady && !reading && !showSettings && !finishesUpdate;
@@ -251,7 +251,7 @@ export function App(): ReactElement {
     if (!free || !s || !version || s.seenVersion === version) return undefined;
     return afterDictation(function show() {
       const releases = unseenReleases(version, s.seenVersion);
-      if (releases.length && !s.hideWhatsNew) setNews({ version, from: s.seenVersion ?? undefined, releases });
+      if (releases.length && !s.hideWhatsNew) setNews({ version, from: s.seenVersion ?? undefined, releases, open: false });
       core.send({ t: 'settings.update', patch: { seenVersion: version } });
     });
   }, [free, s, version]);
@@ -291,9 +291,9 @@ export function App(): ReactElement {
             onSubmit={(fileIds, feedback) => core.confirmPreview(visiblePlan.id, { fileIds, feedback, images: [], comments: [] })} onClose={closePlan} />
         </Suspense>}
       </main>
-      {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} update={update} initialTab={settingsTab} showNews={() => version && setNews({ version, releases: unseenReleases(version, null) })} onClose={() => setSettingsDialog(undefined)} />}
+      {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} update={update} initialTab={settingsTab} showNews={() => version && setNews({ version, releases: unseenReleases(version, null), open: true })} onClose={() => setSettingsDialog(undefined)} />}
       {finishesUpdate && s && <Suspense fallback={null}><UpdateFinish state={update} icon={s.icon} /></Suspense>}
-      {news && s && <Suspense fallback={null}><WhatsNew news={news} icon={s.icon} onClose={() => setNews(undefined)} /></Suspense>}
+      {news && s && <Suspense fallback={null}><WhatsNew news={news} icon={s.icon} onOpen={() => setNews({ ...news, open: true })} onClose={() => setNews(undefined)} /></Suspense>}
       {previewListOpen && panes && (
         <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={openFromList} onClose={() => setPreviewListOpen(false)} />
       )}

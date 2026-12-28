@@ -70,7 +70,7 @@ test('Check for Updates downloads the newer Joy, puts it in place and restarts',
   execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', bundle]);
 });
 
-test('by itself Joy only gets it ready, and asks GitHub at most twice a day', async t => {
+test('by itself Joy only gets it ready, and asks GitHub once a day', async t => {
   const { updates, bundle, asked, states, restarts } = await installed(t);
   await updates.checkIfDue();
   await updates.checkIfDue();

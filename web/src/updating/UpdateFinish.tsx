@@ -1,54 +1,25 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
 import type { AppIcon } from '../../../core/settings.ts';
 import type { UpdateState } from '../updates.ts';
 import { afterDictation } from '../voice/afterDictation.ts';
-import { REDUCED_MOTION } from '../voice/dictation.ts';
-import { EMBLEM_HEIGHT, EMBLEM_WIDTH } from './emblem.ts';
 import { UpdateEmblem } from './UpdateEmblem.tsx';
-import { useModal } from './useModal.ts';
-import './updateFinish.css';
+import './whatsNew.css';
 
-// Time to see the full picture and the check mark first.
-const SEEN_MS = 1700;
-const GROW_MS = 1500;
-const PAST_THE_EDGES = 2.6;
+// Time for the emblem to play its ending.
+const SEEN_MS = 2700;
 
-// The picture leaves from where it is on screen, or from the gear when Settings is closed.
-function startingPlace(): { x: number; y: number; width: number } {
-  const from = document.querySelector('.update-emblem') ?? document.querySelector('.settings-button');
-  const { left, top, width, height } = from?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, innerHeight / 2, 40, 40);
-  return { x: left + width / 2, y: top + height / 2, width };
-}
-
-function Grow({ state, icon }: { state: UpdateState; icon: AppIcon }): ReactElement {
-  const dialog = useModal();
-  const [{ x, y, width }] = useState(startingPlace);
-  useEffect(function growThenInstall() {
-    const still = window.matchMedia(REDUCED_MOTION).matches;
-    const picture = dialog.current?.firstElementChild;
-    const place = (centerX: number, centerY: number, scale: number): string =>
-      `translate(${centerX - EMBLEM_WIDTH / 2}px, ${centerY - EMBLEM_HEIGHT / 2}px) scale(${scale})`;
-    const from = place(x, y, width / EMBLEM_WIDTH);
-    const to = place(innerWidth / 2, innerHeight / 2, PAST_THE_EDGES * Math.max(innerWidth / EMBLEM_WIDTH, innerHeight / EMBLEM_HEIGHT));
-    const growth = picture?.animate(
-      [{ transform: from, opacity: 1 }, { transform: still ? from : to, opacity: 0 }],
-      { duration: still ? 0 : GROW_MS, easing: 'cubic-bezier(0.7, 0, 0.8, 0.4)', fill: 'both' },
-    );
-    void growth?.finished.then(() => window.joyUpdates?.install(), () => undefined);
-    return function cancel(): void { growth?.cancel(); };
-  }, []);
-  return <dialog ref={dialog} className="update-finish" aria-label="Restarting Joy" onCancel={(event) => event.preventDefault()}>
-    <UpdateEmblem state={state} icon={icon} finished={SEEN_MS / 1000} className="update-finish-emblem" />
-  </dialog>;
-}
-
-/** Ends an update someone asked for: the picture grows over the window, and Joy restarts behind it. */
-export function UpdateFinish({ state, icon }: { state: UpdateState; icon: AppIcon }): ReactElement | null {
-  const [growing, setGrowing] = useState(false);
+/** Ends an update someone asked for: a small pill says so, and then Joy restarts. */
+export function UpdateFinish({ state, icon }: { state: UpdateState; icon: AppIcon }): ReactElement {
+  const pill = useRef<HTMLDivElement>(null);
   const cancelWait = useRef<() => void>(undefined);
-  useEffect(function waitForItsMoment() {
-    const timer = window.setTimeout(() => { cancelWait.current = afterDictation(() => setGrowing(true)); }, SEEN_MS);
+  useLayoutEffect(function show() { pill.current?.showPopover(); }, []);
+  useEffect(function installInAMoment() {
+    const timer = window.setTimeout(() => {
+      cancelWait.current = afterDictation(() => void window.joyUpdates?.install());
+    }, SEEN_MS);
     return function cancel(): void { window.clearTimeout(timer); cancelWait.current?.(); };
   }, []);
-  return growing ? <Grow state={state} icon={icon} /> : null;
+  return <div ref={pill} popover="manual" className="update-pill" data-icon={icon} role="status">
+    <UpdateEmblem state={state} icon={icon} className="" />Restarting Joy…
+  </div>;
 }
