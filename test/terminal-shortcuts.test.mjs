@@ -5,7 +5,7 @@ import { installTerminalShortcuts } from '../web/src/terminals/shortcuts.ts';
 test('Command+Delete clears a line at a time for as long as it is held', () => {
   const inputs = [];
   let handle;
-  installTerminalShortcuts({ attachCustomKeyEventHandler(fn) { handle = fn; }, input(...args) { inputs.push(args); } });
+  installTerminalShortcuts({ buffer: { active: { type: 'alternate' } }, attachCustomKeyEventHandler(fn) { handle = fn; }, input(...args) { inputs.push(args); } });
   let prevented = 0;
   const event = { type: 'keydown', metaKey: true, preventDefault() { prevented += 1; } };
   assert.equal(handle({ ...event, key: 'Backspace' }), false);
@@ -89,7 +89,7 @@ test('Command+Left and Command+Right move to the start and end of the current te
 test('Option edits by word and leaves macOS character entry and other modifiers alone', () => {
   const inputs = [];
   let handle;
-  installTerminalShortcuts({ attachCustomKeyEventHandler(fn) { handle = fn; }, input(...args) { inputs.push(args); } });
+  installTerminalShortcuts({ buffer: { active: { type: 'alternate' } }, attachCustomKeyEventHandler(fn) { handle = fn; }, input(...args) { inputs.push(args); } });
   let prevented = 0;
   const event = { type: 'keydown', altKey: true, preventDefault() { prevented += 1; } };
 

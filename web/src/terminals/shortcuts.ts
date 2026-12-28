@@ -1,4 +1,5 @@
 import type { Terminal } from '@xterm/xterm';
+import { isShellPrompt, shellLineKeys, type ShellTerminal } from './shellLine.ts';
 import { copyTerminalText } from './terminalSelection.ts';
 
 const CLEAR_STEP_MS = 16;
@@ -33,7 +34,15 @@ function shortcutInput(event: KeyboardEvent, terminal: Pick<Terminal, 'buffer'>)
   }
 }
 
-export function installTerminalShortcuts(terminal: Pick<Terminal, 'attachCustomKeyEventHandler' | 'input' | 'getSelection' | 'buffer'>, copy = copyTerminalText): void {
+export function installTerminalShortcuts(terminal: Pick<Terminal, 'attachCustomKeyEventHandler' | 'input' | 'getSelection'> & ShellTerminal, copy = copyTerminalText): void {
+  const shellLine = shellLineKeys(terminal);
+  function shellInput({ key, altKey, ctrlKey, metaKey, shiftKey }: KeyboardEvent): string | undefined {
+    const moves = altKey && !metaKey && (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Backspace');
+    const clears = metaKey && !altKey && key === 'Backspace';
+    if (ctrlKey || shiftKey || !(moves || clears) || !isShellPrompt(terminal)) return undefined;
+    return shellLine.keys(key, clears) || undefined;
+  }
+
   let clearing: ReturnType<typeof setTimeout> | undefined;
   function clearAll([keys, ...rest] = CLEAR_ALL): void {
     terminal.input(keys, true);
@@ -44,6 +53,8 @@ export function installTerminalShortcuts(terminal: Pick<Terminal, 'attachCustomK
     if (event.type !== 'keydown' || event.isComposing) return true;
     // A key pressed while the input is still being cleared belongs to what comes next.
     if (!event.repeat) clearTimeout(clearing);
+    const inShell = shellInput(event);
+    if (inShell === undefined) shellLine.reset();
     if (event.ctrlKey) {
       if (event.altKey || event.metaKey || event.shiftKey || event.key.toLowerCase() !== 'c') return true;
       const selected = terminal.getSelection();
@@ -60,7 +71,7 @@ export function installTerminalShortcuts(terminal: Pick<Terminal, 'attachCustomK
       return false;
     }
 
-    const input = shortcutInput(event, terminal);
+    const input = inShell ?? shortcutInput(event, terminal);
     if (input === undefined) return true;
 
     event.preventDefault();
