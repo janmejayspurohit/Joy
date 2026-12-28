@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { installTerminalShortcuts } from '../web/src/terminals/shortcuts.ts';
 
-test('Command+Delete sends a single backward line kill without moving the cursor first', () => {
+test('Command+Delete clears a line at a time for as long as it is held', () => {
   const inputs = [];
   let handle;
   installTerminalShortcuts({ attachCustomKeyEventHandler(fn) { handle = fn; }, input(...args) { inputs.push(args); } });
@@ -15,10 +15,31 @@ test('Command+Delete sends a single backward line kill without moving the cursor
   assert.equal(handle({ ...event, key: 'Backspace', metaKey: false }), true);
   assert.equal(handle({ ...event, key: 'Backspace', altKey: true }), true);
   assert.equal(handle({ ...event, key: 'Backspace', ctrlKey: true }), true);
-  assert.equal(handle({ ...event, key: 'Backspace', shiftKey: true }), true);
+  assert.equal(handle({ ...event, key: 'Backspace', altKey: true, shiftKey: true }), true);
   assert.equal(handle({ ...event, key: 'Backspace', isComposing: true }), true);
   assert.equal(prevented, 3);
-  assert.deepEqual(inputs, [['\x15', true], ['\x15', true]]);
+  assert.deepEqual(inputs, [['\x15', true], ['\x15', true], ['\x15', true]]);
+});
+
+test('Command+Shift+Delete clears the whole input once, in groups Claude reads as keys, until another key is pressed', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const inputs = [];
+  let handle;
+  installTerminalShortcuts({ attachCustomKeyEventHandler(fn) { handle = fn; }, input(...args) { inputs.push(args); }, buffer: { active: { type: 'normal' } } });
+  const clear = { type: 'keydown', key: 'Backspace', metaKey: true, shiftKey: true, preventDefault() {} };
+
+  assert.equal(handle(clear), false);
+  assert.deepEqual(inputs, [['\x15'.repeat(50), true]]);
+  t.mock.timers.tick(16);
+  assert.deepEqual(inputs.at(-1), ['\x0b'.repeat(50), true]);
+  assert.equal(handle({ ...clear, repeat: true }), false);
+  for (let i = 0; i < 40; i += 1) t.mock.timers.tick(16);
+  assert.equal(inputs.length, 21);
+
+  assert.equal(handle({ ...clear, key: 'Delete' }), false);
+  assert.equal(handle({ type: 'keydown', key: 'a' }), true);
+  t.mock.timers.tick(1000);
+  assert.equal(inputs.length, 22);
 });
 
 test('Shift+Enter sends a modified Return so the program can insert a newline', () => {

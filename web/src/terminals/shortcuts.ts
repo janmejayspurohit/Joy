@@ -1,6 +1,12 @@
 import type { Terminal } from '@xterm/xterm';
 import { copyTerminalText } from './terminalSelection.ts';
 
+const CLEAR_STEP_MS = 16;
+const BEFORE_CURSOR = '\x15'.repeat(50);
+const AFTER_CURSOR = '\x0b'.repeat(50);
+// Claude takes a longer burst of keys for pasted text, so they go in small groups. This is enough for 1,000 lines.
+const CLEAR_ALL = [BEFORE_CURSOR, AFTER_CURSOR, ...Array<string>(19).fill(BEFORE_CURSOR)];
+
 function shortcutInput(event: KeyboardEvent, terminal: Pick<Terminal, 'buffer'>): string | undefined {
   if (event.altKey) {
     if (event.shiftKey || event.metaKey) return undefined;
@@ -28,8 +34,16 @@ function shortcutInput(event: KeyboardEvent, terminal: Pick<Terminal, 'buffer'>)
 }
 
 export function installTerminalShortcuts(terminal: Pick<Terminal, 'attachCustomKeyEventHandler' | 'input' | 'getSelection' | 'buffer'>, copy = copyTerminalText): void {
+  let clearing: ReturnType<typeof setTimeout> | undefined;
+  function clearAll([keys, ...rest] = CLEAR_ALL): void {
+    terminal.input(keys, true);
+    if (rest.length) clearing = setTimeout(() => clearAll(rest), CLEAR_STEP_MS);
+  }
+
   terminal.attachCustomKeyEventHandler((event): boolean => {
     if (event.type !== 'keydown' || event.isComposing) return true;
+    // A key pressed while the input is still being cleared belongs to what comes next.
+    if (!event.repeat) clearTimeout(clearing);
     if (event.ctrlKey) {
       if (event.altKey || event.metaKey || event.shiftKey || event.key.toLowerCase() !== 'c') return true;
       const selected = terminal.getSelection();
@@ -39,11 +53,18 @@ export function installTerminalShortcuts(terminal: Pick<Terminal, 'attachCustomK
       return false;
     }
 
+    const deletes = event.key === 'Backspace' || event.key === 'Delete';
+    if (deletes && event.metaKey && event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      if (!event.repeat) clearAll();
+      return false;
+    }
+
     const input = shortcutInput(event, terminal);
     if (input === undefined) return true;
 
     event.preventDefault();
-    if (!event.repeat || event.altKey) terminal.input(input, true);
+    if (!event.repeat || event.altKey || deletes) terminal.input(input, true);
     return false;
   });
 }
