@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { installTerminalSelectionCopy } from '../web/src/terminals/terminalSelection.ts';
+import { installProgramCopy, installTerminalSelectionCopy } from '../web/src/terminals/terminalSelection.ts';
 
 test('a completed mouse selection copies once while unrelated selection changes leave the clipboard alone', () => {
   const screen = new EventTarget();
@@ -42,4 +42,21 @@ test('a completed mouse selection copies once while unrelated selection changes 
   mouse(screen, 'mousedown');
   mouse(doc, 'mouseup');
   assert.deepEqual(copied, ['  shell\n']);
+});
+
+test('a program can copy text, but cannot read or clear the clipboard, and replayed output copies nothing', () => {
+  const copied = [];
+  let handle;
+  let replaying = false;
+  installProgramCopy({ parser: { registerOscHandler(code, fn) { assert.equal(code, 52); handle = fn; } } }, () => replaying, (text) => copied.push(text));
+  const encoded = Buffer.from('café → npm run release\n').toString('base64');
+
+  assert.equal(handle(`c;${encoded}`), true);
+  assert.equal(handle(`;${encoded}`), true);
+  assert.equal(handle('c;?'), true);
+  assert.equal(handle('c;'), true);
+  assert.equal(handle('c;not base64!'), true);
+  replaying = true;
+  assert.equal(handle(`c;${encoded}`), true);
+  assert.deepEqual(copied, ['café → npm run release\n', 'café → npm run release\n']);
 });

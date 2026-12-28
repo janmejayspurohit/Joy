@@ -9,7 +9,7 @@ import { installTerminalShortcuts } from './shortcuts.ts';
 import { droppedFilePastes } from './fileDrop.ts';
 import { TerminalSearch } from './TerminalSearch.tsx';
 import { registerTerminalDictationTarget } from './terminalDictation.ts';
-import { installTerminalSelectionCopy } from './terminalSelection.ts';
+import { installProgramCopy, installTerminalSelectionCopy } from './terminalSelection.ts';
 import { terminalBufferOptions, typefaceOptions } from './terminalSizing.ts';
 import { existingFiles, openFile, openUrl } from '../links.ts';
 import { loadTerminalFont, type Typeface } from '../fonts.ts';
@@ -55,6 +55,7 @@ export function TermView({ id, typeface, colors, focused, listUnavailable }: { i
     fitPane();
     let connection: PtyReplayStatus = 'detached';
     let parsingReplay = false;
+    installProgramCopy(t, () => parsingReplay);
     function updateConnection(next: PtyReplayStatus): void {
       connection = next;
       setConnection(next === 'live' && parsingReplay ? 'replaying' : next);

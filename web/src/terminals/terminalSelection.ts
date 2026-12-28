@@ -4,6 +4,17 @@ export function copyTerminalText(text: string): void {
   void navigator.clipboard?.writeText(text).catch(function unavailable() { return undefined; });
 }
 
+// Programs on another machine copy by printing OSC 52: a target, then the text in Base64. Requests to read are never answered.
+export function installProgramCopy(terminal: Pick<Terminal, 'parser'>, isReplaying: () => boolean, copy = copyTerminalText): void {
+  terminal.parser.registerOscHandler(52, function programCopy(data): boolean {
+    const encoded = data.slice(data.indexOf(';') + 1);
+    if (isReplaying() || !encoded || encoded === '?') return true;
+    try { copy(new TextDecoder().decode(Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0)))); }
+    catch { return true; } // Not Base64: leave the clipboard alone.
+    return true;
+  });
+}
+
 function sameRange(before: IBufferRange | undefined, after: IBufferRange): boolean {
   if (!before) return false;
   return before.start.x === after.start.x && before.start.y === after.start.y &&
