@@ -69,28 +69,14 @@
   position: absolute;
   inset: 0;
   z-index: 5;
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  place-items: center;
-  padding: min(0.75rem, 5%);
+  container-type: size;
+  overflow: hidden;
   pointer-events: none;
 }
+/* The dictation screen's look is approved and locked by test/dictation-design.test.mjs. */
 .term-pane > .term-dictation-status[data-animate] {
   --veil: color-mix(in srgb, var(--plane) 65%, #07162e);
-  container-type: size;
-  /* The dictation screen's look is approved and locked by test/dictation-design.test.mjs.
-     The glow's stops follow a bell curve, so it has no visible edge. */
-  background:
-    radial-gradient(34% 40% at center,
-      color-mix(in srgb, var(--accent) 11%, transparent),
-      color-mix(in srgb, var(--accent) 10%, transparent) 15%,
-      color-mix(in srgb, var(--accent) 7.5%, transparent) 30%,
-      color-mix(in srgb, var(--accent) 4.7%, transparent) 45%,
-      color-mix(in srgb, var(--accent) 2.4%, transparent) 60%,
-      color-mix(in srgb, var(--accent) 1%, transparent) 75%,
-      color-mix(in srgb, var(--accent) 0.4%, transparent) 90%,
-      transparent),
-    color-mix(in srgb, var(--veil) 50%, transparent);
+  background: color-mix(in srgb, var(--veil) 50%, transparent);
   backdrop-filter: blur(5px);
 }
 :root[data-theme="light"] .term-pane > .term-dictation-status[data-animate] { --veil: var(--plane); }
@@ -142,19 +128,18 @@
 .term-dictation-stars > :nth-child(24) { --star-x: 95cqw; --star-y: 26cqh; }
 
 .term-dictation-layout {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  grid-template: minmax(0, 1.12fr) auto minmax(0, 1fr) / minmax(0, 1fr);
+  justify-items: center;
   gap: 0.875rem;
-  inline-size: min(78rem, 100%);
-  max-block-size: 100%;
-  text-align: center;
+  block-size: 100%;
+  padding: min(0.75rem, 5%);
   overflow-wrap: anywhere;
 }
 .term-dictation-status .term-dictation-card {
+  position: relative;
   display: grid;
   justify-items: center;
-  flex-shrink: 0;
   gap: 0.5rem;
   max-inline-size: 100%;
   padding: 0.625rem 0.875rem;
@@ -164,6 +149,27 @@
   box-shadow: var(--glow);
   color: #f2f2f2;
   font: 0.75rem/1.4 var(--sans);
+  text-align: center;
+}
+/* The light. Its stops follow a bell curve, so it has no visible edge. */
+.term-dictation-status[data-animate] .term-dictation-card::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  --light: max(68cqw, min(130cqw, 560px));
+  inline-size: var(--light);
+  block-size: min(80cqh, var(--light) * 0.77);
+  background: radial-gradient(closest-side,
+    color-mix(in srgb, var(--accent) 11%, transparent),
+    color-mix(in srgb, var(--accent) 10%, transparent) 15%,
+    color-mix(in srgb, var(--accent) 7.5%, transparent) 30%,
+    color-mix(in srgb, var(--accent) 4.7%, transparent) 45%,
+    color-mix(in srgb, var(--accent) 2.4%, transparent) 60%,
+    color-mix(in srgb, var(--accent) 1%, transparent) 75%,
+    color-mix(in srgb, var(--accent) 0.4%, transparent) 90%,
+    transparent);
 }
 
 /* A teleprompter: the newest line stays above the card and older lines move up.
@@ -171,12 +177,15 @@
 .term-dictation-transcript {
   display: flex;
   flex-direction: column-reverse;
-  inline-size: 100%;
+  align-self: end;
+  inline-size: 80cqw;
   block-size: 10lh;
-  min-block-size: 0;
+  max-block-size: 100%;
   overflow: hidden;
   color: var(--ink);
   font: 1rem/1.5 var(--sans);
+  text-align: justify;
+  text-align-last: center;
   text-shadow: 0 1px 5px var(--plane);
 }
 .term-dictation-transcript > div { position: relative; flex: none; block-size: 1lh; overflow: hidden; }
@@ -188,7 +197,7 @@
 .term-dictation-transcript p { position: absolute; inset-inline: 0; inset-block-end: calc(var(--below) * -1lh); margin: 0; white-space: pre-line; }
 
 @media (forced-colors: active) {
-  .term-pane > .term-dictation-status[data-animate] { background: none; }
+  .term-pane > .term-dictation-status[data-animate], .term-dictation-status[data-animate] .term-dictation-card::before { background: none; }
   .term-dictation-stars { display: none; }
   .term-dictation-transcript > div { opacity: 1; filter: none; }
 }

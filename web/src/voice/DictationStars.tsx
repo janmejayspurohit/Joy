@@ -3,8 +3,10 @@ import { useEffect, useRef, type ReactElement } from 'react';
 const STAR_COUNT = 24;
 const DRIFT_STEPS = 16;
 const DRIFT_SPEED = 0.3;
+// The share of the pane a star wanders over, as a percentage.
+const WANDER = 30;
 
-function driftFrames(): Keyframe[] {
+function driftFrames(homeX: number, homeY: number): Keyframe[] {
   const points = [{ x: 0, y: 0 }];
   for (let step = 0; step < DRIFT_STEPS; step += 1) {
     const previous = points[step];
@@ -36,11 +38,9 @@ function driftFrames(): Keyframe[] {
   const minY = Math.min(...ys);
   const rangeX = Math.max(Number.EPSILON, Math.max(...xs) - minX);
   const rangeY = Math.max(Number.EPSILON, Math.max(...ys) - minY);
-  const insetX = 4 + Math.random() * 6;
-  const insetY = 4 + Math.random() * 6;
   const path = rounded.map(({ x, y }) => ({
-    x: insetX + (x - minX) / rangeX * (100 - 2 * insetX),
-    y: insetY + (y - minY) / rangeY * (100 - 2 * insetY),
+    x: homeX + ((x - minX) / rangeX - 0.5) * WANDER,
+    y: homeY + ((y - minY) / rangeY - 0.5) * WANDER,
   }));
   let distance = 0;
   const frames = [...path, path[0]].map(({ x, y }, index) => {
@@ -54,9 +54,12 @@ function driftFrames(): Keyframe[] {
 
 function animateLayer(layer: HTMLDivElement | null, minDuration: number): Animation[] {
   if (!layer) return [];
-  return Array.from(layer.children, (star) => {
+  const shift = Math.floor(Math.random() * STAR_COUNT);
+  // Each star gets its own column and row, a little beyond the edges, so the sky is even up to the corners.
+  const place = (slot: number): number => (slot + Math.random()) / STAR_COUNT * 110 - 5;
+  return Array.from(layer.children, (star, index) => {
     const duration = minDuration + Math.random() * 4500;
-    const animation = star.animate(driftFrames(), { duration, iterations: Infinity });
+    const animation = star.animate(driftFrames(place(index), place((index * 7 + shift) % STAR_COUNT)), { duration, iterations: Infinity });
     animation.currentTime = Math.random() * duration;
     animation.playbackRate = DRIFT_SPEED;
     return animation;
