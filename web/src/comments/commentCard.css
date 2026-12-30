@@ -10,8 +10,10 @@
   background: var(--raised);
   user-select: none;
 }
-.comment-card[data-writing] { border-color: var(--accent); box-shadow: 0 0 20px -8px var(--accent); }
-.comment-card > .spoken-field { flex: 1; }
+.comment-card[data-writing] { padding: 8px 9px 9px 14px; border-color: var(--accent); border-inline-start-width: 1px; box-shadow: 0 0 20px -8px var(--accent); }
+.comment-card:has(> [data-listening]) { box-shadow: var(--speaking); }
+.comment-card > .spoken-field { --box: var(--raised); flex: 1; }
+.comment-card .composer-actions > .tiny { min-height: 24px; }
 .comment-card > button { flex: none; }
 .comment-card > .comment-text { flex: 1; min-inline-size: 0; min-block-size: 0; justify-content: flex-start; padding: 0; border: 0; border-radius: 0; background: none; text-align: start; white-space: pre-wrap; cursor: text; }
 .comment-card > .comment-delete { inline-size: 22px; min-block-size: 22px; padding: 0; border-color: transparent; background: none; color: var(--ink-2); }

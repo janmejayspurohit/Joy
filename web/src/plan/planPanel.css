@@ -62,8 +62,9 @@
 .plan-select > svg { color: var(--accent); }
 
 .plan > footer { display: grid; gap: 8px; padding: 10px 12px; border-block-start: 1px solid var(--grid); }
-.plan > footer > .spoken-field { padding: 5px 7px 5px 14px; border: 1px solid var(--grid); border-radius: var(--r-md); }
+.plan > footer > .spoken-field { padding: 7px 8px 9px 14px; border: 1px solid var(--grid); border-radius: var(--r-md); background: var(--box); }
 .plan > footer > .spoken-field:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--grid)); }
+.plan > footer > .spoken-field[data-listening] { border-color: var(--accent); box-shadow: var(--speaking); }
 .plan > footer > p { margin: 0; font-size: 12px; }
 .plan-actions { display: flex; align-items: center; gap: 8px; }
 .plan-actions > output { flex: 1; color: var(--ink-2); font-size: 12px; }

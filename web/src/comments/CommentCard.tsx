@@ -22,8 +22,9 @@ export function CommentCard({ comment: { id, text, draft, sent }, onChange, onDo
   if (draft !== undefined) {
     return <div className="comment-card" data-writing="">
       <SpokenField label="Write a comment…" value={draft} onChange={(words) => onChange((all) => writeComment(all, id, words))} maxLength={MAX_COMMENT_LENGTH} autoFocus
-        onEnter={(words) => finish((all) => saveComment(all, id, words))} onEscape={() => finish((all) => saveComment(all, id, text))} />
-      <button type="button" className="tiny primary" onClick={() => finish((all) => saveComment(all, id))}>{text ? 'Save' : 'Add'}</button>
+        onEnter={(words) => finish((all) => saveComment(all, id, words))} onEscape={() => finish((all) => saveComment(all, id, text))}>
+        <button type="button" className="tiny primary" onClick={() => finish((all) => saveComment(all, id))}>{text ? 'Save' : 'Add'}</button>
+      </SpokenField>
     </div>;
   }
   return <div className="comment-card">

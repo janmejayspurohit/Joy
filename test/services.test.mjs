@@ -243,8 +243,8 @@ scenario(async () => {
   const { page, texts, click, heard } = driver(webContents);
   const message = async (count) => { await until(async () => heard('plan').length === count); return heard('plan')[count - 1].replace(/preview [0-9a-f]{8}/, 'preview ID'); };
   const write = async (field, words) => {
-    await until(() => page("document.querySelector('" + field + " textarea')?.readOnly === false"));
-    await page("document.querySelector('" + field + " textarea').focus()");
+    await until(() => page("document.querySelector('" + field + " [contenteditable]')?.isContentEditable"));
+    await page("document.querySelector('" + field + " [contenteditable]').focus()");
     await webContents.insertText(words);
   };
   const submit = () => click('.plan .plan-actions > .primary:not(:disabled)');
@@ -340,7 +340,7 @@ scenario(async () => {
     await mouse({ type: 'mouseReleased', ...at });
   };
   const say = async (words) => {
-    await until(() => page("Boolean(document.querySelector('.comment-pin-card:not([data-waiting])')) && document.activeElement.matches('.comment-pin-card textarea')"));
+    await until(() => page("Boolean(document.querySelector('.comment-pin-card:not([data-waiting])')) && document.activeElement.matches('.comment-pin-card [contenteditable]')"));
     await webContents.insertText(words);
     webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
     await until(async () => !(await texts('.comment-pin-card')).length);

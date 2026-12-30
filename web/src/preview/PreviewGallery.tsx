@@ -8,7 +8,7 @@ import { PastAnswers } from './PastAnswers.tsx';
 import { newsFromPins, NO_PINS, picturesForNews, type PreviewComments } from './pins.ts';
 import { FRAME_SCRIPT, readFrameMessage } from './pinSpots.ts';
 import { PreviewPins } from './PreviewPins.tsx';
-import { PreviewFeedbackComposer } from './PreviewFeedbackComposer.tsx';
+import { IMAGE_TYPES, PreviewFeedbackComposer } from './PreviewFeedbackComposer.tsx';
 import type { StoredAnswer } from '../../../core/preview.ts';
 import { MAX_IMAGE_BYTES, MAX_IMAGES, MAX_PIN_PICTURES } from '../../../core/previewLimits.ts';
 import './previewGallery.css';
@@ -39,7 +39,6 @@ const kinds: Record<VisualFile['kind'], string> = {
 };
 
 const HTML_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'";
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
 // Pages that style their own scrollbars and pointer still win, because their styles come later.
 function pageStyle(): string {
@@ -309,7 +308,7 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
         setDragging(false);
         addImages(event.dataTransfer.files);
       }}>
-      <div className="preview-panel" data-dictating={dictating ? '' : undefined} data-dragging={dragging ? '' : undefined}>
+      <div className="preview-panel" data-dragging={dragging ? '' : undefined}>
         <header>
           <div className="visual-preview-heading">
             <h2 id={title}>{from ? `Preview from ${from}` : 'Preview in Joy'}</h2>
@@ -352,7 +351,7 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
         <footer>
           <div className="visual-preview-selection"><output aria-live="polite">{progress}</output></div>
           <PreviewFeedbackComposer value={feedback} onChange={changeFeedback}
-            onSubmit={confirmSelection} images={images} onRemoveImage={(image) => setImages(images.filter(other => other !== image))} disabled={saving} canSubmit={canSubmit} onDictationActive={setDictating} />
+            onSubmit={confirmSelection} images={images} onAddImages={addImages} onRemoveImage={(image) => setImages(images.filter(other => other !== image))} disabled={saving} canSubmit={canSubmit} onDictationActive={setDictating} />
           {selectionError && <p className="visual-preview-selection-error" role="status">{selectionError}</p>}
         </footer>
       </div>

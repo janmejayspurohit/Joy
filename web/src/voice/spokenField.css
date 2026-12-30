@@ -1,18 +1,2 @@
-.spoken-field { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-inline-size: 0; }
-.spoken-field > textarea {
-  flex: 1;
-  min-inline-size: 0;
-  max-block-size: 8lh;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: var(--ink);
-  line-height: 1.5;
-  resize: none;
-  field-sizing: content;
-}
-.spoken-field > textarea::placeholder { color: var(--ink-3); }
-.spoken-field > button { flex: none; inline-size: 28px; min-block-size: 28px; padding: 0; border-color: transparent; background: none; color: var(--ink-2); }
-.spoken-field[data-listening] > button { background: var(--accent); color: var(--plane); }
-.spoken-field > [role="status"] { flex-basis: 100%; color: var(--ink-2); font-size: 12px; }
+.spoken-field { --box: var(--surface); --line: 20px; --lines: 7; --button: 25px; min-inline-size: 0; font-size: 13px; }
+.spoken-field > [role="status"] { display: block; color: var(--ink-2); font-size: 12px; }

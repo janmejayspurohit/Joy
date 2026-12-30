@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
-import { MicIcon, SendIcon } from '../icons.tsx';
+import { ClipIcon, MicIcon, SendIcon } from '../icons.tsx';
+import { caretRange, ComposerField, readDraft } from '../voice/ComposerField.tsx';
 import { useDictation } from '../voice/dictation.ts';
 import { MicWaveform } from '../voice/MicWaveform.tsx';
 import { DOUBLE_SPACE_INTERVAL_MS, plainDictationKey } from '../voice/spaceKeys.ts';
-import { caretRange, ComposerField, readDraft } from './ComposerField.tsx';
 import './previewFeedbackComposer.css';
 
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const MAX_FEEDBACK_LENGTH = 2000;
 type SpaceTap = { time: number; draft: string; expected: string; caret: number };
 
@@ -14,6 +15,7 @@ type Props = {
   onChange: (value: string) => void;
   onSubmit: (value?: string) => Promise<void>;
   images: File[];
+  onAddImages: (files: FileList) => void;
   onRemoveImage: (image: File) => void;
   onDictationActive?: (active: boolean) => void;
   disabled: boolean;
@@ -33,8 +35,9 @@ function FeedbackImage({ image, onRemove, disabled }: { image: File; onRemove: (
   </li>;
 }
 
-export function PreviewFeedbackComposer({ value, onChange, onSubmit, images, onRemoveImage, onDictationActive, disabled, canSubmit }: Props): ReactElement {
+export function PreviewFeedbackComposer({ value, onChange, onSubmit, images, onAddImages, onRemoveImage, onDictationActive, disabled, canSubmit }: Props): ReactElement {
   const editor = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const id = useId();
   const change = useRef(onChange);
   const submit = useRef(onSubmit);
@@ -171,28 +174,29 @@ export function PreviewFeedbackComposer({ value, onChange, onSubmit, images, onR
       {images.length > 0 && <ul className="composer-images">
         {images.map((image, index) => <FeedbackImage key={index} image={image} onRemove={() => onRemoveImage(image)} disabled={disabled} />)}
       </ul>}
-      <div className="composer-body">
-        <div className="composer-text">
-          <span className="composer-spacer" aria-hidden="true" />
-          <div className="composer-actions">
-            {listening && <MicWaveform barsRef={waveform} />}
-            {available && (
-              <button type="button" className={listening ? 'mic on' : 'mic'} onClick={toggleMic}
-                aria-pressed={listening} disabled={disabled || finishing}
-                title={listening ? 'Stop without sending' : 'Start dictation (press Space twice)'}>
-                <MicIcon /><span className="sr-only">{listening ? 'Stop dictation' : 'Start dictation'}</span>
-              </button>
-            )}
-            <button type="submit" className="primary send" disabled={disabled || finishing || (!canSubmit && !listening)}
-              title={disabled ? 'Submitting…' : 'Submit'}>
-              <SendIcon /><span className="sr-only">Submit</span>
-            </button>
-          </div>
-          <ComposerField field={editor} id={id} label="Preview feedback" value={value} onChange={setDraft}
-            onKeyDown={composeKey} readOnly={disabled || dictating} maxLength={MAX_FEEDBACK_LENGTH}
-            placeholder={listening ? 'Listening…' : 'Type your feedback, or drop or paste screenshots…'} describedBy={message ? `${id}-status` : undefined} />
-        </div>
-      </div>
+      <ComposerField field={editor} id={id} label="Preview feedback" value={value} onChange={setDraft}
+        onKeyDown={composeKey} readOnly={disabled || dictating} maxLength={MAX_FEEDBACK_LENGTH}
+        placeholder={listening ? 'Listening…' : 'Type your feedback, or drop or paste screenshots…'} describedBy={message ? `${id}-status` : undefined}>
+        <input ref={picker} type="file" hidden multiple accept={IMAGE_TYPES.join()} onChange={({ currentTarget }) => {
+          if (currentTarget.files?.length) onAddImages(currentTarget.files);
+          // The same picture can be chosen again after it was removed.
+          currentTarget.value = '';
+        }} />
+        <button type="button" disabled={disabled || finishing} title="Attach pictures" onClick={() => picker.current?.click()}>
+          <ClipIcon /><span className="sr-only">Attach pictures</span>
+        </button>
+        {listening && <MicWaveform barsRef={waveform} />}
+        {available && (
+          <button type="button" onClick={toggleMic} aria-pressed={listening} disabled={disabled || finishing}
+            title={listening ? 'Stop without sending' : 'Start dictation (press Space twice)'}>
+            <MicIcon /><span className="sr-only">{listening ? 'Stop dictation' : 'Start dictation'}</span>
+          </button>
+        )}
+        <button type="submit" className="primary send" disabled={disabled || finishing || (!canSubmit && !listening)}
+          title={disabled ? 'Submitting…' : 'Submit'}>
+          <SendIcon /><span className="sr-only">Submit</span>
+        </button>
+      </ComposerField>
       {message && <span id={`${id}-status`} className="composer-status" role="status">{message}</span>}
     </form>
   );

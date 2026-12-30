@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactElement } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { MicIcon } from '../icons.tsx';
+import { caretRange, ComposerField } from './ComposerField.tsx';
 import { useDictation } from './dictation.ts';
 import { MicWaveform } from './MicWaveform.tsx';
 import { DOUBLE_SPACE_INTERVAL_MS, plainDictationKey } from './spaceKeys.ts';
@@ -15,18 +16,19 @@ type Props = {
   maxLength: number;
   disabled?: boolean;
   autoFocus?: boolean;
+  // More buttons, after the microphone.
+  children?: ReactNode;
 };
 
 // A small text box that can also be spoken into: press Space twice, or the microphone.
-export function SpokenField({ value, onChange, onEnter, onEscape, label, maxLength, disabled = false, autoFocus = false }: Props): ReactElement {
-  const field = useRef<HTMLTextAreaElement>(null);
+export function SpokenField({ value, onChange, onEnter, onEscape, label, maxLength, disabled = false, autoFocus = false, children }: Props): ReactElement {
+  const field = useRef<HTMLDivElement>(null);
+  const id = useId();
   const change = useRef(onChange);
   const space = useRef<{ time: number; draft: string; expected: string }>(undefined);
   useLayoutEffect(function captureHandler() { change.current = onChange; }, [onChange]);
   useEffect(function focusField() {
-    if (!autoFocus) return;
-    field.current?.focus({ preventScroll: true });
-    field.current?.setSelectionRange(field.current.value.length, field.current.value.length);
+    if (autoFocus) field.current?.focus({ preventScroll: true });
   }, [autoFocus]);
   const setDraft = useCallback((draft: string): void => change.current(draft.slice(0, maxLength)), [maxLength]);
   const { available, phase, status, error, waveform, start, stop, finish } = useDictation(setDraft);
@@ -40,7 +42,7 @@ export function SpokenField({ value, onChange, onEnter, onEscape, label, maxLeng
     }
   }
 
-  function press(event: KeyboardEvent<HTMLTextAreaElement>): void {
+  function press(event: KeyboardEvent<HTMLDivElement>): void {
     const tap = space.current;
     space.current = undefined;
     if (event.nativeEvent.isComposing) return;
@@ -69,19 +71,21 @@ export function SpokenField({ value, onChange, onEnter, onEscape, label, maxLeng
       start(tap.draft);
       return;
     }
-    const { selectionStart, selectionEnd } = event.currentTarget;
-    space.current = { time: event.timeStamp, draft: value, expected: `${value.slice(0, selectionStart)} ${value.slice(selectionEnd)}` };
+    const { start: first, end: last } = caretRange(event.currentTarget);
+    space.current = { time: event.timeStamp, draft: value, expected: `${value.slice(0, first)} ${value.slice(last)}` };
   }
 
   const message = error || status;
   return <div className="spoken-field" data-listening={listening ? '' : undefined}>
-    <textarea ref={field} rows={1} aria-label={label} placeholder={listening ? 'Listening…' : label} value={value} maxLength={maxLength}
-      readOnly={phase !== 'idle' || disabled} onChange={(event) => onChange(event.target.value)} onKeyDown={press} />
-    {listening && <MicWaveform barsRef={waveform} />}
-    {available && <button type="button" aria-pressed={listening} disabled={disabled || phase === 'stopping'} onClick={toggleMic}
-      title={listening ? 'Stop dictation' : 'Start dictation (press Space twice)'}>
-      <MicIcon /><span className="sr-only">{listening ? 'Stop dictation' : 'Start dictation'}</span>
-    </button>}
+    <ComposerField field={field} id={id} label={label} value={value} onChange={onChange} onKeyDown={press}
+      readOnly={phase !== 'idle' || disabled} maxLength={maxLength} placeholder={listening ? 'Listening…' : label}>
+      {listening && <MicWaveform barsRef={waveform} />}
+      {available && <button type="button" aria-pressed={listening} disabled={disabled || phase === 'stopping'} onClick={toggleMic}
+        title={listening ? 'Stop dictation' : 'Start dictation (press Space twice)'}>
+        <MicIcon /><span className="sr-only">{listening ? 'Stop dictation' : 'Start dictation'}</span>
+      </button>}
+      {children}
+    </ComposerField>
     {message && <span role="status">{message}</span>}
   </div>;
 }
