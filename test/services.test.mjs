@@ -1,16 +1,23 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import electron from 'electron';
+import installedElectron from 'electron';
 import { SettingsStore } from '../core/settings.ts';
 import { APP_DIR, buildApp, buildServices } from '../scripts/build.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
+
+// A copy of Electron that runs in the background, so the tests put no icon in the Dock.
+const background = mkdtempSync(join(tmpdir(), 'joy-electron-'));
+after(() => rmSync(background, { recursive: true, force: true }));
+execFileSync('/bin/cp', ['-cR', join(installedElectron, '../../..'), background]);
+execFileSync('/usr/bin/plutil', ['-replace', 'LSUIElement', '-bool', 'true', join(background, 'Electron.app/Contents/Info.plist')]);
+const electron = join(background, 'Electron.app/Contents/MacOS/Electron');
 
 // Runs the real service manager, page server, Core and daemon inside Electron. No window shows.
 const SETUP = `
@@ -51,7 +58,6 @@ function hello({ port, token }) {
 }
 // Electron would otherwise show an error dialog and wait for a click.
 process.on('uncaughtException', (error) => { console.error(error); app.exit(1); });
-app.dock?.hide();
 ensureDirs();
 app.setPath('userData', join(process.env.JOY_HOME, 'browser'));
 registerUiScheme();
@@ -427,7 +433,8 @@ const { appendFileSync } = require('node:fs');
 const electron = require('electron');
 class BrowserWindow extends electron.BrowserWindow {
   constructor(options) {
-    super({ ...options, show: false });
+    // macOS beeps when a hidden app asks for full screen.
+    super({ ...options, show: false, fullscreen: false });
     // A window that was never shown counts as visible to its page.
     this.webContents.on('dom-ready', () => { void this.webContents.executeJavaScript("Object.defineProperty(document, 'hidden', { value: true }); 0"); });
   }
@@ -443,7 +450,6 @@ class Tray {
 }
 const load = Module._load;
 Module._load = (name, ...rest) => name === 'electron' ? { ...electron, BrowserWindow, Tray, globalShortcut: { register() {}, unregisterAll() {} } } : load(name, ...rest);
-electron.app.dock.hide();
 require('./main.cjs');
 `;
 
