@@ -29,11 +29,6 @@
 .whats-new footer button:hover { box-shadow: 0 0 34px rgba(var(--light), 0.65), inset 0 0 0 1.5px rgb(var(--light)); }
 .whats-new footer button:active { scale: 0.95; }
 
-/* Joy restarts now. It lies over an open Settings page too. */
-.update-pill[popover] { inset: auto 62px 20px auto; translate: none; margin: 0; padding: 6px 18px 6px 8px; border-radius: 22px; animation: whats-new-in 0.45s both; }
-.update-pill[popover]:not(:popover-open) { display: none; }
-.update-pill[popover] canvas { width: 86px; }
-
 @media (max-width: 700px) {
   .whats-new { padding: 14px 24px 20px; }
   .whats-new[open] { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); row-gap: 12px; }
@@ -45,5 +40,5 @@
 @keyframes update-pill-leaves { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) {
   .whats-new, .whats-new::backdrop, .whats-new footer button { animation: none; }
-  .update-pill:not([popover]) { animation: update-pill-leaves 0.3s 10s forwards; }
+  .update-pill { animation: update-pill-leaves 0.3s 10s forwards; }
 }
