@@ -113,7 +113,6 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     circle(c, 0, 0, RING);
     c.stroke();
     if (!part) return;
-    const end = TURN * (part - 0.25);
     c.save();
     c.shadowColor = '#ff2b34';
     c.shadowBlur = 10;
@@ -121,13 +120,8 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     c.strokeStyle = '#ff5a55';
     c.lineWidth = 2.2;
     c.beginPath();
-    c.arc(0, 0, RING, -TURN / 4, end);
+    c.arc(0, 0, RING, -TURN / 4, TURN * (part - 0.25));
     c.stroke();
-    if (part < 1) {
-      c.fillStyle = '#ffe2dc';
-      circle(c, Math.cos(end) * RING, Math.sin(end) * RING, 2.6);
-      c.fill();
-    }
     c.restore();
   }
 
