@@ -193,6 +193,8 @@ scenario(async () => {
   const [left] = await terminals();
   await page("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', metaKey: true, bubbles: true }))");
   await until(async () => (await texts('.term-pane')).length === 2);
+  // Each scrollbar stands in the middle of the strip beside its text, and the divider leaves it free.
+  result.scrollbars = await page("[...document.querySelectorAll('.term-pane')].map((pane) => { const box = (selector) => pane.querySelector(selector).getBoundingClientRect(); const slider = box('.scrollbar.vertical > .slider'); const before = slider.left - box('.xterm-screen').right; const after = pane.getBoundingClientRect().right - slider.right; const divider = document.querySelector('.term-split-divider').getBoundingClientRect(); return slider.width === 4 && before >= 0 && Math.abs(before - after) < 0.1 && (divider.left > slider.right - 1 || divider.right < slider.left); })");
   const right = (await terminals()).find((id) => id !== left);
   const start = (id, name) => terminals({ op: 'write', id, data: process.env.CHAT + ' ' + name + '\\r' });
 
@@ -576,7 +578,7 @@ test('previews from two panes stay with their chats, and every answer reaches th
     asked: ['Preview from Pane 1 · ~'],
     panes: [['This pane', 'right-1.svg and 1 more', 'New'], ['Pane 1', 'left-1.svg and 1 more', 'Seen']], ticked: 0,
     heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg. Make it bigger.'], []],
-    answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true, typesAfterPicture: 'Still here',
+    answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true, typesAfterPicture: 'Still here', scrollbars: [true, true],
     list: [false, 'hidden', false, 'hidden', false, 'visible'], typesOn: [true, true],
     left: ['left-1.svg and 1 more'],
     emptyIsSmall: true,

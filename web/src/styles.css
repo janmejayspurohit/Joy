@@ -171,11 +171,13 @@ button.stayup-warning { display: grid; place-items: center; width: var(--icon-bu
 .term-panes .term-empty { position: absolute; inset: 0; display: grid; place-items: center; }
 .term-pane { background: var(--terminal); position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; box-shadow: inset 0 0 0 0.5px var(--grid); }
 .term-pane[data-right-edge] { box-shadow: inset 0.5px 0 var(--grid), inset 0 0.5px var(--grid), inset 0 -0.5px var(--grid); }
-/* xterm keeps 14px for its scrollbar. The pane clips 6px of them, so text ends 8px from the edge. */
-.term-host { --scrollbar-overhang: 6px; flex: 1; box-sizing: content-box; min-height: 0; padding: var(--terminal-top-inset) 0 4px 6px; margin-inline-end: calc(-1 * var(--scrollbar-overhang)); overflow: hidden; }
+/* xterm keeps 14px for its scrollbar. The pane clips 10px of them, which leaves the 4px that the slider needs. */
+.term-host { --scrollbar-overhang: 10px; anchor-scope: --terminal-text; flex: 1; box-sizing: content-box; min-height: 0; padding: var(--terminal-top-inset) 0 4px 6px; margin-inline-end: calc(-1 * var(--scrollbar-overhang)); overflow: hidden; }
 .term-host .xterm .xterm-rows.xterm-focus .xterm-cursor.xterm-cursor-blink { animation: none; }
-/* xterm sizes its slider inline, so the override needs !important. */
-.term-host .xterm-scrollable-element > .scrollbar.vertical > .slider { width: 4px !important; left: calc(100% - 6px - var(--scrollbar-overhang)) !important; border-radius: 2px; }
+/* The scrollbar fills the strip between the text and the edge. xterm sizes it inline, so the overrides need !important. */
+.term-host .xterm-screen { anchor-name: --terminal-text; }
+.term-host .xterm-scrollable-element > .scrollbar.vertical { left: anchor(--terminal-text right) !important; right: var(--scrollbar-overhang) !important; width: auto !important; }
+.term-host .xterm-scrollable-element > .scrollbar.vertical > .slider { width: 4px !important; left: calc(50% - 2px) !important; border-radius: 2px; }
 @media (hover: hover) {
   .term-host .xterm-scrollable-element > .scrollbar.vertical:not(:hover) > .slider:not(.active) { opacity: 0; }
 }
