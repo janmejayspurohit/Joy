@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { connect } from 'node:net';
 import { once } from 'node:events';
 import xterm from '@xterm/xterm';
+import pty from 'node-pty';
+import { shellCwd } from '../ptyd/cwd.ts';
 import { Scrollback } from '../ptyd/scrollback.ts';
 import { PtyClient } from '../core/ptyclient.ts';
 
@@ -215,6 +217,16 @@ test('PTYs report the shell directory after cd without attaching a viewer', asyn
   const list = await nextMessage(terminal, message => message.ev === 'list');
   assert.equal(list.terms.find(term => term.id === id).cwd, '/System');
   assert.equal(terminal.msgs.some(message => message.ev === 'data'), false);
+});
+
+test('a terminal that is still starting does not report the folder Joy runs in', async function starting(t) {
+  const shell = pty.spawn('/bin/sh', [], { cwd: '/System' });
+  t.after(() => shell.kill('SIGKILL'));
+  process.kill(shell.pid, 'SIGSTOP');
+  assert.equal(await shellCwd(shell.pid), undefined);
+  process.kill(shell.pid, 'SIGCONT');
+  await wait(500);
+  assert.equal(await shellCwd(shell.pid), '/System');
 });
 
 test('terminals do not take over the preview link of the connection Joy was started from', async function ownLink(t) {
