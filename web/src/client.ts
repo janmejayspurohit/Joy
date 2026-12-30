@@ -56,7 +56,7 @@ function isPreviewFile(value: unknown): value is PreviewFile {
   if (!value || typeof value !== 'object') return false;
   const file = value as Partial<PreviewFile>;
   return typeof file.id === 'string' && PREVIEW_ID.test(file.id) && typeof file.name === 'string' &&
-    typeof file.kind === 'string' && PREVIEW_KINDS.has(file.kind);
+    typeof file.kind === 'string' && PREVIEW_KINDS.has(file.kind) && (file.title === undefined || typeof file.title === 'string');
 }
 
 function readPreview(value: unknown): PreviewGallery | undefined {

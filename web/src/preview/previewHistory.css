@@ -1,79 +1,53 @@
 .preview-history {
   position: fixed;
   inset: 0;
-  inline-size: 70vw;
-  block-size: 70vh;
+  inline-size: min(920px, 100vw - 28px);
+  block-size: fit-content;
   max-inline-size: none;
-  max-block-size: none;
+  max-block-size: calc(100vh - 28px);
   margin: auto;
   padding: 0;
   overflow: hidden;
   color: var(--ink);
-  background: var(--surface);
+  background: var(--plane);
   border: 1px solid var(--grid);
   border-radius: var(--r-lg);
   box-shadow: var(--glow);
   -webkit-app-region: no-drag;
 }
-.preview-history::backdrop { background: rgb(0 0 0 / 45%); }
+.preview-history[open] { display: flex; }
+.preview-history::backdrop { background: rgb(0 0 0 / 45%); backdrop-filter: blur(14px); }
 /* It waits, unseen, behind a preview opened from it. */
 body:has(.visual-preview[open]) .preview-history { visibility: hidden; }
-.preview-history > div { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; block-size: 100%; padding: 10px; }
-.preview-history[data-empty] { inline-size: 340px; block-size: fit-content; }
+.preview-history > div { flex: 1; display: flex; flex-direction: column; gap: 12px; min-inline-size: 0; padding: 16px 8px 0 20px; }
+.preview-history header { display: grid; grid-template-columns: 1fr auto; padding-inline-end: 12px; }
+.preview-history header > .preview-close { grid-area: 1 / 2 / span 2; align-self: center; }
+.preview-history h2 { margin: 0; font: 600 20px / 1.3 var(--display); }
+.preview-history p { margin: 0; color: var(--ink-2); font: 400 13px / 1.5 var(--sans); }
+.preview-history[data-empty] { inline-size: 340px; }
 .preview-history[data-empty] > div { padding: 14px; }
-.preview-history[data-empty] p { margin: 0; padding: 4px 6px 8px; color: var(--ink-2); font: 400 13px / 1.5 var(--sans); }
-.preview-history header { display: flex; align-items: center; gap: 12px; padding-inline: 6px; }
-.preview-history header > .preview-close { margin-inline-start: auto; }
-.preview-history h2 { margin: 0; font: 600 16px / 1.3 var(--display); }
-.preview-history nav { display: flex; gap: 6px; min-inline-size: 0; overflow: hidden; }
-.preview-history nav > [aria-pressed="true"] { border-color: var(--accent); }
 
-.preview-panes { position: relative; min-block-size: 0; }
-.preview-panes > section { position: absolute; padding: 4px; }
-.preview-panes > section > div {
-  container-type: size;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 6px;
-  block-size: 100%;
-  padding: 7px 9px 9px;
-  overflow: hidden;
-  border: 1px solid var(--grid);
-  border-radius: var(--r-md);
-}
-.preview-panes > [data-focused] > div { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
-.preview-panes h3 { margin: 0; overflow: hidden; color: var(--ink-2); font: 600 12px / 1.4 var(--sans); text-overflow: ellipsis; white-space: nowrap; }
-.preview-panes mark { background: none; color: var(--accent); }
+.preview-groups { min-block-size: 0; padding: 0 12px 18px 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+.preview-groups > section + section { margin-block-start: 16px; }
+.preview-groups h3 { position: sticky; z-index: 1; inset-block-start: 0; display: flex; align-items: center; gap: 9px; margin: 0 0 9px; padding: 5px 2px; background: var(--plane); font: 600 13px / 1.5 var(--sans); }
+.preview-groups h3::after { content: ''; flex: 1; block-size: 1px; background: var(--grid); }
+.preview-groups h3 > span { overflow: hidden; color: var(--ink-2); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.preview-groups [data-focused] h3 > b { color: var(--accent); }
+/* Six columns, and fewer in a narrow window. */
+.preview-groups > section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(110px, (100% - 5 * 9px) / 6), 1fr)); gap: 9px; }
 
-.preview-shelf {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 88px);
-  grid-auto-rows: 70px;
-  gap: 6px;
-  min-block-size: 0;
-  overflow: hidden;
-}
-/* One pane has the whole window here, so only a very long history gets this far. */
-.preview-shelf[data-all] { overflow-y: auto; }
-.preview-shelf > p { grid-column: 1 / -1; margin: 0; color: var(--ink-3); font-size: 12px; }
-
-.preview-shelf > button { min-inline-size: 0; min-block-size: 0; border-radius: var(--r-sm); font-size: 10.5px; line-height: 1.35; }
-.preview-card { position: relative; display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) auto; gap: 1px 4px; padding: 4px 5px; text-align: start; }
-.preview-card-picture { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 2px; block-size: 100%; min-block-size: 0; overflow: hidden; border-radius: 5px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink-3); }
-.preview-card-picture > img { flex: 1; min-inline-size: 0; block-size: 100%; object-fit: cover; }
-.preview-card-name { grid-column: 1 / -1; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.preview-card :is(time, .preview-card-status) { color: var(--ink-2); font-size: 9.5px; white-space: nowrap; }
+.preview-card { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 3px 4px; min-inline-size: 0; min-block-size: 0; padding: 5px 5px 7px; border-radius: 9px; background: var(--surface); font-size: 11px; line-height: 1.4; text-align: start; }
+.preview-card-picture { grid-column: 1 / -1; display: grid; place-items: center; aspect-ratio: 16 / 9; min-inline-size: 0; overflow: hidden; border-radius: 6px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink-3); }
+.preview-card-picture > img { inline-size: 100%; block-size: 100%; min-block-size: 0; object-fit: cover; }
+.page-thumbnail { container-type: size; inline-size: 100%; block-size: 100%; overflow: hidden; }
+.page-thumbnail > iframe { display: block; inline-size: 1280px; block-size: 720px; border: 0; transform: scale(calc(100cqi / 1280px)); transform-origin: 0 0; }
+/* A page shows as white until it has loaded. */
+.page-thumbnail > :not([data-loaded]) { opacity: 0; }
+.preview-card-name { grid-column: 1 / -1; min-inline-size: 0; margin: 3px 3px 0; font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+.preview-card-name > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.preview-card-name[data-repeated] > span { -webkit-line-clamp: 1; }
+.preview-card :is(time, .preview-card-status) { margin-inline: 3px; color: var(--ink-2); font-weight: 400; white-space: nowrap; }
+.preview-card-status { justify-self: start; }
 .preview-card[data-status="New"] .preview-card-status { padding-inline: 6px; border-radius: 999px; background: var(--accent); color: var(--plane); font-weight: 700; }
-.preview-card[data-status="On its way"] > time { display: none; }
-.preview-card[data-status="On its way"] > .preview-card-status { grid-column: 1 / -1; color: var(--wait); font-weight: 600; }
-.preview-card[data-status="✓"] .preview-card-picture { opacity: 0.55; }
-.preview-more { flex-direction: column; gap: 0; padding: 0; border-style: dashed; color: var(--ink-2); }
-.preview-more > b { color: var(--accent); font-size: 13px; }
-
-@container (max-height: 112px) {
-  .preview-shelf { grid-template-columns: repeat(auto-fill, 56px); grid-auto-rows: 36px; }
-  .preview-card { grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 3px; }
-  .preview-card > :is(.preview-card-name, time) { display: none; }
-  .preview-card > .preview-card-status { position: absolute; inset: 2px 2px auto auto; font-size: 8px; }
-  .preview-more { font-size: 0 !important; }
-}
+.preview-card[data-status="On its way"] > .preview-card-status { color: var(--wait); font-weight: 600; }
+.preview-card[data-status="✓ Answered"] .preview-card-picture { opacity: 0.6; }

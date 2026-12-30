@@ -48,6 +48,15 @@ async function submit(path, command) {
   }
 }
 
+test('a page brings its title along, and other files only their names', async t => {
+  const { home, files, registry } = await fixture(t);
+  const [titled, untitled] = ['titled.html', 'untitled.html'].map(name => join(home, name));
+  await writeFile(titled, '<!doctype html>\n<title>\n  Tea &amp; biscuits\n</title><p>Hello</p>');
+  await writeFile(untitled, '<p>Hello</p>');
+  const gallery = await registry.open([titled, untitled, files[0]]);
+  assert.deepEqual(gallery.files.map(({ title }) => title), ['Tea &amp; biscuits', undefined, undefined]);
+});
+
 test('an answered preview stays, and every new answer to it is delivered', async t => {
   const { files, registry } = await fixture(t);
   const answer = t.mock.fn();

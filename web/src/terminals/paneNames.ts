@@ -1,10 +1,11 @@
 import type { PtyInfo } from '../client.ts';
-import { paneIds, placePanes, type Pane } from './layout.ts';
+import { paneIds, placePanes } from './layout.ts';
 import { getFocusedTerminal, intents, resolvePane } from './terminalCommands.ts';
 import { readTerminalTabs } from './terminalSession.ts';
 
 export type PaneName = { number: number; folder: string };
-type Panes = { tabs: Pane[]; names: Map<string, PaneName>; focused?: string };
+// The names are in the order of the panes.
+type Panes = { names: Map<string, PaneName>; focused?: string };
 
 // The panes as they are laid out now, counted tab by tab from left to right and top to bottom.
 export function readPanes(ptys: readonly PtyInfo[], home: string): Panes {
@@ -15,5 +16,5 @@ export function readPanes(ptys: readonly PtyInfo[], home: string): Panes {
     const cwd = cwds.get(id) ?? '';
     return [id, { number: index + 1, folder: cwd === home || cwd.startsWith(`${home}/`) ? `~${cwd.slice(home.length)}` : cwd }];
   }));
-  return { tabs, names, focused: resolvePane(getFocusedTerminal(), ids) ?? ids.at(-1) };
+  return { names, focused: resolvePane(getFocusedTerminal(), ids) ?? ids.at(-1) };
 }

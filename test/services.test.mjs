@@ -193,11 +193,10 @@ scenario(async () => {
     await until(async () => (await texts('.preview-card')).length === 2);
   };
   await openList();
-  result.panes = await page("[...document.querySelectorAll('.preview-panes > section')].map((e) => [e.style.left, e.querySelector('h3').textContent.split(' · ')[0], e.querySelector('.preview-card-name').textContent, e.querySelector('.preview-card-status').textContent])");
-  result.scrolls = await page("[...document.querySelectorAll('.preview-history, .preview-history *')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY)).length");
+  result.panes = await page("[...document.querySelectorAll('.preview-groups > section')].map((e) => [e.querySelector('h3 > b').textContent, e.querySelector('.preview-card-name').textContent, e.querySelector('.preview-card-status').textContent])");
 
   const answer = async (choice, words) => {
-    await click('.preview-panes > section:first-child .preview-card');
+    await click('.preview-groups > section:last-child .preview-card');
     await click('.visual-preview-option:nth-child(' + choice + ') input');
     result.list.push(await listShows());
     await page("document.querySelector('.visual-preview [contenteditable]').focus()");
@@ -216,7 +215,7 @@ scenario(async () => {
   await until(async () => heard('left').length === 2);
   result.heard = [heard('left').map((line) => line.replace(/preview [0-9a-f]{8}/, 'preview ID')), heard('right').filter(Boolean)];
 
-  await click('.preview-panes > section:first-child .preview-card');
+  await click('.preview-groups > section:last-child .preview-card');
   result.answered = [await until(async () => { const past = await texts('.past-answers p'); return past.length && past; }), await texts('.visual-preview-option:has(.visual-preview-picked) .visual-preview-choice-name')];
   result.blank = await page("!document.querySelector('.visual-preview input:checked') && !document.querySelector('.visual-preview [contenteditable]').textContent");
   await click('.visual-preview .preview-close');
@@ -225,9 +224,8 @@ scenario(async () => {
 
   const size = () => page("(() => { const { width, height } = document.querySelector('.preview-history').getBoundingClientRect(); return [width / innerWidth, height / innerHeight].map((share) => Math.round(share * 100)); })()");
   await terminals({ op: 'close', id: right });
-  await until(async () => (await texts('.preview-panes > section')).length === 1);
+  await until(async () => (await texts('.preview-groups > section')).length === 1);
   result.left = await texts('.preview-card-name');
-  result.size = await size();
   await terminals({ op: 'close', id: left });
   await until(async () => (await texts('.preview-history p'))[0]?.startsWith('No previews yet'));
   result.emptyIsSmall = (await size()).every((share) => share < 25);
@@ -541,13 +539,12 @@ test('previews from two panes stay with their chats, and every answer reaches th
   const { result, errors } = await runInElectron(t, PREVIEWS, env);
   assert.deepEqual(result, {
     asked: ['Preview from Pane 1 · ~'],
-    panes: [['0%', 'Pane 1', 'left-1.svg and 1 more', 'Waiting'], ['50%', 'This pane', 'right-1.svg and 1 more', 'New']],
-    scrolls: 0, ticked: 0,
+    panes: [['This pane', 'right-1.svg and 1 more', 'New'], ['Pane 1', 'left-1.svg and 1 more', 'Seen']], ticked: 0,
     heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg. Make it bigger.'], []],
     answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true,
     list: [false, 'hidden', false, 'hidden', false, 'visible'], typesOn: [true, true],
     left: ['left-1.svg and 1 more'],
-    size: [70, 70], emptyIsSmall: true,
+    emptyIsSmall: true,
   }, errors);
 });
 

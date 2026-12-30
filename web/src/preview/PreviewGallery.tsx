@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, ty
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CloseButton } from './CloseButton.tsx';
+import { readSource, sealPage } from './htmlPage.ts';
 import { MARKDOWN_COMPONENTS } from './markdown.tsx';
 import { markCommentsSent, saveComments } from '../comments/comments.ts';
 import { PastAnswers } from './PastAnswers.tsx';
@@ -38,12 +39,10 @@ const kinds: Record<VisualFile['kind'], string> = {
   document: 'Word document',
 };
 
-const HTML_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'";
-
 // Pages that style their own scrollbars and pointer still win, because their styles come later.
 function pageStyle(): string {
   const theme = getComputedStyle(document.documentElement);
-  return `<style>:where(html){min-height:100%;cursor:crosshair}html{scrollbar-width:thin;scrollbar-color:${theme.getPropertyValue('--ink-3')} ${theme.getPropertyValue('--plane')}}</style>`;
+  return `:where(html){min-height:100%;cursor:crosshair}html{scrollbar-width:thin;scrollbar-color:${theme.getPropertyValue('--ink-3')} ${theme.getPropertyValue('--plane')}}`;
 }
 
 // Pictures that would make the answer too big stay behind. The words of each comment still say where it is.
@@ -86,14 +85,9 @@ function TextPreview({ src, name, kind, onClose }: {
 
   useEffect(function readText() {
     const abort = new AbortController();
-    void fetch(src, { signal: abort.signal, credentials: 'omit', redirect: 'error' }).then(async (response) => {
-      if (!response.ok) throw new Error('Preview is unavailable.');
-      const source = await response.text();
+    void readSource(src, abort.signal).then((source) => {
       if (abort.signal.aborted) return;
-      if (kind === 'markdown') { setHtml(source); return; }
-      const nonce = crypto.randomUUID();
-      const script = kind === 'document' ? `'nonce-${nonce}'` : "'unsafe-inline'";
-      setHtml(`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${HTML_POLICY}; script-src ${script}"><script nonce="${nonce}">${FRAME_SCRIPT}</script>${pageStyle()}${source}`);
+      setHtml(kind === 'markdown' ? source : sealPage(source, FRAME_SCRIPT, pageStyle(), kind === 'html'));
     }).catch(() => {
       if (!abort.signal.aborted) setFailed(true);
     });

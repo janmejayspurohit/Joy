@@ -12,7 +12,7 @@ import { identifyPreviewDocument, MAX_DOCX_BYTES, MAX_MARKDOWN_BYTES, renderWord
 import { isPlan, MAX_IMAGE_BYTES, MAX_IMAGES, MAX_PIN_PICTURES } from './previewLimits.ts';
 
 export type PreviewKind = 'image' | 'animation' | 'pdf' | 'video' | 'html' | PreviewDocumentKind;
-export type PreviewFile = { id: string; name: string; kind: PreviewKind };
+export type PreviewFile = { id: string; name: string; kind: PreviewKind; title?: string };
 type PreviewWords = { images?: string[]; comments?: string[] };
 export type PreviewResult = PreviewWords & (
   | { status: 'selected'; files: { position: number; name: string }[]; feedback?: string }
@@ -57,6 +57,7 @@ const MAX_BYTES: Record<PreviewKind, number> = {
   image: 10 * 1024 ** 2, animation: 24 * 1024 ** 2, pdf: 64 * 1024 ** 2,
   video: 256 * 1024 ** 2, html: 8 * 1024 ** 2, markdown: MAX_MARKDOWN_BYTES, document: MAX_DOCX_BYTES,
 };
+const PAGE_TITLE = /<title[^>]*>([^<]+)/i;
 const SVG_START = /^(?:\s|<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->)*<svg(?=[\s>])/i;
 
 function thumbnailType(head: Buffer): Media | undefined {
@@ -327,10 +328,10 @@ export class PreviewRegistry {
     this.#prune();
     const chat = pid ?? remote;
     const expires = chat ? Infinity : Date.now() + MAX_ASSET_AGE_MS;
-    const gallery = items.map(({ name, asset }) => {
+    const gallery = items.map(({ name, title, asset }) => {
       const id = randomUUID();
       this.#assets.set(id, { ...asset, expires });
-      return { id, name, kind: asset.kind };
+      return { id, name, kind: asset.kind, ...(title ? { title } : {}) };
     });
     const earlier = chat && isPlan(gallery) ? this.#earlierPlan(chat, items[0].asset.path) : undefined;
     const result = {
@@ -359,7 +360,7 @@ export class PreviewRegistry {
     return previews.find(({ gallery }) => gallery.answers) ?? previews[0];
   }
 
-  async #inspect(path: string, roots: string[]): Promise<{ name: string; asset: Omit<Asset, 'expires'> }> {
+  async #inspect(path: string, roots: string[]): Promise<{ name: string; title?: string; asset: Omit<Asset, 'expires'> }> {
     const name = basename(path).replace(/\p{C}/gu, '').trim() || 'Preview';
     try {
       const canonical = await realpath(path);
@@ -378,11 +379,13 @@ export class PreviewRegistry {
         }
         const header = Buffer.alloc(Math.min(opened.size, 8192));
         const { bytesRead } = await handle.read(header, 0, header.length, 0);
-        const media = identify(canonical, header.subarray(0, bytesRead));
+        const head = header.subarray(0, bytesRead);
+        const media = identify(canonical, head);
         if (!media) throw new Error('This file type cannot be previewed.');
         if (opened.size > MAX_BYTES[media.kind]) throw new Error('This file is too large to preview.');
         const { dev, ino, size, ctimeMs } = opened;
-        return { name, asset: { ...media, path: canonical, dev, ino, size, ctimeMs } };
+        const title = media.kind === 'html' ? PAGE_TITLE.exec(head.toString('utf8'))?.[1].replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 120) : undefined;
+        return { name, title, asset: { ...media, path: canonical, dev, ino, size, ctimeMs } };
       } finally {
         await handle.close();
       }
