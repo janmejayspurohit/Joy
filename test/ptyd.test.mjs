@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { connect } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { once } from 'node:events';
 import xterm from '@xterm/xterm';
 import pty from 'node-pty';
@@ -18,6 +18,37 @@ test('an acknowledgement sent while the daemon link is down is dropped without a
   t.after(() => link.close());
   link.send({ op: 'ack', id: 'x', offset: 1 });
   assert.deepEqual(errors, []);
+});
+
+test('a paste larger than one request arrives whole, in pieces the daemon accepts', async function paste(t) {
+  const path = join(mkdtempSync(join(tmpdir(), 'joy-paste-')), 'ptyd.sock');
+  const lines = [];
+  const daemon = createServer((socket) => {
+    let rest = '';
+    socket.setEncoding('utf8').on('data', (data) => {
+      const parts = (rest + data).split('\n');
+      rest = parts.pop();
+      lines.push(...parts);
+      daemon.emit('lines');
+    });
+  }).listen(path);
+  await once(daemon, 'listening');
+  const errors = [];
+  const link = new PtyClient((m) => errors.push(m), path);
+  t.after(() => { link.close(); daemon.close(); });
+  await once(daemon, 'lines');
+  // The odd length puts a two-unit character on every even boundary.
+  const text = `\x1b[200~${'😀\n'.repeat(300_000)}\x1b[201~`;
+  link.send({ op: 'write', id: 'x', data: text });
+  link.send({ op: 'write', id: 'x', data: 'end' });
+  while (!lines.at(-1).includes('"end"') && !errors.length) await once(daemon, 'lines');
+  assert.deepEqual(errors, []);
+  const written = lines.map((line) => JSON.parse(line)).filter(({ op }) => op === 'write');
+  assert.ok(lines.every(({ length }) => length <= 512 * 1024));
+  assert.ok(written.every(({ id, data }) => id === 'x' && data.isWellFormed()));
+  assert.ok(written.map(({ data }) => data).join('') === `${text}end`);
+  link.send({ op: 'write', id: 'x', data: 'x'.repeat(5 * 1024 * 1024) });
+  assert.deepEqual(errors.map(({ message }) => message), ['The terminal request is too large or the terminal is busy.']);
 });
 
 test('scrollback keeps the newest bytes and replays from an offset', function sb() {

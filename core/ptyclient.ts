@@ -5,8 +5,16 @@ export type PtyMessage = Record<string, unknown> & { ev: string };
 export type PtyConnection = { send(m: Record<string, unknown>): void; close(): void };
 
 const MAX_INPUT_CHARS = 512 * 1024;
-const MAX_PENDING_INPUT_BYTES = 512 * 1024;
+// All the input that may wait at once, so a huge paste or a stuck daemon cannot fill the memory.
+const MAX_PENDING_INPUT_CHARS = 4 * 1024 * 1024;
 const MAX_RESPONSE_CHARS = 13 * 1024 * 1024;
+// Counted in whole characters, so none is cut in half. Escaped as JSON, a piece still fits in one request.
+const INPUT_PIECE = /[^]{1,65536}/gu;
+
+function requests(m: Record<string, unknown>): Record<string, unknown>[] {
+  if (m.op !== 'write' || typeof m.data !== 'string') return [m];
+  return (m.data.match(INPUT_PIECE) ?? []).map((data) => ({ ...m, data }));
+}
 
 export class PtyClient implements PtyConnection {
   #sock: Socket | undefined;
@@ -61,12 +69,13 @@ export class PtyClient implements PtyConnection {
       if (m.op !== 'list' && m.op !== 'detach' && m.op !== 'ack') this.#onMessage({ ev: 'error', message: 'The terminal daemon is reconnecting.' });
       return;
     }
-    const line = JSON.stringify(m);
-    if (line.length > MAX_INPUT_CHARS || socket.writableLength >= MAX_PENDING_INPUT_BYTES) {
+    const lines = requests(m).map((request) => JSON.stringify(request));
+    const pending = lines.reduce((total, { length }) => total + length, socket.writableLength);
+    if (lines.some(({ length }) => length > MAX_INPUT_CHARS) || pending > MAX_PENDING_INPUT_CHARS) {
       this.#onMessage({ ev: 'error', message: 'The terminal request is too large or the terminal is busy.' });
       return;
     }
-    socket.write(`${line}\n`);
+    for (const line of lines) socket.write(`${line}\n`);
   }
 
   close(): void {
