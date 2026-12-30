@@ -181,12 +181,18 @@ scenario(async () => {
   await start(right, 'right');
   await until(async () => (await texts('.preview-control-count'))[0] === '1');
   await click('.visual-preview .preview-close');
-  // One the chat opened goes back to the terminals. One opened from the list goes back to the list.
+  // Closing one goes back to the list it was opened from. Answering it goes back to the terminals.
   const listShows = () => page("(() => { const list = document.querySelector('.preview-history'); return Boolean(list) && getComputedStyle(list).visibility; })()");
   await until(async () => !(await texts('.visual-preview')).length);
   result.list = [await listShows()];
-  await click('.preview-control');
-  await until(async () => (await texts('.preview-card')).length === 2);
+  webContents.debugger.attach();
+  // A real press, which could take the focus from the terminal.
+  const openList = async () => {
+    const [x, y] = await page("(() => { const { left, top, width, height } = document.querySelector('.preview-control').getBoundingClientRect(); return [left + width / 2, top + height / 2]; })()");
+    for (const type of ['mousePressed', 'mouseReleased']) await webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    await until(async () => (await texts('.preview-card')).length === 2);
+  };
+  await openList();
   result.panes = await page("[...document.querySelectorAll('.preview-panes > section')].map((e) => [e.style.left, e.querySelector('h3').textContent.split(' · ')[0], e.querySelector('.preview-card-name').textContent, e.querySelector('.preview-card-status').textContent])");
   result.scrolls = await page("[...document.querySelectorAll('.preview-history, .preview-history *')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY)).length");
 
@@ -199,7 +205,10 @@ scenario(async () => {
     await click('.visual-preview .send:not(:disabled)');
     await until(async () => !(await texts('.visual-preview')).length);
     result.list.push(await listShows());
+    result.typesOn.push(await page("Boolean(document.activeElement.closest('.term-pane'))"));
+    await openList();
   };
+  result.typesOn = [];
   await answer(1);
   await until(async () => heard('left').length === 1);
   result.ticked = await page("document.querySelectorAll('.visual-preview input:checked').length");
@@ -304,10 +313,13 @@ scenario(async () => {
   await click('.preview-card');
   result.listMakesRoom = await until(async () => !(await texts('.preview-history')).length);
   result.kept = await until(async () => { const kept = await page("[...document.querySelectorAll('.plan .comment-pin')].map((pin) => pin.title)"); return kept.length && kept; });
+  await click('.plan .preview-close');
+  result.closesToList = await until(async () => (await texts('.preview-card')).length === 1);
+  await click('.preview-card');
   await click('.plan-actions > button:not(.primary):not(:disabled)');
   result.approved = await message(3);
   await until(async () => !(await texts('.plan')).length);
-  result.backInList = await until(async () => (await texts('.preview-card')).length === 1);
+  result.answersToTerminals = !(await texts('.preview-history')).length;
   services.stop({ keepTerminals: false });
   await wait(300);
 });
@@ -533,7 +545,7 @@ test('previews from two panes stay with their chats, and every answer reaches th
     scrolls: 0, ticked: 0,
     heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg. Make it bigger.'], []],
     answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true,
-    list: [false, 'hidden', 'visible', 'hidden', 'visible', 'visible'],
+    list: [false, 'hidden', false, 'hidden', false, 'visible'], typesOn: [true, true],
     left: ['left-1.svg and 1 more'],
     size: [70, 70], emptyIsSmall: true,
   }, errors);
@@ -552,7 +564,7 @@ test('a plan opens beside its chat, takes comments, shows the next version in pl
     first: 'My comments on your plan (Joy preview ID): On “20 sentences”: Make it 30. On “Then pick the best one.”: By when? Keep it short.',
     changed: ['Record 30 sentences'], stays: true,
     second: 'My comments on your plan (Joy preview ID): On “Record 30 sentences”, instead of “Make it 30.”: Make it 30. Or 40.',
-    kept: ['Make it 30. Or 40.', 'By when?'], listMakesRoom: true, backInList: true,
+    kept: ['Make it 30. Or 40.', 'By when?'], listMakesRoom: true, closesToList: true, answersToTerminals: true,
     approved: 'I approve your plan (Joy preview ID). Go ahead.',
   }, errors);
 });

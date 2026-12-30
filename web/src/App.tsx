@@ -288,23 +288,28 @@ export function App(): ReactElement {
           settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} update={update} icon={s?.icon} />
         {visiblePlan && <Suspense fallback={null}>
           <PlanPanel key={visiblePlan.id} plan={visiblePlan} from={askingPane(visiblePlan) ?? 'this chat'} reviews={planReviews.current} mediaUrl={previewMediaUrl}
-            onSubmit={(fileIds, feedback) => core.confirmPreview(visiblePlan.id, { fileIds, feedback, images: [], comments: [] })} onClose={closePlan} />
+            onSubmit={async (fileIds, feedback) => {
+              await core.confirmPreview(visiblePlan.id, { fileIds, feedback, images: [], comments: [] });
+              planFromList.current = undefined;
+            }} onClose={closePlan} />
         </Suspense>}
       </main>
       {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} update={update} initialTab={settingsTab} showNews={() => version && setNews({ version, releases: unseenReleases(version, null), open: true })} onClose={() => setSettingsDialog(undefined)} />}
       {finishesUpdate && s && <Suspense fallback={null}><UpdateFinish state={update} icon={s.icon} /></Suspense>}
       {news && s && <Suspense fallback={null}><WhatsNew news={news} icon={s.icon} onOpen={() => setNews({ ...news, open: true })} onClose={() => setNews(undefined)} /></Suspense>}
-      {previewListOpen && panes && (
-        <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={openFromList} onClose={() => setPreviewListOpen(false)} />
-      )}
       {visiblePreview && <Suspense fallback={null}>
         <PreviewGallery preview={visiblePreview} from={askingPane(visiblePreview)} mediaUrl={previewMediaUrl} initialDraft={previewDrafts.current.get(visiblePreview.id)}
-          onClose={(draft) => {
+          onClose={(draft, answered) => {
             previewDrafts.current.set(visiblePreview.id, draft);
             setPreviewTarget(undefined);
+            if (answered) setPreviewListOpen(false);
           }}
           onConfirm={(reply) => core.confirmPreview(visiblePreview.id, reply)} />
       </Suspense>}
+      {/* After the preview, so that both closing at once ends with the focus back in the terminal. */}
+      {previewListOpen && panes && (
+        <PreviewHistory previews={snap.previews} panes={panes} mediaUrl={previewMediaUrl} onOpen={openFromList} onClose={() => setPreviewListOpen(false)} />
+      )}
     </div>
   );
 }

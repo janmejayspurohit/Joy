@@ -5,6 +5,7 @@ export type Release = { version: string; notes: Note[] };
 export const RELEASES: Release[] = [
   { version: '0.2.12', notes: [
     { title: 'The Rasengan bursts', text: 'Before the restart it breaks into blue sparks, so no white light fills the window.' },
+    { title: 'Submit closes it all', text: 'Your answer takes you straight back to the terminal. The red button still goes back to the previews.' },
   ] },
   { version: '0.2.11', notes: [
     { title: 'The big finish is back', text: 'When an update you asked for is ready, your symbol grows over the whole window and Joy restarts.' },

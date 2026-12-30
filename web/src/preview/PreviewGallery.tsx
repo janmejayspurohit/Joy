@@ -22,7 +22,7 @@ type GalleryProps = {
   preview: VisualPreview;
   // The chat that asked, when it is known.
   from?: string;
-  onClose: (draft: PreviewDraft) => void;
+  onClose: (draft: PreviewDraft, answered?: boolean) => void;
   initialDraft?: PreviewDraft;
   onConfirm: (reply: PreviewReply) => Promise<void>;
   mediaUrl: (id: string) => string;
@@ -272,7 +272,7 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
       confirmationPending.current = false;
       if (dialog.current === element && element?.open) setSaving(false);
     }
-    if (dialog.current === element && element?.open) onClose({ index, selected: new Set(), feedback: '', images: [], pins: markCommentsSent(saved) });
+    if (dialog.current === element && element?.open) onClose({ index, selected: new Set(), feedback: '', images: [], pins: markCommentsSent(saved) }, true);
   }
 
   let progress = `${selected.size} selected`;
