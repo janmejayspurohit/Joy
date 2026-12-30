@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { BinIcon } from '../icons.tsx';
 import { SpokenField } from '../voice/SpokenField.tsx';
 import { removeComment, saveComment, writeComment, type Comment, type Comments } from './comments.ts';
 import './commentCard.css';
@@ -29,7 +30,7 @@ export function CommentCard({ comment: { id, text, draft, sent }, onChange, onDo
     <button type="button" className="comment-text" title="Change this comment" onClick={() => onChange((all) => writeComment(all, id, text))}>{text}</button>
     {sent && <small data-edited={sent === text ? undefined : ''}>{sent === text ? 'Sent' : 'Edited'}</small>}
     <button type="button" className="comment-delete" title="Delete this comment" onClick={() => finish((all) => removeComment(all, id))}>
-      <span aria-hidden="true">×</span><span className="sr-only">Delete this comment</span>
+      <BinIcon /><span className="sr-only">Delete this comment</span>
     </button>
   </div>;
 }

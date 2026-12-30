@@ -267,7 +267,9 @@ scenario(async () => {
   await until(async () => { const { left } = await place('.comment-pin:nth-child(2)'); return Math.abs(left - line.left - 30) <= 2; });
   result.oneOpen = [(await texts('.comment-pin')).length, (await texts('.comment-card')).length];
   await write('.comment-card', 'By when?');
-  webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
+  // The close button keeps the words. It is what the pointer finds at the corner of the box.
+  const close = await place('.comment-pin-card > .preview-close');
+  await press((close.left + close.right) / 2, (close.top + close.bottom) / 2);
   await until(async () => !(await texts('.comment-card')).length);
   await wait(400);
   // Saved, it waits after the words of its line.
@@ -339,6 +341,10 @@ scenario(async () => {
 
   await press('.visual-preview-frame', 60, 110);
   await say('Is there a smaller one?');
+  await press('.visual-preview-frame', 200, 160);
+  await until(() => page("Boolean(document.querySelector('.comment-pin-card:not([data-waiting])'))"));
+  await press('.comment-pin-card > .preview-close', 0.5, 0.5);
+  result.closesEmpty = await until(async () => !(await texts('.comment-pin-card')).length) && (await pins()).length === 1;
   await press('.visual-preview-frame', 60, 220);
   await wait(200);
   result.buttonStillWorks = (await pins()).length === 1;
@@ -553,7 +559,7 @@ test('comments pinned on a preview reach the chat with their place and a picture
   writeFileSync(join(folder, 'picture.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="teal"/></svg>');
   const { result, errors } = await runInElectron(t, PINS, env);
   assert.deepEqual(result, {
-    title: ['Preview from this chat · ~'], buttonStillWorks: true, pinIsWhereTheClickWas: true, pinsScroll: true, hiddenOutOfView: true,
+    title: ['Preview from this chat · ~'], closesEmpty: true, buttonStillWorks: true, pinIsWhereTheClickWas: true, pinsScroll: true, hiddenOutOfView: true,
     waiting: [['3 comments to send'], ['2 comments', '1 comment']],
     first: 'My answer to your Joy preview ID: On page.html, 1 at “Qwen is the listener”: Is there a smaller one? 2 at “Pressed”: Make this bigger. '
       + 'On picture.svg, 1 at 25% across and 50% down: Too dark.',

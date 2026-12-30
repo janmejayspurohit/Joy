@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { CloseButton } from '../preview/CloseButton.tsx';
 import { CommentCard } from './CommentCard.tsx';
 import type { Comment, Comments } from './comments.ts';
 import './pins.css';
@@ -20,19 +21,20 @@ type Props = {
 };
 
 const CARD_WIDTH = 288;
-const EDGE = 6;
+// The close button reaches over the corner of the card.
+const EDGE = 13;
 
 export function samePlaces(first: Places, second: Places): boolean {
   return JSON.stringify([...first]) === JSON.stringify([...second]);
 }
 
 function besidePin({ left, top }: Place, area: HTMLElement, scrolls: boolean): { left: number; top?: number; bottom?: number } {
-  const wanted = left > area.clientWidth / 2 ? left - CARD_WIDTH - 8 : left + 32;
+  const wanted = left > area.clientWidth / 2 ? left - CARD_WIDTH - 8 : left + 38;
   const fitting = Math.max(EDGE, Math.min(wanted, area.clientWidth - CARD_WIDTH - EDGE));
   // Without room beside the pin, it goes below.
   if (fitting !== wanted && fitting < left + 26 && fitting + CARD_WIDTH > left) return { left: fitting, top: top + EDGE };
   if (!scrolls && top > area.clientHeight / 2) return { left: fitting, bottom: area.clientHeight - top };
-  return { left: fitting, top: Math.max(EDGE, top - 26) };
+  return { left: fitting, top: Math.max(EDGE, top - 32) };
 }
 
 export function Pins({ comments, places, area, scrolls = false, open, waiting = false, onOpen, onChange }: Props): ReactElement {
@@ -42,11 +44,12 @@ export function Pins({ comments, places, area, scrolls = false, open, waiting = 
     {comments.map(({ id, number, text }) => {
       const at = places.get(id);
       return at && <button key={id} type="button" className="comment-pin" style={at} title={text} aria-expanded={id === open} onClick={() => onOpen(id === open ? undefined : id)}>
-        <span className="sr-only">Comment </span>{number}
+        <span className="sr-only">Comment </span><b>{number}</b><i />
       </button>;
     })}
     {written && place && area && <div key={written.id} className="comment-pin-card" data-waiting={waiting ? '' : undefined} style={{ inlineSize: CARD_WIDTH, ...besidePin(place, area, scrolls) }}>
       <CommentCard comment={written} onChange={onChange} onDone={() => onOpen(undefined)} />
+      <CloseButton onClick={() => onOpen(undefined)} />
     </div>}
   </div>;
 }

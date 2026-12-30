@@ -3,6 +3,10 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.9', notes: [
+    { title: 'A finer pin', text: 'A glowing dot marks the exact spot of a comment, and a thin line leads to its number.' },
+    { title: 'Close a comment', text: 'Every comment box has a red button. What you typed is kept. A bin deletes a comment.' },
+  ] },
   { version: '0.2.8', notes: [
     { title: 'Previews end with their chat', text: 'When a chat ends, the drawings it sent to this Mac are deleted too. Older previews show their day.' },
   ] },

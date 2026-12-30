@@ -3,7 +3,7 @@ import { textPlace } from '../textPlaces.ts';
 import type { PlanComment } from './planComments.ts';
 import type { Anchor } from './planLines.ts';
 
-const PIN_WIDTH = 30;
+const PIN_WIDTH = 34;
 
 function planLine(root: ParentNode, line: number): HTMLElement | null {
   return root.querySelector(`[data-line="${line}"]`);
