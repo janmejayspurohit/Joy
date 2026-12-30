@@ -7,7 +7,7 @@ export const JOY_HOME = process.env.JOY_HOME ?? join(HOME, '.joy');
 export const DB_PATH = join(JOY_HOME, 'joy.db');
 export const PTYD_SOCK = join(JOY_HOME, 'ptyd.sock');
 export const CONTROL_DIR = join(JOY_HOME, 'control');
-// Drawings that arrive over SSH, for as long as Core runs.
+// Drawings that arrive over SSH, for as long as their chat runs.
 export const REMOTE_DIR = join(JOY_HOME, 'remote-previews');
 export const LOG_DIR = join(JOY_HOME, 'logs');
 // Only files under these folders can be opened in a visual preview.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readdirSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -78,8 +79,18 @@ test('a chat on another Mac shows its drawing here and gets the answer, pictures
     assert.equal(registry.all()[0].version, version);
   }
   assert.equal(registry.all().length, 2);
+
+  // Another chat in the same terminal shows the same drawing, and ends first.
+  const other = run(process.execPath, [cli, join(home, 'page.html')], { env: { ...env, CLAUDE_CODE_SESSION_ID: undefined } });
+  await until(() => registry.all().length === 3);
+  const kept = () => readdirSync(join(home, 'files')).length;
+  assert.equal(kept(), 2);
+  await registry.select(registry.all()[0].id, [], 'Fine.');
+  await other;
+  await until(() => registry.all().length === 2);
+  assert.equal(kept(), 2);
   claude.stdin.end();
-  await until(() => !registry.all().length);
+  await until(() => !registry.all().length && !kept());
 });
 
 test('without a chat, joy-preview waits and prints the answer', async t => {
