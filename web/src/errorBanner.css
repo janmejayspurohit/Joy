@@ -1,0 +1,12 @@
+.error-banner { --red: #f4143a; -webkit-app-region: no-drag; position: absolute; z-index: 8; inset: 0 0 auto; block-size: 28px; }
+.app[data-native-window] > .error-banner { block-size: var(--window-controls-height); }
+.error-banner > div { position: absolute; inset: 0; display: flex; align-items: center; gap: 10px; padding-inline: 14px 8px; border: 1px solid #ff9aa9; background: var(--red); box-shadow: 0 0 10px 1px #ff2a4d; color: #fff; font: 600 13px / 1 var(--sans); }
+/* Clear of the window's own buttons. */
+.app[data-native-window] > .error-banner > div { padding-inline-start: var(--window-controls-width); }
+/* Nine slices, with the glow above and below. */
+.error-banner > [aria-hidden] { --height: calc((100% + 20px) / 9); clip-path: inset(calc(var(--slice) * var(--height) - 10px) -20px calc(100% + 10px - (var(--slice) + 1) * var(--height))); visibility: hidden; pointer-events: none; }
+.error-banner[data-leaving] > [role="alert"] { visibility: hidden; }
+.error-banner .i { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.error-banner p { flex: 1; min-inline-size: 0; margin: 0; overflow: hidden; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.error-banner button { flex: none; inline-size: 24px; min-block-size: 24px; min-height: 0; padding: 0; border: 0; background: none; color: inherit; opacity: 1; }
+.error-banner button:hover { background: rgb(255 255 255 / 0.2); }

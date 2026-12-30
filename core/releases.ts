@@ -3,6 +3,13 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.13', notes: [
+    { title: 'Paste as much as you like', text: 'A very large text arrives whole, also over SSH. Joy refuses only what is over 4 MB.' },
+    { title: 'Errors glitch in and out', text: 'A bright red banner tears in like a broken signal and leaves by itself after 10 seconds. The pointer on it keeps it open.' },
+    { title: 'One look for every spoken box', text: 'The buttons sit at the top right, the newest words stay in view, and the paperclip adds pictures to your answer.' },
+    { title: 'Previews at a glance', text: 'The list shows a small picture and the title of each page, six in a row, sorted by pane. The page stays sharp while you speak.' },
+    { title: 'A calmer window', text: 'The sidebar shows only its icons, and the light behind your dictation follows its card in any size.' },
+  ] },
   { version: '0.2.12', notes: [
     { title: 'The Rasengan bursts', text: 'Before the restart it breaks into blue sparks, so no white light fills the window.' },
     { title: 'Submit closes it all', text: 'Your answer takes you straight back to the terminal. The red button still goes back to the previews.' },

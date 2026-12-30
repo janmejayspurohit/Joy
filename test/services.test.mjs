@@ -163,6 +163,27 @@ scenario(async () => {
 });
 `;
 
+// A paste that is too large shows an error over the terminal. It leaves with its button.
+const ERROR = `
+scenario(async () => {
+  const { services, webContents } = await openWindow();
+  const { page, texts, click } = driver(webContents);
+  await until(async () => (await terminals()).length === 1 && (await texts('.term-pane')).length === 1);
+  const terminalTop = () => page("document.querySelector('.term-pane').getBoundingClientRect().top");
+  const top = await terminalTop();
+  await until(async () => {
+    await page("(() => { const clipboardData = new DataTransfer(); clipboardData.setData('text/plain', 'x'.repeat(5 * 1024 * 1024)); document.querySelector('.xterm-helper-textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })); })()");
+    return (await texts('.error-banner [role=\\"alert\\"] p')).length;
+  });
+  result.message = await texts('.error-banner [role=\\"alert\\"] p');
+  result.terminalStays = await terminalTop() === top;
+  await click('.error-banner [role=\\"alert\\"] button');
+  result.leaves = await until(async () => !(await texts('.error-banner')).length);
+  services.stop({ keepTerminals: false });
+  await wait(300);
+});
+`;
+
 // Two chats side by side each open a preview. One is answered twice, and the other chat ends.
 const PREVIEWS = `
 scenario(async () => {
@@ -531,6 +552,12 @@ function chatFolder(t) {
   writeFileSync(join(folder, 'chat.mjs'), CHAT);
   return { folder, env: { CLAUDE_CONFIG_DIR: folder, PICTURES: folder, CHAT: `${folder}/claude ${folder}/chat.mjs` } };
 }
+
+test('an error lies over the terminal without moving it, and leaves', { timeout: 40000 }, async (t) => {
+  await buildApp();
+  const { result, errors } = await runInElectron(t, ERROR);
+  assert.deepEqual(result, { message: ['The terminal request is too large or the terminal is busy.'], terminalStays: true, leaves: true }, errors);
+});
 
 test('previews from two panes stay with their chats, and every answer reaches the chat that asked', { timeout: 40000 }, async (t) => {
   await buildApp();

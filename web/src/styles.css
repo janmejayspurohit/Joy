@@ -86,15 +86,13 @@ button.primary:hover:not(:disabled) { box-shadow: var(--charge); }
 button.icon { width: var(--icon-button-width, 34px); padding: 0; }
 svg.i { width: 16px; height: 16px; flex: none; }
 
-.app { display: flex; flex-direction: column; height: 100%; }
-.app[data-native-window] { --window-controls-width: 110px; --window-controls-height: 36px; position: relative; }
+.app { position: relative; display: flex; flex-direction: column; height: 100%; }
+.app[data-native-window] { --window-controls-width: 110px; --window-controls-height: 36px; }
 .window-grip { -webkit-app-region: drag; position: absolute; z-index: 7; inset: 0 auto auto 0; width: var(--window-controls-width); height: var(--window-controls-height); }
-.app[data-native-window] > .banner { padding-inline-start: var(--window-controls-width); min-height: var(--window-controls-height); }
-.app[data-native-window]:not(:has(> .banner)) .main { --terminal-status-height: var(--window-controls-height); }
-.app[data-native-window]:not(:has(> .banner)) .terminal-status { padding-inline-start: var(--window-controls-width); }
-.app[data-native-window]:not(:has(> .banner)) .terms:not([data-status-bar]) { padding-block-start: var(--window-controls-height); }
-.app[data-native-window]:not(:has(> .banner)) .terms:not([data-status-bar]) > .term-tabs { top: var(--window-controls-height); }
-.banner { display: flex; gap: 12px; align-items: center; padding: 8px 16px; background: color-mix(in srgb, var(--bad) 14%, var(--surface)); border-bottom: 1px solid var(--grid); }
+.app[data-native-window] .main { --terminal-status-height: var(--window-controls-height); }
+.app[data-native-window] .terminal-status { padding-inline-start: var(--window-controls-width); }
+.app[data-native-window] .terms:not([data-status-bar]) { padding-block-start: var(--window-controls-height); }
+.app[data-native-window] .terms:not([data-status-bar]) > .term-tabs { top: var(--window-controls-height); }
 .main { --terminal-status-height: 28px; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 41px; grid-template-rows: minmax(0, 1fr); min-height: 0; }
 
 .sidebar { grid-area: 1 / 2; --utility-rail-width: 41px; --icon-button-width: 34px; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 10px 4px; border-left: 1px solid transparent; background: color-mix(in srgb, var(--surface) 55%, var(--plane)); }

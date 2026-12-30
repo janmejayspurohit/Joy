@@ -3,6 +3,7 @@ import { isPlan } from '../../core/previewLimits.ts';
 import { unseenReleases } from '../../core/releases.ts';
 import type { PreviewGallery as PreviewGalleryData } from '../../core/preview.ts';
 import { core, useCore, type PtyInfo } from './client.ts';
+import { ErrorBanner } from './ErrorBanner.tsx';
 import { terminalTypeface } from './fonts.ts';
 import type { SettingsTab } from './settings/Settings.tsx';
 import type { PlanReview } from './plan/planComments.ts';
@@ -280,7 +281,7 @@ export function App(): ReactElement {
   return (
     <div className="app" data-native-window={nativeWindow ? '' : undefined} onDragOver={preventFileNavigation} onDrop={preventFileNavigation}>
       {nativeWindow && <div className="window-grip" aria-hidden="true" />}
-      {snap.lastError && <div className="banner" role="alert">{snap.lastError}<button type="button" className="tiny" onClick={() => core.clearError()}>Dismiss</button></div>}
+      {snap.lastError && <ErrorBanner key={snap.lastError} message={snap.lastError} />}
       <main className="main">
         <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} />
         <Sidebar connected={snap.connected} conditions={conditions}
