@@ -12,7 +12,7 @@ type CardProps = { preview: PreviewGallery; name: string; repeated: boolean; med
 type Props = Pick<CardProps, 'mediaUrl' | 'onOpen'> & { previews: PreviewGallery[]; panes: ReturnType<typeof readPanes>; onClose: () => void };
 
 function status({ files, answers, seen, onItsWay }: PreviewGallery): { label: string; title?: string } {
-  if (onItsWay) return { label: 'On its way', title: 'Your answer arrives when Claude finishes its turn' };
+  if (onItsWay) return { label: 'On its way', title: 'Your answer arrives when you have answered Claude’s question' };
   const answer = answers?.[0].result;
   if (!answer) return { label: seen ? 'Seen' : 'New' };
   const label = '✓ Answered';

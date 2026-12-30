@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 type Waiting = { terminal: string; messages: { text: string; typed: () => void }[]; watcher: FSWatcher };
 
-// The turn is over. With "shell" a command it started still runs in the background.
-const FINISHED = new Set<unknown>(['idle', 'shell']);
+// Claude takes a message in every state but "waiting", when it asks something. A state Joy does not know holds the message too.
+const LISTENING = new Set<unknown>(['idle', 'busy', 'shell']);
 
 // Pasted as one line, so nothing in the message acts as a key before Return.
 export function messageKeys(text: string): string[] {
@@ -28,7 +28,7 @@ export class ClaudeMessages {
     return typeof await this.#status(pid) === 'string';
   }
 
-  // Resolves once the message is typed, which is when Claude has finished its turn.
+  // Resolves once the message is typed, which is at once unless Claude is asking something.
   send({ pid, terminal }: { pid: number; terminal: string }, text: string): Promise<void> {
     const waiting = this.#waiting.get(pid) ?? { terminal, messages: [], watcher: this.#watch(pid) };
     this.#waiting.set(pid, waiting);
@@ -48,9 +48,9 @@ export class ClaudeMessages {
     return watch(this.#sessions, (_event, file) => { if (!file || file.startsWith(`${pid}.json`)) void this.#deliver(pid); });
   }
 
-  // In the middle of a turn Claude can be asking for permission, and Return would grant it.
+  // Return would answer an open question.
   async #deliver(pid: number): Promise<void> {
-    if (!FINISHED.has(await this.#status(pid))) return;
+    if (!LISTENING.has(await this.#status(pid))) return;
     const waiting = this.#waiting.get(pid);
     if (!waiting) return;
     this.forget(pid);

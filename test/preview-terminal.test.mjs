@@ -45,27 +45,29 @@ test('an answer is typed into an idle Claude chat, then entered', async t => {
   assert.deepEqual(typed, [['left', '\x1b[200~I picked 2. Make it [201~ bigger.\x1b[201~', '\r']]);
 });
 
-test('answers wait while Claude works or asks something, then all arrive in order', async t => {
+test('answers wait while Claude asks something, or in a state Joy does not know, then all arrive in order', async t => {
   const { claude, typed, state } = await claudeChat(t);
-  await state('busy');
+  await state('waiting');
   const chat = { pid: 42, terminal: 'left' };
   claude.send(chat, 'First answer.');
   claude.send(chat, 'Another preview.');
   claude.send(chat, 'Second answer.');
-  await state('waiting');
+  await state('something new');
   await new Promise(resolve => { setTimeout(resolve, 300); });
   assert.deepEqual(typed, []);
 
-  await state('idle');
+  await state('busy');
   await until(() => typed.length);
   assert.deepEqual(typed, [['left', '\x1b[200~First answer. Another preview. Second answer.\x1b[201~', '\r']]);
 });
 
-test('an answer arrives when Claude has finished, even while its background command runs', async t => {
+test('an answer arrives at once while Claude works, and while its background command runs', async t => {
   const { claude, typed, state } = await claudeChat(t);
-  await state('shell');
-  await claude.send({ pid: 42, terminal: 'left' }, 'I picked 1.');
-  assert.deepEqual(typed, [['left', '\x1b[200~I picked 1.\x1b[201~', '\r']]);
+  for (const working of ['busy', 'shell']) {
+    await state(working);
+    await claude.send({ pid: 42, terminal: 'left' }, 'I picked 1.');
+    assert.deepEqual(typed.splice(0), [['left', '\x1b[200~I picked 1.\x1b[201~', '\r']]);
+  }
 });
 
 test('the chat that ran joy-preview is found, with its terminal, and gets each answer', async t => {
@@ -108,7 +110,7 @@ test('comments sent on a plan while Claude works all arrive, and approving says 
   process.env.JOY_HOME = await folder(t);
   const { previewOwner } = await import('../core/previewTerminal.ts');
   const { claude, typed, state } = await claudeChat(t);
-  await state('busy');
+  await state('waiting');
   const { answer } = await previewOwner({ pid: 42, session: { provider: 'claude', id: session }, terminal: 'left' }, claude);
   const plan = { id: session, files: [{ id: 'file', name: 'plan.md', kind: 'markdown' }], opened: 0 };
   const comments = { status: 'feedback', feedback: 'On “Step 1”: Shorter.' };

@@ -54,7 +54,7 @@ test('a chat on another Mac shows its drawing here and gets the answer, pictures
   const state = status => writeFile(join(sessions, `${claude.pid}.json`), JSON.stringify({ status }));
   let said = '';
   claude.stdout.on('data', data => { said += data; });
-  await state('busy');
+  await state('waiting');
   claude.stdin.write(`${join(home, 'page.html')}\n`);
   await until(() => said.includes('End your turn'));
   assert.match(said, /on the Mac you are connected from/);
@@ -64,7 +64,7 @@ test('a chat on another Mac shows its drawing here and gets the answer, pictures
   assert.equal(await registry.select(preview.id, [], 'Bigger.\x1b[201~', [png.toString('base64')]), true);
   assert.equal(registry.all()[0].onItsWay, true);
   assert.deepEqual(typed, []);
-  await state('shell');
+  await state('busy');
   await until(() => !registry.all()[0].onItsWay);
   assert.equal(typed.length, 1);
   const [[terminal, text]] = typed;
