@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactElement } from 'react';
 import type { AppIcon } from '../../../core/settings.ts';
 import type { UpdateState } from '../updates.ts';
 import { REDUCED_MOTION } from '../voice/dictation.ts';
+import { clamp, GROW_SECONDS } from './emblem.ts';
 import { EMBLEMS } from './emblems.ts';
 
 // A fast download still takes this long to fill the picture.
@@ -9,7 +10,7 @@ const FULL_SECONDS = 1.6;
 // How fast the turn gets to its new speed.
 const SPIN_PER_SECOND = 4;
 
-/** The app icon as a living picture. It fills with the download and turns faster while Joy works. `finished` is how many seconds of its ending have played already. */
+/** The app icon as a living picture. It fills with the download and turns faster while Joy works. `finished` is how many seconds of its ending have played already when it starts to grow over the window. */
 export function UpdateEmblem({ state, icon, finished = 0, className = 'update-emblem' }: { state: UpdateState; icon: AppIcon; finished?: number; className?: string }): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(state);
@@ -31,7 +32,7 @@ export function UpdateEmblem({ state, icon, finished = 0, className = 'update-em
       seconds += step;
       rush += (speed - rush) * Math.min(1, step * SPIN_PER_SECOND);
       if (asked && part === 1 && (status === 'ready' || status === 'installing')) finish += step;
-      draw({ seconds, step, part, rush, finish });
+      draw({ seconds, step, part, rush, finish, leaving: finished && clamp((finish - finished) / GROW_SECONDS) });
       frame = requestAnimationFrame(next);
     });
     return function stop(): void { cancelAnimationFrame(frame); };

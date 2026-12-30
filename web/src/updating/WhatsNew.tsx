@@ -20,7 +20,7 @@ function OpeningEmblem({ icon }: { icon: AppIcon }): ReactElement {
     if (!canvas.current) return undefined;
     const draw = EMBLEMS[icon].prepare(canvas.current);
     if (window.matchMedia(REDUCED_MOTION).matches) {
-      draw({ seconds: 2, step: 0, part: ALMOST_FULL, rush: 0, finish: 0 });
+      draw({ seconds: 2, step: 0, part: ALMOST_FULL, rush: 0, finish: 0, leaving: 0 });
       return undefined;
     }
     let [seconds, before] = [0, performance.now()];
@@ -28,7 +28,7 @@ function OpeningEmblem({ icon }: { icon: AppIcon }): ReactElement {
       const step = Math.min(0.05, (now - before) / 1000);
       before = now;
       seconds += step;
-      draw({ seconds, step, part: ALMOST_FULL * ease(seconds / 0.9), rush: 0.5 * (1 - ease(seconds / 1.4)), finish: 0 });
+      draw({ seconds, step, part: ALMOST_FULL * ease(seconds / 0.9), rush: 0.5 * (1 - ease(seconds / 1.4)), finish: 0, leaving: 0 });
       frame = requestAnimationFrame(next);
     });
     return function stop(): void { cancelAnimationFrame(frame); };

@@ -1,9 +1,11 @@
 export const EMBLEM_WIDTH = 380;
 export const EMBLEM_HEIGHT = 270;
 export const TURN = Math.PI * 2;
+/** How long the picture takes to grow over the window. */
+export const GROW_SECONDS = 1.5;
 
-/** `part` goes from 0 to 1 with the download, and `rush` from 0 to 1 with the speed of the turn. `finish` counts the seconds since a finished update began to go in. */
-export type Frame = { seconds: number; step: number; part: number; rush: number; finish: number };
+/** `part` goes from 0 to 1 with the download, and `rush` from 0 to 1 with the speed of the turn. `finish` counts the seconds since a finished update began to go in. `leaving` goes from 0 to 1 while the picture grows over the window. */
+export type Frame = { seconds: number; step: number; part: number; rush: number; finish: number; leaving: number };
 export type Draw = (frame: Frame) => void;
 export type Emblem = { prepare: (canvas: HTMLCanvasElement) => Draw };
 

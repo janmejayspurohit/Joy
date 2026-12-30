@@ -3,14 +3,13 @@ import type { AppIcon } from '../../../core/settings.ts';
 import type { UpdateState } from '../updates.ts';
 import { afterDictation } from '../voice/afterDictation.ts';
 import { REDUCED_MOTION } from '../voice/dictation.ts';
-import { EMBLEM_HEIGHT, EMBLEM_WIDTH } from './emblem.ts';
+import { EMBLEM_HEIGHT, EMBLEM_WIDTH, GROW_SECONDS } from './emblem.ts';
 import { UpdateEmblem } from './UpdateEmblem.tsx';
 import { useModal } from './useModal.ts';
 import './updateFinish.css';
 
 // Time to see the full picture and the check mark first.
 const SEEN_MS = 1700;
-const GROW_MS = 1500;
 const PAST_THE_EDGES = 2.6;
 
 // The picture leaves from where it is on screen, or from the gear when Settings is closed.
@@ -32,7 +31,7 @@ function Grow({ state, icon }: { state: UpdateState; icon: AppIcon }): ReactElem
     const to = place(innerWidth / 2, innerHeight / 2, PAST_THE_EDGES * Math.max(innerWidth / EMBLEM_WIDTH, innerHeight / EMBLEM_HEIGHT));
     const growth = picture?.animate(
       [{ transform: from, opacity: 1 }, { transform: still ? from : to, opacity: 0 }],
-      { duration: still ? 0 : GROW_MS, easing: 'cubic-bezier(0.7, 0, 0.8, 0.4)', fill: 'both' },
+      { duration: still ? 0 : GROW_SECONDS * 1000, easing: 'cubic-bezier(0.7, 0, 0.8, 0.4)', fill: 'both' },
     );
     void growth?.finished.then(() => window.joyUpdates?.install(), () => undefined);
     return function cancel(): void { growth?.cancel(); };
