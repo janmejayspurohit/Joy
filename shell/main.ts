@@ -468,6 +468,9 @@ ipcMain.handle('city-search', function onCitySearch(event, name: unknown): Promi
 ipcMain.handle('window-full-screen', function windowFullScreen(event): boolean | undefined {
   return fromWindow(event) ? win?.isFullScreen() : undefined;
 });
+ipcMain.on('window-front', function comeToFront(event): void {
+  if (fromWindow(event)) app.focus({ steal: true });
+});
 ipcMain.handle('window-picture', function windowPicture(event, area: unknown): Promise<Uint8Array | undefined> | undefined {
   return fromWindow(event) ? takePicture(event.sender, area) : undefined;
 });

@@ -239,6 +239,14 @@ scenario(async () => {
   await click('.preview-groups > section:last-child .preview-card');
   result.answered = [await until(async () => { const past = await texts('.past-answers p'); return past.length && past; }), await texts('.visual-preview-option:has(.visual-preview-picked) .visual-preview-choice-name')];
   result.blank = await page("!document.querySelector('.visual-preview input:checked') && !document.querySelector('.visual-preview [contenteditable]').textContent");
+  // Taking a picture away gives the cursor back to the answer.
+  await page("(() => { const clipboardData = new DataTransfer(); clipboardData.items.add(new File(['x'], 'one.png', { type: 'image/png' })); document.querySelector('.composer-field').dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })); })()");
+  await until(async () => (await texts('.composer-images li')).length === 1);
+  await page("document.querySelector('.composer-images button').focus()");
+  await click('.composer-images button');
+  await until(async () => !(await texts('.composer-images li')).length);
+  await webContents.insertText('Still here');
+  result.typesAfterPicture = await page("document.querySelector('.composer-field').textContent");
   await click('.visual-preview .preview-close');
   await until(async () => !(await texts('.visual-preview')).length);
   result.list.push(await listShows());
@@ -568,7 +576,7 @@ test('previews from two panes stay with their chats, and every answer reaches th
     asked: ['Preview from Pane 1 · ~'],
     panes: [['This pane', 'right-1.svg and 1 more', 'New'], ['Pane 1', 'left-1.svg and 1 more', 'Seen']], ticked: 0,
     heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg. Make it bigger.'], []],
-    answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true,
+    answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true, typesAfterPicture: 'Still here',
     list: [false, 'hidden', false, 'hidden', false, 'visible'], typesOn: [true, true],
     left: ['left-1.svg and 1 more'],
     emptyIsSmall: true,

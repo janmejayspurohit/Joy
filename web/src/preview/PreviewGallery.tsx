@@ -229,8 +229,19 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
     setSelectionError('');
   }
 
+  // So that typing or a double Space works at once. A comment that is being written keeps the cursor.
+  function returnToAnswer(): void {
+    if (!document.activeElement?.closest('.comment-card')) dialog.current?.querySelector<HTMLElement>('.composer-field')?.focus({ preventScroll: true });
+  }
+
+  function removeImage(image: File): void {
+    setImages(images.filter(other => other !== image));
+    returnToAnswer();
+  }
+
   function addImages(files: FileList): void {
     if (confirmationPending.current) return;
+    returnToAnswer();
     const added = Array.from(files).filter(({ type }) => IMAGE_TYPES.includes(type));
     const next = [...images, ...added];
     if (added.length < files.length) setSelectionError('Only PNG, JPEG, GIF and WebP images can be attached.');
@@ -300,6 +311,7 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
         if (!hasFiles(event)) return;
         event.preventDefault();
         setDragging(false);
+        window.joy?.comeToFront?.();
         addImages(event.dataTransfer.files);
       }}>
       <div className="preview-panel" data-dragging={dragging ? '' : undefined}>
@@ -345,7 +357,7 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
         <footer>
           <div className="visual-preview-selection"><output aria-live="polite">{progress}</output></div>
           <PreviewFeedbackComposer value={feedback} onChange={changeFeedback}
-            onSubmit={confirmSelection} images={images} onAddImages={addImages} onRemoveImage={(image) => setImages(images.filter(other => other !== image))} disabled={saving} canSubmit={canSubmit} onDictationActive={setDictating} />
+            onSubmit={confirmSelection} images={images} onAddImages={addImages} onRemoveImage={removeImage} disabled={saving} canSubmit={canSubmit} onDictationActive={setDictating} />
           {selectionError && <p className="visual-preview-selection-error" role="status">{selectionError}</p>}
         </footer>
       </div>
