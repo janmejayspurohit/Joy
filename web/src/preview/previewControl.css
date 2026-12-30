@@ -13,7 +13,7 @@
 .preview-control-count {
   position: absolute;
   inset-block-start: 0;
-  inset-inline-end: 0;
+  inset-inline-end: 1px;
   display: grid;
   place-items: center;
   min-inline-size: 14px;
