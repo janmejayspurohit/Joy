@@ -64,7 +64,7 @@ private struct WaveformLine: Encodable {
 
 private let spectrumSize = 1024
 
-private func bandLevels(_ samples: [Float], rate: Float, dft: vDSP_DFT_Setup) -> [Float] {
+private func bandDecibels(_ samples: [Float], rate: Float, dft: vDSP_DFT_Setup) -> [Float] {
   let windowed = samples.enumerated().map { index, value in
     value * (0.5 - 0.5 * cos(2 * Float.pi * Float(index) / Float(spectrumSize)))
   }
@@ -77,33 +77,62 @@ private func bandLevels(_ samples: [Float], rate: Float, dft: vDSP_DFT_Setup) ->
     let first = min(spectrumSize / 2 - 1, Int(100 * pow(80, Float(band) / 12) / width))
     let last = max(first + 1, min(spectrumSize / 2, Int(100 * pow(80, Float(band + 1) / 12) / width)))
     let power = (first..<last).reduce(Float(0)) { $0 + real[$1] * real[$1] + imaginary[$1] * imaginary[$1] }
-    let decibels = 20 * log10(max(1e-6, sqrt(power) / Float(spectrumSize / 4)))
     // Speech loses energy toward high frequencies, so lift the upper bands.
-    let level = (decibels + Float(band) * 1.5 + 55) / 38
-    return level.isFinite ? max(0, min(1, level)) : 0
+    return 20 * log10(max(1e-6, sqrt(power) / Float(spectrumSize / 4))) + Float(band) * 1.5
   }
 }
 
+// Sets the top of the bars to how loud the speaker is, near the microphone or far from it.
+struct VoiceRange {
+  private static let quietest: Float = -45
+  private static let fallPerSecond: Float = 8
+  private var loudest: Float = -40
+
+  mutating func levels(_ decibels: [Float], seconds: Float) -> [Float] {
+    loudest = max(decibels.max() ?? Self.quietest, loudest - Self.fallPerSecond * seconds, Self.quietest)
+    return decibels.map { max(0, min(1, ($0 - loudest + 28) / 26)) }
+  }
+}
+
+// A tap gets sound only every tenth of a second. A sink gets it as the microphone delivers it.
 private final class MicWaveform: @unchecked Sendable {
   private let writer = DispatchQueue(label: "joy-ear.waveform")
-  private let available = DispatchSemaphore(value: 1)
-  private var nextFrame: UInt64 = 0
   private let dft = vDSP_DFT_zop_CreateSetup(nil, vDSP_Length(spectrumSize), .FORWARD)
+  private let arrived: DispatchSourceUserDataAdd
+  private let recent = UnsafeMutablePointer<Float>.allocate(capacity: spectrumSize)
+  private let rate: Float
+  private var position = 0
+  private var unseen: UInt = 0
+  private var range = VoiceRange()
 
-  func sample(_ buffer: AVAudioPCMBuffer) {
-    let now = DispatchTime.now().uptimeNanoseconds
-    let frames = Int(buffer.frameLength)
-    guard let dft, now >= nextFrame, frames >= spectrumSize, let channels = buffer.floatChannelData,
-          available.wait(timeout: .now()) == .success else { return }
-    nextFrame = now + 40_000_000
-    let latest = (frames - spectrumSize..<frames).map { channels[0][$0 * buffer.stride] }
-    let levels = bandLevels(latest, rate: Float(buffer.format.sampleRate), dft: dft)
-    writer.async { [available] in
-      defer { available.signal() }
-      guard var data = try? JSONEncoder().encode(WaveformLine(levels: levels)) else { return }
-      data.append(0x0A)
-      FileHandle.standardOutput.write(data)
+  private(set) lazy var sink = AVAudioSinkNode { [self] _, frames, sound in
+    guard let samples = sound.pointee.mBuffers.mData?.assumingMemoryBound(to: Float.self) else { return noErr }
+    let stride = Int(sound.pointee.mBuffers.mNumberChannels)
+    for frame in 0..<Int(frames) {
+      recent[position] = samples[frame * stride]
+      position = (position + 1) % spectrumSize
     }
+    arrived.add(data: UInt(frames))
+    return noErr
+  }
+
+  init(rate: Float) {
+    self.rate = rate
+    recent.initialize(repeating: 0, count: spectrumSize)
+    arrived = DispatchSource.makeUserDataAddSource(queue: writer)
+    arrived.setEventHandler { [unowned self] in show(newFrames: arrived.data) }
+    arrived.activate()
+  }
+
+  private func show(newFrames: UInt) {
+    unseen += newFrames
+    guard let dft, Float(unseen) >= rate / 50 else { return }
+    let latest = (0..<spectrumSize).map { recent[(position + $0) % spectrumSize] }
+    let levels = range.levels(bandDecibels(latest, rate: rate, dft: dft), seconds: Float(unseen) / rate)
+    unseen = 0
+    guard var data = try? JSONEncoder().encode(WaveformLine(levels: levels)) else { return }
+    data.append(0x0A)
+    FileHandle.standardOutput.write(data)
   }
 }
 
@@ -325,10 +354,11 @@ struct JoyEar {
       let input = engine.inputNode
       let inFormat = input.inputFormat(forBus: 0)
       let feeder = Feeder(continuation: continuation, from: inFormat, to: format)
-      let waveform = MicWaveform()
+      let waveform = MicWaveform(rate: Float(inFormat.sampleRate))
+      engine.attach(waveform.sink)
+      engine.connect(input, to: waveform.sink, format: inFormat)
       input.installTap(onBus: 0, bufferSize: 2048, format: inFormat) { buffer, _ in
         feeder.feed(buffer)
-        waveform.sample(buffer)
       }
       engine.prepare()
       try engine.start()

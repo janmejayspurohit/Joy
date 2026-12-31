@@ -3,6 +3,10 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.16', notes: [
+    { title: 'Voice bars that keep up', text: 'They follow your voice 50 times a second instead of 10, and use less of the processor than before.' },
+    { title: 'Full height, near or far', text: 'The bars adjust to how loud you are, so normal speech reaches the top blue.' },
+  ] },
   { version: '0.2.15', notes: [
     { title: 'Panes glide into place', text: 'Drag a pane by its small dash: the others slide out of the way, and a night sky shows where it will land.' },
     { title: 'The dash hides itself', text: 'It comes back when the pointer is near it or on a line between two panes.' },

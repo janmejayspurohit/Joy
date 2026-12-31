@@ -36,7 +36,7 @@ function Teleprompter({ text }: { text: string }): ReactElement {
 }
 
 function VoiceOverlay({ listening, text, transcript, waveform }: {
-  listening: boolean; text: string; transcript: string; waveform: RefObject<HTMLSpanElement | null>;
+  listening: boolean; text: string; transcript: string; waveform: RefObject<HTMLCanvasElement | null>;
 }): ReactElement {
   const [foreground, setForeground] = useState(() => !document.hidden && document.hasFocus());
 

@@ -57,7 +57,7 @@ export type Dictation = {
   status: string;
   error: string | undefined;
   terminalTranscript: string;
-  waveform: RefObject<HTMLSpanElement | null>;
+  waveform: RefObject<HTMLCanvasElement | null>;
   getPhase: () => Phase;
   getTerminalTarget: () => TerminalDictationTarget | undefined;
   getDraft: (visible: string) => string;
@@ -72,7 +72,7 @@ export function useDictation(setText: (text: string) => void): Dictation {
   const [error, setError] = useState<string | undefined>(undefined);
   const [terminalTranscript, setTerminalTranscript] = useState('');
   const session = useRef<Session | null>(null);
-  const waveform = useRef<HTMLSpanElement>(null);
+  const waveform = useRef<HTMLCanvasElement>(null);
 
   useEffect(function listen() {
     const ear = window.joyEar;

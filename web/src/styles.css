@@ -193,12 +193,7 @@ button.stayup-warning { display: grid; place-items: center; width: var(--icon-bu
 
 select { appearance: none; min-height: 36px; padding: 0 34px 0 10px; border-radius: var(--r-sm); border: 1px solid var(--grid); background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%238a919c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 8px; }
 
-.mic-waveform { display: flex; gap: 2px; height: 31px; margin-inline: 4px; }
-.mic-waveform span { position: relative; width: 4px; }
-.mic-waveform span::before, .mic-waveform span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, var(--good) 0 7px, var(--warn) 7px 15px, var(--bad) 15px 23px, var(--cool) 23px); mask: repeating-linear-gradient(to top, #000 0 3px, transparent 3px 4px); }
-.mic-waveform span::before { opacity: 0.16; }
-.mic-waveform span::after { clip-path: inset(calc((1 - var(--lit, 0.125)) * 100%) 0 0 0); transition: clip-path 60ms linear; }
-.mic-waveform span[data-falling]::after { transition: clip-path 240ms ease-out; }
+.mic-waveform { width: 70px; height: 31px; margin-inline: 4px; }
 .dictation-recovery { position: absolute; z-index: 6; inset: auto 12px 12px; display: grid; gap: 0.5rem; max-inline-size: 40rem; margin-inline: auto; padding: 0.75rem; border: 1px solid var(--grid); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--glow); }
 .dictation-recovery label { display: grid; gap: 0.375rem; min-inline-size: 0; color: var(--ink); }
 .dictation-recovery textarea { min-inline-size: 0; padding: 0.5rem; border: 1px solid var(--grid); border-radius: var(--r-sm); background: var(--plane); color: var(--ink); font: inherit; }
