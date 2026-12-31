@@ -112,4 +112,7 @@ function prepare(canvas: HTMLCanvasElement): Draw {
   };
 }
 
-export const rasengan: Emblem = { prepare };
+export const rasengan: Emblem = {
+  prepare,
+  ending: { stay: 1.7, grow: 1.5, easing: 'cubic-bezier(0.45, 0, 0.8, 0.4)', steps: 1, view: (from, full, at) => (at ? { ...full, scale: full.scale * 2.6, opacity: 0 } : from) },
+};

@@ -1,4 +1,4 @@
-import { EMBLEM_HEIGHT, EMBLEM_WIDTH, TURN, between, circle, clamp, drawingContext, ease, many, radialLight, shockwaves, type Draw, type Emblem } from './emblem.ts';
+import { EMBLEM_HEIGHT, EMBLEM_WIDTH, TURN, between, circle, clamp, drawingContext, ease, many, radialLight, shockwaves, type Draw, type Emblem, type View } from './emblem.ts';
 import { prepareIris } from './iris.ts';
 
 const X = EMBLEM_WIDTH / 2;
@@ -13,12 +13,16 @@ const TOMOE_AT = [0.06, 0.36, 0.66];
 const BLADE = new Path2D('M0 -20C-34 -24 -62 -58 -46 -92C-37 -80 -20 -75 2 -84C22 -92 44 -88 58 -74C38 -76 22 -68 15 -52C10 -40 16 -28 20 -10Z');
 const MIST_STEPS = 9;
 const CHANGE_SECONDS = 2;
+// So large that the black between the blades fills the window.
+const DIVE = 6;
+// The picture that grows goes on from the turn of the one it replaces.
+let latestTurn = 0;
 
 function prepare(canvas: HTMLCanvasElement): Draw {
   const c = drawingContext(canvas);
   const drawIris = prepareIris();
   const mist = many(64, () => ({ angle: between(0, TURN), start: Math.random(), speed: between(0.16, 0.42), width: between(0.6, 2.1), length: between(0.02, 0.05) }));
-  let turn = 0;
+  let turn = latestTurn;
 
   // The eye opens and closes as a slit that widens past its own light.
   function clipToLids(open: number): void {
@@ -92,11 +96,11 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     }
   }
 
-  function drawPupil(seconds: number, changed: number, flash: number): void {
+  function drawPupil(seconds: number, changed: number, flash: number, leaving: number): void {
     c.fillStyle = INK;
     circle(c, 0, 0, RADIUS * (0.205 + 0.014 * Math.sin(seconds * 3.4) + 0.045 * changed + 0.03 * flash * (1 - changed)));
     c.fill();
-    c.fillStyle = `rgba(226, 20, 32, ${changed})`;
+    c.fillStyle = `rgba(226, 20, 32, ${changed * (1 - ease(leaving / 0.6))})`;
     circle(c, 0, 0, RADIUS * 0.085 * changed);
     c.fill();
   }
@@ -154,11 +158,12 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     c.globalCompositeOperation = 'source-over';
   }
 
-  return function draw({ seconds, step, part, rush, finish }) {
+  return function draw({ seconds, step, part, rush, finish, leaving }) {
     const done = clamp(finish / CHANGE_SECONDS);
-    // It turns fast until it has grown over the window, so it never stands still before that.
-    const speed = 0.45 + 2.4 * rush * (1 - clamp(done * 3)) + 17.5 * ease(finish / 0.6);
+    // It slows down all the way while it grows, and stands still only once the window is black.
+    const speed = (0.45 + 2.4 * rush * (1 - clamp(done * 3)) + 17.5 * ease(finish / 0.6)) * (1 - ease(leaving / 0.9));
     turn += speed * step;
+    latestTurn = turn;
     const open = ease((seconds - 0.1) / 0.75);
     const changed = ease((done - 0.16) / 0.2);
     const marked = TOMOE_AT.map((at) => (part - at) / 0.05).find((since) => since > 0.6 && since < 4);
@@ -184,7 +189,7 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     circle(c, 0, 0, RADIUS * 0.624);
     c.stroke();
     drawMarks(part, changed, speed);
-    drawPupil(seconds, changed, flash);
+    drawPupil(seconds, changed, flash, leaving);
     drawRim(part);
     drawShine();
     c.restore();
@@ -197,4 +202,16 @@ function prepare(canvas: HTMLCanvasElement): Draw {
   };
 }
 
-export const sharingan: Emblem = { prepare };
+// After a soft start it grows by the same share at every moment, which looks like one steady dive into the middle of the eye.
+function dive(from: View, full: View, at: number): View {
+  const scale = from.scale * (full.scale * DIVE / from.scale) ** (at ** 1.7);
+  const moved = ease(at / 0.6);
+  return {
+    x: from.x + (full.x - from.x) * moved,
+    y: from.y + (full.y - from.y - (Y - EMBLEM_HEIGHT / 2) * scale) * moved,
+    scale,
+    opacity: 1 - ease((at - 0.68) / 0.27),
+  };
+}
+
+export const sharingan: Emblem = { prepare, ending: { stay: 0.75, grow: 2.45, easing: 'linear', steps: 40, view: dive } };
