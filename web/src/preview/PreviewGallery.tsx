@@ -29,16 +29,6 @@ type GalleryProps = {
   mediaUrl: (id: string) => string;
 };
 
-const kinds: Record<VisualFile['kind'], string> = {
-  image: 'Image',
-  animation: 'Animation',
-  pdf: 'PDF',
-  video: 'Video',
-  html: 'Interactive preview',
-  markdown: 'Markdown',
-  document: 'Word document',
-};
-
 // Pages that style their own scrollbars and pointer still win, because their styles come later.
 function pageStyle(): string {
   const theme = getComputedStyle(document.documentElement);
@@ -151,10 +141,7 @@ function GalleryChoice({ file, src, current, selected, picked, comments, saving,
     <button type="button" className="visual-preview-choice" aria-current={current || undefined}
       title={file.name} onClick={onNavigate}>
       {file.kind === 'image' && !broken && <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />}
-      <span className="visual-preview-choice-label">
-        <span className="visual-preview-choice-kind">{kinds[file.kind]}</span>
-        <span className="visual-preview-choice-name">{file.name}</span>
-      </span>
+      <span className="visual-preview-choice-name">{file.name}</span>
     </button>
     <label className="visual-preview-mark">
       <input type="checkbox" checked={selected} disabled={saving} onChange={onToggle} />

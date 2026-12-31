@@ -68,12 +68,6 @@ function paintBackdrop(picture: Picture, sky: Sky, width: number, height: number
   air.addColorStop(0.9, css(bottom));
   picture.fillStyle = air;
   picture.fillRect(0, 0, width, height);
-  // The light of the weather icon.
-  const light = picture.createRadialGradient(width / 2, 24, 2, width / 2, 24, 120);
-  light.addColorStop(0, sky.scene.night ? css([150, 165, 255], 0.3) : css([255, 205, 110], 0.42));
-  light.addColorStop(1, 'transparent');
-  picture.fillStyle = light;
-  picture.fillRect(0, 0, width, 160);
 }
 
 function paintHills(picture: Picture, sky: Sky, width: number, height: number): void {
