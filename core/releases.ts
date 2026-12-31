@@ -7,6 +7,8 @@ export const RELEASES: Release[] = [
     { title: 'The eye spins into the zoom', text: 'Before a restart it turns fast until the very end, without the short pause.' },
     { title: 'Already up to date', text: 'When there is nothing newer, the button in Settings turns green with a tick instead of flashing back.' },
     { title: 'Even calmer voice bars', text: 'They move 20 times a second.' },
+    { title: 'Themes you can see', text: 'Each theme is a small Joy window in its real colors, and there are two new accents: neon orange and neon red.' },
+    { title: 'Click outside to close', text: 'What’s new closes with a click next to it.' },
   ] },
   { version: '0.2.18', notes: [
     { title: 'Calmer voice bars', text: 'They move half as fast, 25 times a second, and still reach the top blue.' },

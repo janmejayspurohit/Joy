@@ -3,6 +3,7 @@ import { APP_ICONS } from '../appIcons.ts';
 import type { Settings } from '../client.ts';
 import { ACCENTS, THEMES } from '../themes.ts';
 import { Card, Choice, Row } from './rows.tsx';
+import { ThemePicture } from './ThemePicture.tsx';
 
 const MODES: { value: Settings['mode']; label: string }[] = [{ value: 'system', label: 'Match macOS' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }];
 
@@ -12,7 +13,7 @@ export function Appearance({ settings, dark, set }: { settings: Settings; dark: 
     <Card>
       <Row title="Mode"><Choice name="Mode" kind="segments" options={MODES} chosen={settings.mode} choose={(mode) => set({ mode })} /></Row>
       <Row title="Theme"><Choice name="Theme" kind="themes" chosen={settings.theme} choose={(theme) => set({ theme })}
-        options={Object.entries(THEMES).map(([value, theme]) => ({ value, label: theme.label, look: <i style={{ background: theme[shade].surface, color: theme[shade].ink }} aria-hidden="true" /> }))} /></Row>
+        options={Object.entries(THEMES).map(([value, theme]) => ({ value, label: theme.label, look: <ThemePicture palette={theme[shade]} /> }))} /></Row>
       <Row title="Accent"><Choice name="Accent" kind="accents" chosen={settings.accent} choose={(accent) => set({ accent })}
         options={Object.entries(ACCENTS).map(([value, accent]) => ({ value, label: accent.label, look: <i style={{ color: accent[shade] }} aria-hidden="true" /> }))} /></Row>
     </Card>

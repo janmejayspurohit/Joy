@@ -1,6 +1,6 @@
 export type Mode = 'system' | 'dark' | 'light';
 
-type Palette = { plane: string; surface: string; raised: string; sunken: string; ink: string; ink2: string; ink3: string; grid: string };
+export type Palette = { plane: string; surface: string; raised: string; sunken: string; ink: string; ink2: string; ink3: string; grid: string };
 
 export const THEMES: Record<string, { label: string; dark: Palette; light: Palette }> = {
   graphite: {
@@ -41,6 +41,8 @@ export const ACCENTS: Record<string, { label: string; dark: string; light: strin
   solar: { label: 'Solar', dark: '#ffc84a', light: '#8f6200' },
   plasma: { label: 'Plasma', dark: '#ff5fc8', light: '#b0007a' },
   volt: { label: 'Volt', dark: '#b6f03c', light: '#4a7a00' },
+  orange: { label: 'Neon orange', dark: '#ff6a00', light: '#b84a00' },
+  red: { label: 'Neon red', dark: '#ff2f45', light: '#c4142b' },
 };
 
 const METRIC_COLORS = {

@@ -1,5 +1,4 @@
 import type { ReactElement } from 'react';
-import { RELEASES } from '../../../core/releases.ts';
 import type { Settings } from '../client.ts';
 import { downloaded, type UpdateState } from '../updates.ts';
 import { UpdateEmblem } from '../updating/UpdateEmblem.tsx';
@@ -54,12 +53,6 @@ export function Updates({ settings, state, set, showNews }: { settings: Settings
       <label className="switch"><Row title="Hide what’s new" note={settings.hideWhatsNew ? 'On: Joy updates without showing it' : 'Off: it shows once after each update'}>
         <input type="checkbox" role="switch" checked={settings.hideWhatsNew} onChange={(event) => set({ hideWhatsNew: event.target.checked })} />
       </Row></label>
-    </Card>
-    <Card title="Every version">
-      {RELEASES.map(({ version, notes }, index) => <details key={version} open={!index}>
-        <summary>Joy {version}<small>{notes.map(({ title }) => title).join(', ')}</small></summary>
-        {notes.map(({ title, text }) => <p key={title}><b>{title}.</b> {text}</p>)}
-      </details>)}
     </Card>
   </>;
 }

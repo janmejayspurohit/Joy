@@ -42,7 +42,7 @@ function NewsCard({ news: { version, from, releases }, icon, onClose }: Omit<Pro
   // An opening dialog gives the keyboard to a list that scrolls before it gives it to a button.
   useLayoutEffect(function readyForEnter() { done.current?.focus(); }, []);
   return (
-    <dialog ref={dialog} className="whats-new" data-icon={icon} aria-labelledby="whats-new-title"
+    <dialog ref={dialog} className="whats-new" data-icon={icon} aria-labelledby="whats-new-title" closedby="any"
       onCancel={(event) => { event.preventDefault(); onClose(); }}>
       <header>
         <OpeningEmblem icon={icon} />
