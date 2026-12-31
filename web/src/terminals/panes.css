@@ -38,6 +38,10 @@
 }
 .term-pane .term-pane-handle:is(:hover, :focus-visible, :active) { color: var(--accent); }
 .term-pane .term-pane-handle:active { cursor: grabbing; }
+@media (hover: hover) {
+  .term-pane:not([data-handle-awake]) .term-pane-handle:not(:focus-visible, :active) { opacity: 0; transition: opacity 250ms ease-out 300ms; }
+  .term-pane-handle { transition: opacity 120ms ease-out; }
+}
 .term-pane-handle-mark { width: 12px; height: 2px; border-radius: 999px; background: currentColor; }
 
 .term-pane > .term-reconnect,

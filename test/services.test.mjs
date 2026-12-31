@@ -195,6 +195,15 @@ scenario(async () => {
   await until(async () => (await texts('.term-pane')).length === 2);
   // Each scrollbar stands in the middle of the strip beside its text, and the divider leaves it free.
   result.scrollbars = await page("[...document.querySelectorAll('.term-pane')].map((pane) => { const box = (selector) => pane.querySelector(selector).getBoundingClientRect(); const slider = box('.scrollbar.vertical > .slider'); const before = slider.left - box('.xterm-screen').right; const after = pane.getBoundingClientRect().right - slider.right; const divider = document.querySelector('.term-split-divider').getBoundingClientRect(); return slider.width === 4 && before >= 0 && Math.abs(before - after) < 0.1 && (divider.left > slider.right - 1 || divider.right < slider.left); })");
+  // A pane's handle shows only while the mouse is near it, or on the line between the panes.
+  result.handles = [];
+  for (const spot of ["pane.left + 40, pane.top + 200", "pane.left + pane.width / 2 + 60, pane.top + 30", "line.left + 3, line.top + 200"]) {
+    await page("(() => { const pane = document.querySelector('.term-pane').getBoundingClientRect(); const line = document.querySelector('.term-split-divider').getBoundingClientRect(); const [clientX, clientY] = [" + spot + "]; document.elementFromPoint(clientX, clientY).dispatchEvent(new PointerEvent('pointermove', { clientX, clientY, bubbles: true })); })()");
+    const wanted = [[0, 0], [1, 0], [1, 1]][result.handles.length].join();
+    const shown = () => page("[...document.querySelectorAll('.term-pane-handle')].map((handle) => Number(getComputedStyle(handle).opacity)).join()");
+    await until(async () => await shown() === wanted);
+    result.handles.push(await shown());
+  }
   const right = (await terminals()).find((id) => id !== left);
   const start = (id, name) => terminals({ op: 'write', id, data: process.env.CHAT + ' ' + name + '\\r' });
 
@@ -578,7 +587,7 @@ test('previews from two panes stay with their chats, and every answer reaches th
     asked: ['Preview from Pane 1 · ~'],
     panes: [['This pane', 'right-1.svg and 1 more', 'New'], ['Pane 1', 'left-1.svg and 1 more', 'Seen']], ticked: 0,
     heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg. Make it bigger.'], []],
-    answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true, typesAfterPicture: 'Still here', scrollbars: [true, true],
+    answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true, typesAfterPicture: 'Still here', scrollbars: [true, true], handles: ['0,0', '1,0', '1,1'],
     list: [false, 'hidden', false, 'hidden', false, 'visible'], typesOn: [true, true],
     left: ['left-1.svg and 1 more'],
     emptyIsSmall: true,

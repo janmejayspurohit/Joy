@@ -135,6 +135,18 @@ export function Terminals({ ptys, typeface, colors, cwd, workspaceReady, restori
     focusTerminal(drag.id);
   }
 
+  // A pane shows its handle while the mouse is near it or on a line beside the pane.
+  function wakeHandles(event: PointerEvent<HTMLDivElement>): void {
+    if (event.buttons) return;
+    const line = event.target instanceof Element ? event.target.closest('.term-split-divider')?.getBoundingClientRect() : undefined;
+    event.currentTarget.querySelectorAll('.term-pane').forEach((pane) => {
+      const { left, right, top, bottom, width } = pane.getBoundingClientRect();
+      const near = line ? left < line.right && right > line.left && top < line.bottom && bottom > line.top
+        : Math.abs(event.clientX - left - width / 2) <= 70 && event.clientY >= top && event.clientY <= top + 40;
+      pane.toggleAttribute('data-handle-awake', event.type !== 'pointerleave' && near);
+    });
+  }
+
   function moveWithArrow(event: KeyboardEvent<HTMLButtonElement>, id: string): void {
     if (!arrowKeys.includes(event.key)) return;
     event.preventDefault();
@@ -167,7 +179,7 @@ export function Terminals({ ptys, typeface, colors, cwd, workspaceReady, restori
         <button type="button" className="term-new" title="Split down (⇧⌘D)" disabled={!ptys.length} onClick={() => splitTerminal('column', ptys, cwd)}>Split down</button>
         {split && <button type="button" className="term-new" title="Zoom pane (⌥⌘↩)" aria-pressed={zoom} onClick={toggleZoom}>{zoom ? 'Restore splits' : 'Zoom pane'}</button>}
       </div>}
-      <div className="term-panes" ref={paneArea}>
+      <div className="term-panes" ref={paneArea} onPointerMove={split ? wakeHandles : undefined} onPointerLeave={split ? wakeHandles : undefined}>
         {(!workspaceReady || !rects.length) && (
           settling
             ? (
