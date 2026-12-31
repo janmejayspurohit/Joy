@@ -50,7 +50,7 @@ export function useSky(conditions: Conditions | undefined): Sky | undefined {
   }, [conditions, minute]);
 }
 
-export function WeatherBar({ scene, summary, ref }: { scene: SkyScene; summary: string; ref: Ref<HTMLDivElement> }): ReactElement {
+export function WeatherBar({ scene, summary, ref }: { scene: SkyScene; summary: string; ref?: Ref<HTMLDivElement> }): ReactElement {
   const dry = scene.kind === 'clear' || scene.kind === 'partly' || scene.kind === 'cloudy';
   const kind = scene.windy && dry ? 'wind' : scene.kind;
   const words = summary.trim();

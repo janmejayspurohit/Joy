@@ -284,7 +284,7 @@ export function App(): ReactElement {
       {snap.lastError && <ErrorBanner key={snap.lastError} message={snap.lastError} />}
       <main className="main">
         <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} />
-        <Sidebar connected={snap.connected} conditions={conditions}
+        <Sidebar connected={snap.connected} conditions={conditions} showSky={Boolean(s?.sky)}
           freshPreviews={snap.previews.filter(({ seen }) => !seen).length} answerOnItsWay={snap.previews.some(({ onItsWay }) => onItsWay)} openPreviews={() => setPreviewListOpen(true)}
           settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} update={update} icon={s?.icon} />
         {visiblePlan && <Suspense fallback={null}>

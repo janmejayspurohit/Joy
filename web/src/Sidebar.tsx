@@ -7,11 +7,11 @@ import { StayAwake } from './StayAwake.tsx';
 import { downloaded, type UpdateState } from './updates.ts';
 import type { Conditions } from './weather/conditions.ts';
 import { SkyStrip } from './weather/SkyStrip.tsx';
-import { useSky } from './weather/WeatherBar.tsx';
+import { useSky, WeatherBar } from './weather/WeatherBar.tsx';
 import type { AppIcon } from '../../core/settings.ts';
 
 type Props = {
-  connected: boolean; conditions?: Conditions;
+  connected: boolean; conditions?: Conditions; showSky: boolean;
   freshPreviews: number; answerOnItsWay: boolean; openPreviews: () => void; settingsReady: boolean; openSettings: (tab?: SettingsTab) => void;
   update?: UpdateState; icon?: AppIcon;
 };
@@ -33,12 +33,13 @@ function settingsTitle(update: UpdateState | undefined): string {
   return percent === undefined ? 'Settings' : `Settings: the update is at ${percent}%`;
 }
 
-export function Sidebar({ connected, conditions, freshPreviews, answerOnItsWay, openPreviews, settingsReady, openSettings, update, icon }: Props): ReactElement {
+export function Sidebar({ connected, conditions, showSky, freshPreviews, answerOnItsWay, openPreviews, settingsReady, openSettings, update, icon }: Props): ReactElement {
   const title = settingsTitle(update);
   const sky = useSky(conditions);
+  const summary = conditions?.weather?.summary ?? '';
   return (
-    <aside className="sidebar" data-sky={sky && ''}>
-      {sky && <SkyStrip sky={sky} summary={conditions?.weather?.summary ?? ''} />}
+    <aside className="sidebar" data-sky={sky && showSky ? '' : undefined}>
+      {sky && (showSky ? <SkyStrip sky={sky} summary={summary} /> : <WeatherBar scene={sky.scene} summary={summary} />)}
       <PreviewControl fresh={freshPreviews} onItsWay={answerOnItsWay} onClick={openPreviews} />
       <div className="app-controls">
         {!connected && <span className="reconnect" role="status" title="Core is restarting…"><span className="sr-only">Core is restarting…</span></span>}

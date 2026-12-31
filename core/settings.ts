@@ -19,6 +19,8 @@ export type Settings = {
   terminalColors: string;
   customTerminalColors?: TerminalColors;
   icon: AppIcon;
+  /** The sky outside fills the sidebar, and moves with the weather logo. */
+  sky: boolean;
   city: City | null;
   microphone: Microphone | null;
   recordingsFolder: string | null;
@@ -27,7 +29,7 @@ export type Settings = {
   seenVersion: string | null;
 };
 
-const DEFAULTS: Settings = { mode: 'system', theme: 'graphite', accent: 'electric', terminalFont: 'ptmono', terminalFontSize: 13, terminalFontWeight: 400, terminalColors: 'joy', icon: 'sharingan', city: null, microphone: null, recordingsFolder: null, hideWhatsNew: false, seenVersion: null };
+const DEFAULTS: Settings = { mode: 'system', theme: 'graphite', accent: 'electric', terminalFont: 'ptmono', terminalFontSize: 13, terminalFontWeight: 400, terminalColors: 'joy', icon: 'sharingan', sky: true, city: null, microphone: null, recordingsFolder: null, hideWhatsNew: false, seenVersion: null };
 
 export class SettingsStore {
   #db: DatabaseSync;

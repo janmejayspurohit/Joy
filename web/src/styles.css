@@ -125,6 +125,8 @@ svg.i { width: 16px; height: 16px; flex: none; }
 /* The logo's movements stand still: SkyStrip moves them on together with the sky. */
 .weather-bar svg * { animation-play-state: paused; }
 .weather-bar svg { overflow: visible; }
+/* Without the sky, a light strip needs a darker logo. */
+:root[data-theme=light] .sidebar:not([data-sky]) .weather-bar svg { filter: brightness(0.72) saturate(1.5); }
 .wx-rays, .wx-rock { transform-origin: 24px 24px; }
 .wx-twinkle, .wx-snow, .wx-strike, .wx-splash { transform-box: fill-box; transform-origin: center; }
 .wx-rays { animation: wx-turn 24s linear infinite; }

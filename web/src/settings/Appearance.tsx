@@ -17,6 +17,11 @@ export function Appearance({ settings, dark, set }: { settings: Settings; dark: 
       <Row title="Accent"><Choice name="Accent" kind="accents" chosen={settings.accent} choose={(accent) => set({ accent })}
         options={Object.entries(ACCENTS).map(([value, accent]) => ({ value, label: accent.label, look: <i style={{ color: accent[shade] }} aria-hidden="true" /> }))} /></Row>
     </Card>
+    <Card title="Sidebar">
+      <label className="switch"><Row title="Sky in the sidebar" note={settings.sky ? 'On: the sky outside fills the strip, and moves with the weather logo' : 'Off: a plain strip, and the weather logo stands still'}>
+        <input type="checkbox" role="switch" checked={settings.sky} onChange={(event) => set({ sky: event.target.checked })} />
+      </Row></label>
+    </Card>
     <Card title="App">
       <Row title="App icon" note="Also chooses the update animation"><Choice name="App icon" kind="icons" chosen={settings.icon} choose={(icon) => set({ icon })}
         options={(Object.keys(APP_ICONS) as Settings['icon'][]).map((value) => ({ value, label: APP_ICONS[value].label, look: <img src={APP_ICONS[value].image} alt="" width="54" height="54" /> }))} /></Row>
