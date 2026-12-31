@@ -24,7 +24,7 @@ const EVENING: typeof MORNING = [
   [24, NOON],
 ];
 const OVERCAST: Color = [26, 32, 42];
-const TREES = [{ x: 5, up: 110, size: 1 }, { x: 11, up: 108, size: 0.75 }, { x: 35, up: 117, size: 0.95 }];
+const TREES = [{ x: 5, up: 128, size: 1 }, { x: 11, up: 126, size: 0.75 }, { x: 35, up: 135, size: 0.95 }];
 const FULL_CIRCLE = Math.PI * 2;
 
 const limit = (value: number): number => Math.min(1, Math.max(0, value));
@@ -86,12 +86,21 @@ function paintHills(picture: Picture, sky: Sky, width: number, height: number): 
   picture.quadraticCurveTo(33, height - 120, width, height - 142);
   picture.lineTo(width, height);
   picture.fill();
+  // The house stands clear of the cup and rises above the hills. Its walls are a little lighter, so it shows at night too.
+  picture.fillStyle = css(mix(bottom, [18, 20, 34], 0.8));
+  picture.fillRect(17, height - 148, 13, 21);
+  picture.fillRect(26, height - 159, 2.5, 8);
   picture.fillStyle = css(mix(bottom, [2, 2, 5], 0.9));
   picture.beginPath();
+  picture.moveTo(14.5, height - 147);
+  picture.lineTo(23.5, height - 156);
+  picture.lineTo(32.5, height - 147);
+  picture.fill();
+  picture.beginPath();
   picture.moveTo(0, height);
-  picture.lineTo(0, height - 112);
-  picture.quadraticCurveTo(16, height - 104, 28, height - 116);
-  picture.quadraticCurveTo(36, height - 122, width, height - 112);
+  picture.lineTo(0, height - 130);
+  picture.quadraticCurveTo(16, height - 122, 28, height - 134);
+  picture.quadraticCurveTo(36, height - 140, width, height - 130);
   picture.lineTo(width, height);
   picture.fill();
   for (const { x, up, size } of TREES) {
@@ -105,14 +114,8 @@ function paintHills(picture: Picture, sky: Sky, width: number, height: number): 
       picture.fill();
     }
   }
-  picture.fillRect(19, height - 118, 9, 8);
-  picture.beginPath();
-  picture.moveTo(16.5, height - 117);
-  picture.lineTo(23.5, height - 123);
-  picture.lineTo(30.5, height - 117);
-  picture.fill();
   picture.fillStyle = css([255, 196, 96], 0.25 + 0.7 * nightShare(sky.elevation));
-  for (const window of [21, 24.6]) picture.fillRect(window, height - 115.5, 2, 2.4);
+  for (const floor of [145, 138]) for (const window of [19.5, 24.7]) picture.fillRect(window, height - floor, 2.8, 3.6);
 }
 
 function drawStars(context: Picture, width: number, height: number, seconds: number, brightness: number): void {
