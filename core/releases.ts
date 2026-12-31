@@ -7,6 +7,7 @@ export const RELEASES: Release[] = [
     { title: 'The house stands above the cup', text: 'The little house in your sky is taller, sits higher on its hill, and has four windows that light up at night.' },
     { title: 'New weather logos that move', text: 'A glass moon, two clouds, a darker rain cloud, a new storm and new wind. They move together with the sky and the orb, and rest when they do.' },
     { title: 'A switch for the sky', text: 'Settings, Appearance, Sidebar: turn the sky off for a plain strip and a still weather logo.' },
+    { title: 'Panes fit before you let go', text: 'Drag a pane onto another and both take their new width on the way, with their text. They change places only after about twice the distance.' },
     { title: 'A calmer look', text: 'The glow behind the weather logo is gone, and the checkboxes of a preview show only the name of the file.' },
   ] },
   { version: '0.2.20', notes: [

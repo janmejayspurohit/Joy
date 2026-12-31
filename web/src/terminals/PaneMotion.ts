@@ -2,7 +2,8 @@ import type { Rect } from './layout.ts';
 import { nightSky, type NightSky } from './nightSky.ts';
 
 export type Box = [x: number, y: number, width: number, height: number];
-type Drag = { id: string; pointerId: number; grip: [x: number, y: number]; corner: [x: number, y: number]; over?: string };
+type Place = [x: number, y: number];
+type Drag = { id: string; pointerId: number; from: Place; at: Place; home: Box; over?: string };
 type Point = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
 
 // Each second, e to the power of minus this much of the way is left: the same motion at 60 and at 120 pictures a second.
@@ -23,14 +24,22 @@ function approach(box: Box, goal: Box, share: number): boolean {
   return moving;
 }
 
+// How far into another pane the pointer has to go before the two change places: as far as it came to reach that pane's edge.
+function isDeep(from: number, to: number, start: number, size: number): boolean {
+  const way = Math.max(start - from, from - start - size);
+  const depth = from < start ? to - start : start + size - to;
+  return way > 0 && depth >= Math.min(size / 2, Math.max(size / 5, way));
+}
+
 const inside = ([x, y, width, height]: Box): Box => [x + SPOT_GAP, y + SPOT_GAP, width - 2 * SPOT_GAP, height - 2 * SPOT_GAP];
 
 // Moves the panes while one is dragged by its handle, and until all have landed.
-// The terminals keep their size on the way, so their text wraps anew only once.
+// Their text takes the size of the new place at once, so it wraps anew once for each change of places.
 export class PaneMotion {
   rects: Rect[] = [];
   private drag: Drag | undefined;
   private boxes = new Map<string, Box>();
+  private edges = new Map<string, [width: number, height: number]>();
   private spot: Box = [0, 0, 0, 0];
   private sky: NightSky | undefined;
   private frame = 0;
@@ -47,15 +56,14 @@ export class PaneMotion {
       const host = pane.querySelector('.term-host');
       if (!box || !host || this.boxes.has(pane.dataset.paneId ?? '')) continue;
       const { width, height } = getComputedStyle(host);
-      pane.style.setProperty('--text-width', width);
-      pane.style.setProperty('--text-height', height);
+      this.edges.set(pane.dataset.paneId ?? '', [box[2] - parseFloat(width), box[3] - parseFloat(height)]);
       this.boxes.set(pane.dataset.paneId ?? '', box);
     }
     const box = this.boxes.get(id);
     const goal = boxes.get(id);
     if (!box || !goal) return false;
-    const [x, y] = this.place(area, point);
-    this.drag = { id, pointerId: point.pointerId, grip: [x - box[0], y - box[1]], corner: [box[0], box[1]] };
+    const from = this.place(area, point);
+    this.drag = { id, pointerId: point.pointerId, from, at: from, home: [...box] };
     this.spot = inside(goal);
     const canvas = area.querySelector<HTMLCanvasElement>('.term-landing canvas');
     if (canvas) this.sky ??= nightSky(canvas);
@@ -67,13 +75,14 @@ export class PaneMotion {
   move(point: Point): void {
     const area = this.area();
     if (!area || this.drag?.pointerId !== point.pointerId) return;
-    const [x, y] = this.place(area, point);
-    const { grip, id } = this.drag;
-    this.drag.corner = [x - grip[0], y - grip[1]];
-    const [across, down] = [x / area.clientWidth, y / area.clientHeight];
-    const under = this.rects.find((rect) => across >= rect.x && across < rect.x + rect.w && down >= rect.y && down < rect.y + rect.h);
-    // Outside the panes the last landing spot stays.
-    if (under) this.drag.over = under.id === id ? undefined : under.id;
+    const { from, id } = this.drag;
+    const [x, y] = this.drag.at = this.place(area, point);
+    const under = [...this.homes(area)].find(([, [left, top, width, height]]) => x >= left && x < left + width && y >= top && y < top + height);
+    // Outside the panes, and before the pointer is deep enough in one, the last landing spot stays.
+    if (!under) return;
+    const [target, [left, top, width, height]] = under;
+    if (target === id) this.drag.over = undefined;
+    else if (isDeep(from[0], x, left, width) || isDeep(from[1], y, top, height)) this.drag.over = target;
   }
 
   // Lets go. Returns the pane to change places with; the caller gives the new places through `rects`.
@@ -90,6 +99,7 @@ export class PaneMotion {
     this.last = 0;
     this.drag = undefined;
     this.boxes.clear();
+    this.edges.clear();
     this.sky?.clear();
     const area = this.area();
     if (area) this.show(area);
@@ -99,19 +109,26 @@ export class PaneMotion {
     return [...area.querySelectorAll<HTMLElement>('.term-pane')];
   }
 
-  private place(area: HTMLElement, { clientX, clientY }: Point): [number, number] {
+  private place(area: HTMLElement, { clientX, clientY }: Point): Place {
     const { left, top } = area.getBoundingClientRect();
     return [clientX - left, clientY - top];
   }
 
-  private goals({ clientWidth, clientHeight }: HTMLElement): Map<string, Box> {
-    const { id: held, over } = this.drag ?? {};
-    const owner = (id: string): string => {
-      if (!held || !over) return id;
-      if (id === held) return over;
-      return id === over ? held : id;
-    };
-    return new Map(this.rects.map(({ id, x, y, w, h }) => [owner(id), [x * clientWidth, y * clientHeight, w * clientWidth, h * clientHeight]]));
+  private homes({ clientWidth, clientHeight }: HTMLElement): Map<string, Box> {
+    return new Map(this.rects.map(({ id, x, y, w, h }) => [id, [x * clientWidth, y * clientHeight, w * clientWidth, h * clientHeight]]));
+  }
+
+  private goals(area: HTMLElement): Map<string, Box> {
+    const goals = this.homes(area);
+    const { id: held = '', over = '' } = this.drag ?? {};
+    const [own, other] = [goals.get(held), goals.get(over)];
+    return own && other ? goals.set(held, other).set(over, own) : goals;
+  }
+
+  // The held pane grows only halfway to the size of a bigger place, so the night sky stays in view, and shrinks fully to a smaller one. It keeps its handle under the pointer.
+  private inHand({ from, at, home }: Drag, [, , width, height]: Box): Box {
+    const [wide, high] = [Math.min(width, (home[2] + width) / 2), Math.min(height, (home[3] + height) / 2)];
+    return [at[0] - (from[0] - home[0]) * wide / home[2], at[1] - (from[1] - home[1]), wide, high];
   }
 
   private step = (now: number): void => {
@@ -128,7 +145,7 @@ export class PaneMotion {
       const goal = goals.get(id);
       if (!goal) { this.boxes.delete(id); continue; }
       const held = this.drag?.id === id ? this.drag : undefined;
-      moving = approach(box, held ? [...held.corner, box[2], box[3]] : goal, share(held ? HELD_SPEED : PANE_SPEED)) || moving;
+      moving = approach(box, held ? this.inHand(held, goal) : goal, share(held ? HELD_SPEED : PANE_SPEED)) || moving;
     }
     const landing = this.drag && this.boxes.has(this.drag.id) ? goals.get(this.drag.id) : undefined;
     if (landing) approach(this.spot, inside(landing), share(SPOT_SPEED));
@@ -140,6 +157,7 @@ export class PaneMotion {
   };
 
   private show(area: HTMLElement): void {
+    const goals = this.goals(area);
     for (const pane of this.panes(area)) {
       const id = pane.dataset.paneId ?? '';
       const box = this.boxes.get(id);
@@ -149,6 +167,12 @@ export class PaneMotion {
         if (box) pane.style.setProperty(name, `${box[side]}px`);
         else pane.style.removeProperty(name);
       });
+      const goal = goals.get(id);
+      const edge = this.edges.get(id);
+      if (!goal || !edge) continue;
+      const [, , width, height] = this.drag?.id === id ? this.inHand(this.drag, goal) : goal;
+      pane.style.setProperty('--text-width', `${width - edge[0]}px`);
+      pane.style.setProperty('--text-height', `${height - edge[1]}px`);
     }
     const spot = area.querySelector<HTMLElement>('.term-landing');
     spot?.toggleAttribute('data-shown', Boolean(this.drag));

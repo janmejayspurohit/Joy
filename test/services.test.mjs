@@ -203,27 +203,39 @@ scenario(async () => {
     await until(async () => await shown() === wanted);
     result.handles.push(await shown());
   }
-  // Dragged by its handle, a pane glides to the other place. The terminals keep their size until both have landed.
+  // Dragged by its handle, a small pane changes places with a big one once it is deep enough in it. It grows halfway, the other one shrinks fully, and their text fits.
+  const nudge = (key) => page("document.querySelector('.term-split-divider').dispatchEvent(new KeyboardEvent('keydown', { key: '" + key + "', bubbles: true }))");
+  for (let i = 0; i < 3; i += 1) { await nudge('ArrowLeft'); await wait(50); }
+  const widths = () => page("(() => { const wide = (element) => element.getBoundingClientRect().width; const area = wide(document.querySelector('.term-panes')); return [...document.querySelectorAll('.term-pane')].map((pane) => [Math.round(wide(pane) / area * 100), Math.round(wide(pane.querySelector('.term-host')) - wide(pane))].join()); })()");
   const places = () => page("[...document.querySelectorAll('.term-pane')].map((pane) => Math.round(pane.getBoundingClientRect().left))");
   const point = (type, share) => page("(() => { const area = document.querySelector('.term-panes').getBoundingClientRect(); const handle = document.querySelector('.term-pane-handle'); handle.setPointerCapture = () => {}; handle.dispatchEvent(new PointerEvent('" + type + "', { pointerId: 1, button: 0, bubbles: true, clientX: area.left + area.width * " + share + ", clientY: area.top + 14 })); })()");
   const apart = await places();
   await page("window.fits = -1; new ResizeObserver(() => { window.fits += 1; }).observe(document.querySelector('.term-host')); 0");
-  await point('pointerdown', 0.25);
-  await point('pointermove', 0.75);
+  await point('pointerdown', 0.175);
+  await point('pointermove', 0.5);
+  await wait(100);
+  result.fitting = [await widths()];
+  await point('pointermove', 0.6);
   await until(async () => JSON.stringify(await places()) === JSON.stringify([...apart].reverse()));
   result.glide = [await page("window.fits"), await page("getComputedStyle(document.querySelector('.term-landing')).visibility")];
-  await point('pointerup', 0.75);
+  result.fitting.push(await widths());
+  await point('pointerup', 0.6);
   await until(async () => !(await texts('[data-pane-moving]')).length);
   result.glide.push(JSON.stringify(await places()) === JSON.stringify([...apart].reverse()), await page("getComputedStyle(document.querySelector('.term-landing')).opacity !== '1'"));
+  result.fitting.push(await widths());
   // Let go over its own place, it goes back.
-  await point('pointerdown', 0.75);
-  await point('pointermove', 0.7);
-  await point('pointerup', 0.7);
+  await point('pointerdown', 0.675);
+  await point('pointermove', 0.6);
+  await point('pointerup', 0.6);
   await until(async () => !(await texts('[data-pane-moving]')).length);
   result.glide.push(JSON.stringify(await places()) === JSON.stringify([...apart].reverse()));
-  await point('pointerdown', 0.75);
-  await point('pointerup', 0.25);
+  await point('pointerdown', 0.675);
+  await point('pointermove', 0.1);
+  await wait(100);
+  await until(async () => (await widths())[0] === '35,10');
+  await point('pointerup', 0.1);
   await until(async () => !(await texts('[data-pane-moving]')).length && JSON.stringify(await places()) === JSON.stringify(apart));
+  for (let i = 0; i < 3; i += 1) { await nudge('ArrowRight'); await wait(50); }
   await page("document.querySelectorAll('.term-pane')[1].querySelector('textarea').focus()");
   const right = (await terminals()).find((id) => id !== left);
   const start = (id, name) => terminals({ op: 'write', id, data: process.env.CHAT + ' ' + name + '\\r' });
@@ -627,7 +639,7 @@ test('previews from two panes stay with their chats, and every answer reaches th
     asked: ['Preview from Pane 1 · ~'],
     panes: [['This pane', 'right-1.svg and 1 more', 'New'], ['Pane 1', 'left-1.svg and 1 more', 'Seen']], ticked: 0,
     heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg. Make it bigger.'], []],
-    answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true, typesAfterPicture: 'Still here', scrollbars: [true, true], glide: [0, 'visible', true, true, true], handles: ['0,0', '1,0', '1,1'], dropping: [['Drop your picture here'], ['0.35', '0.35', '1'], 0],
+    answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true, typesAfterPicture: 'Still here', scrollbars: [true, true], glide: [1, 'visible', true, true, true], fitting: [['35,10', '65,10'], ['50,10', '35,10'], ['65,10', '35,10']], handles: ['0,0', '1,0', '1,1'], dropping: [['Drop your picture here'], ['0.35', '0.35', '1'], 0],
     list: [false, 'hidden', false, 'hidden', false, 'visible'], typesOn: [true, true],
     left: ['left-1.svg and 1 more'],
     emptyIsSmall: true,
