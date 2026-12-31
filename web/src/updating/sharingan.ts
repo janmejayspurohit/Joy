@@ -156,8 +156,8 @@ function prepare(canvas: HTMLCanvasElement): Draw {
 
   return function draw({ seconds, step, part, rush, finish }) {
     const done = clamp(finish / CHANGE_SECONDS);
-    const spin = clamp(finish / 1.15);
-    const speed = 0.45 + 2.4 * rush * (1 - clamp(done * 3)) + 70 * spin * (1 - spin);
+    // It turns fast until it has grown over the window, so it never stands still before that.
+    const speed = 0.45 + 2.4 * rush * (1 - clamp(done * 3)) + 17.5 * ease(finish / 0.6);
     turn += speed * step;
     const open = ease((seconds - 0.1) / 0.75);
     const changed = ease((done - 0.16) / 0.2);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useLayoutEffect, useRef, type ReactElement } from 'react';
 import type { AppIcon } from '../../../core/settings.ts';
 import type { UpdateState } from '../updates.ts';
 import { REDUCED_MOTION } from '../voice/dictation.ts';
@@ -16,12 +16,14 @@ export function UpdateEmblem({ state, icon, finished = 0, className = 'update-em
   const latest = useRef(state);
   latest.current = state;
 
-  useEffect(function animate() {
+  // Drawn before the window shows it, so the growing picture takes over without an empty frame.
+  useLayoutEffect(function animate() {
     if (!canvas.current) return undefined;
     const draw = EMBLEMS[icon].prepare(canvas.current);
     const still = window.matchMedia(REDUCED_MOTION).matches;
     let [seconds, part, rush, finish, before] = [2, latest.current.status === 'downloading' ? 0 : 1, 0, finished, performance.now()];
-    let frame = requestAnimationFrame(function next(now) {
+    let frame = 0;
+    function next(now: number): void {
       const step = still ? 0 : Math.min(0.05, (now - before) / 1000);
       before = now;
       const { status, asked, percent = 100 } = latest.current;
@@ -34,7 +36,8 @@ export function UpdateEmblem({ state, icon, finished = 0, className = 'update-em
       if (asked && part === 1 && (status === 'ready' || status === 'installing')) finish += step;
       draw({ seconds, step, part, rush, finish, leaving: finished && clamp((finish - finished) / GROW_SECONDS) });
       frame = requestAnimationFrame(next);
-    });
+    }
+    next(performance.now());
     return function stop(): void { cancelAnimationFrame(frame); };
   }, [icon]);
 

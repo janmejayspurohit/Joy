@@ -3,6 +3,11 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.19', notes: [
+    { title: 'The eye spins into the zoom', text: 'Before a restart it turns fast until the very end, without the short pause.' },
+    { title: 'Already up to date', text: 'When there is nothing newer, the button in Settings turns green with a tick instead of flashing back.' },
+    { title: 'Even calmer voice bars', text: 'They move 20 times a second.' },
+  ] },
   { version: '0.2.18', notes: [
     { title: 'Calmer voice bars', text: 'They move half as fast, 25 times a second, and still reach the top blue.' },
   ] },

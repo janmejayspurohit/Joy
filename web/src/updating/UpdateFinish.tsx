@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import type { AppIcon } from '../../../core/settings.ts';
 import type { UpdateState } from '../updates.ts';
 import { afterDictation } from '../voice/afterDictation.ts';
@@ -22,7 +22,8 @@ function startingPlace(): { x: number; y: number; width: number } {
 function Grow({ state, icon }: { state: UpdateState; icon: AppIcon }): ReactElement {
   const dialog = useModal();
   const [{ x, y, width }] = useState(startingPlace);
-  useEffect(function growThenInstall() {
+  // Set before the first paint, or the picture shows at the top left for a moment.
+  useLayoutEffect(function growThenInstall() {
     const still = window.matchMedia(REDUCED_MOTION).matches;
     const picture = dialog.current?.firstElementChild;
     const place = (centerX: number, centerY: number, scale: number): string =>
@@ -31,7 +32,7 @@ function Grow({ state, icon }: { state: UpdateState; icon: AppIcon }): ReactElem
     const to = place(innerWidth / 2, innerHeight / 2, PAST_THE_EDGES * Math.max(innerWidth / EMBLEM_WIDTH, innerHeight / EMBLEM_HEIGHT));
     const growth = picture?.animate(
       [{ transform: from, opacity: 1 }, { transform: still ? from : to, opacity: 0 }],
-      { duration: still ? 0 : GROW_SECONDS * 1000, easing: 'cubic-bezier(0.7, 0, 0.8, 0.4)', fill: 'both' },
+      { duration: still ? 0 : GROW_SECONDS * 1000, easing: 'cubic-bezier(0.45, 0, 0.8, 0.4)', fill: 'both' },
     );
     void growth?.finished.then(() => window.joyUpdates?.install(), () => undefined);
     return function cancel(): void { growth?.cancel(); };

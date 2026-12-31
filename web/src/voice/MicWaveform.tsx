@@ -3,7 +3,7 @@ import type { ReactElement, RefObject } from 'react';
 const BANDS = 12;
 const STEPS = 8;
 const COLORS = ['--good', '--good', '--warn', '--warn', '--bad', '--bad', '--cool', '--cool'];
-// A bar falls from the top in 280 ms, at 25 paints a second.
+// A bar falls from the top in 350 ms, at 20 paints a second.
 const FALL = 1.2;
 const UNLIT = 0.16;
 const SHARPNESS = 2;

@@ -93,6 +93,20 @@
 .update-now[data-ready]::before, .update-now[data-ready]::after { content: ""; position: absolute; inset: -4px; padding: 1.5px; border-radius: 13px; background: var(--edge); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
 /* Its soft light. The clear border leaves room for the blur, and the mask keeps it off the button. */
 .update-now[data-ready]::after { inset: -12px; padding: 4px; border: 8px solid transparent; border-radius: 22px; background: var(--edge) padding-box; filter: blur(3px); opacity: 0.75; }
+/* It fills with green while Joy looks, and pops with sparks when there is nothing newer. */
+.update-now[data-look] { position: relative; min-width: 176px; opacity: 1; }
+.update-hero .update-now[data-look='checking'] { color: #c9f5dc; background: #12201a; }
+.update-now[data-look='checking'] i { position: absolute; inset: 0; border-radius: 9px; background: linear-gradient(90deg, #1c8f52, var(--good)); animation: look-fills 1.1s both cubic-bezier(0.4, 0, 0.3, 1); }
+.update-now[data-look='checking'] span { position: relative; }
+.update-hero .update-now[data-look='latest'] { color: #03170b; background: var(--good); box-shadow: 0 0 22px color-mix(in srgb, var(--good) 28%, transparent); animation: latest-pops 0.4s; }
+.update-now[data-look='latest'] i { position: absolute; inset: calc(50% - 2px) auto auto calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: #7dffb4; opacity: 0; animation: latest-sparks 0.75s both cubic-bezier(0.1, 0.7, 0.3, 1); }
+.update-now[data-look='latest']::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--good); border-radius: 10px; animation: latest-rings 0.7s both; }
+.update-now svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; animation: latest-ticks 0.45s 0.12s both; }
+@keyframes look-fills { from { clip-path: inset(0 100% 0 0 round 9px); } to { clip-path: inset(0 round 9px); } }
+@keyframes latest-pops { 40% { transform: scale(1.06); } }
+@keyframes latest-sparks { from { translate: var(--from); opacity: 1; } to { translate: var(--to); scale: 0.3; } }
+@keyframes latest-rings { to { inset: -14px; border-radius: 20px; opacity: 0; } }
+@keyframes latest-ticks { from { stroke-dashoffset: 24; } }
 @media (prefers-reduced-motion: reduce) { .update-hero .update-now[data-ready] { animation: none; } }
 
 .settings details { padding: 0 15px; }
