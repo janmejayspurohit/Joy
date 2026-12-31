@@ -3,6 +3,11 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.14', notes: [
+    { title: 'Claude hears you at once', text: 'Your answer to a preview arrives while Claude is still working. It waits only while Claude asks you something.' },
+    { title: 'Drop a picture, keep talking', text: 'After you add or remove a picture, the cursor is back in your answer, so a double space works right away.' },
+    { title: 'A smaller gap on the right', text: 'The scrollbar sits inside the strip beside the text. In many window sizes one more character fits on each line.' },
+  ] },
   { version: '0.2.13', notes: [
     { title: 'Paste as much as you like', text: 'A very large text arrives whole, also over SSH. Joy refuses only what is over 4 MB.' },
     { title: 'Errors glitch in and out', text: 'A bright red banner tears in like a broken signal and leaves by itself after 10 seconds. The pointer on it keeps it open.' },
