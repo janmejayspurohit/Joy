@@ -6,7 +6,8 @@ import type { SettingsTab } from './settings/Settings.tsx';
 import { StayAwake } from './StayAwake.tsx';
 import { downloaded, type UpdateState } from './updates.ts';
 import type { Conditions } from './weather/conditions.ts';
-import { WeatherBar } from './weather/WeatherBar.tsx';
+import { SkyStrip } from './weather/SkyStrip.tsx';
+import { useSky, WeatherBar } from './weather/WeatherBar.tsx';
 import type { AppIcon } from '../../core/settings.ts';
 
 type Props = {
@@ -34,9 +35,10 @@ function settingsTitle(update: UpdateState | undefined): string {
 
 export function Sidebar({ connected, conditions, freshPreviews, answerOnItsWay, openPreviews, settingsReady, openSettings, update, icon }: Props): ReactElement {
   const title = settingsTitle(update);
+  const sky = useSky(conditions);
   return (
-    <aside className="sidebar">
-      <WeatherBar conditions={conditions} />
+    <aside className="sidebar" data-sky={sky && ''}>
+      {sky && <><SkyStrip sky={sky} /><WeatherBar scene={sky.scene} summary={conditions?.weather?.summary ?? ''} /></>}
       <PreviewControl fresh={freshPreviews} onItsWay={answerOnItsWay} onClick={openPreviews} />
       <div className="app-controls">
         {!connected && <span className="reconnect" role="status" title="Core is restarting…"><span className="sr-only">Core is restarting…</span></span>}

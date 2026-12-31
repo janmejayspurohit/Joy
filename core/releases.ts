@@ -3,6 +3,10 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.20', notes: [
+    { title: 'Your sky in the sidebar', text: 'From the weather icon down to the orb you see the sky outside: sunrise and sunset at the real time, stars at night, and clouds, rain or snow when they are there.' },
+    { title: 'It moves with your work', text: 'Like the orb, the sky moves while a terminal prints and rests when nothing happens, so it hardly uses the processor.' },
+  ] },
   { version: '0.2.19', notes: [
     { title: 'The eye spins into the zoom', text: 'Before a restart it turns fast until the very end, without the short pause.' },
     { title: 'Already up to date', text: 'When there is nothing newer, the button in Settings turns green with a tick instead of flashing back.' },

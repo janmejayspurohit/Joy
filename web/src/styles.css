@@ -95,13 +95,18 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .app[data-native-window] .terms:not([data-status-bar]) > .term-tabs { top: var(--window-controls-height); }
 .main { --terminal-status-height: 28px; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 41px; grid-template-rows: minmax(0, 1fr); min-height: 0; }
 
-.sidebar { grid-area: 1 / 2; --utility-rail-width: 41px; --icon-button-width: 34px; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 10px 4px; border-left: 1px solid transparent; background: color-mix(in srgb, var(--surface) 55%, var(--plane)); }
+.sidebar { grid-area: 1 / 2; --icon-button-width: 34px; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 10px 4px; border-left: 1px solid transparent; background: color-mix(in srgb, var(--surface) 55%, var(--plane)); }
 .app-controls { --icon-button-width: 31px; -webkit-app-region: no-drag; position: relative; z-index: 6; display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px; margin-top: auto; }
 .app-controls .icon { flex: none; height: 29px; min-height: 0; }
 /* Only the icon shows, and it takes the accent colour under the pointer. */
 .sidebar .icon { border-color: transparent; background: none; color: var(--ink-2); transition: color 0.18s var(--ease); }
 .sidebar .icon:hover:not(:disabled) { border-color: transparent; color: var(--accent); }
 .sidebar .icon .i { width: 18px; height: 18px; }
+/* The sky lies behind the icons, which stay light on it in every theme. */
+.sidebar[data-sky] { position: relative; isolation: isolate; }
+.sky { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; }
+.sidebar[data-sky] .icon:not(:hover, [aria-pressed="true"]) { color: #e9edf8; }
+.sidebar[data-sky] .icon:not([aria-pressed="true"]) > .i { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7)); }
 .settings-button { position: relative; }
 /* Turns a light around the edge of a button. */
 @property --light-at { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
@@ -116,27 +121,8 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .reconnect::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1s infinite; }
 .brand-orb { position: relative; width: 36px; height: 36px; flex: none; }
 
-.weather-bar { --sky: #8a94a6; --weather-tint: color-mix(in srgb, var(--weather-sky, var(--sky)) 38%, transparent); position: relative; isolation: isolate; flex: none; display: flex; align-items: center; justify-content: center; align-self: center; width: var(--icon-button-width); min-height: 32px; pointer-events: none; }
-.weather-bar::before {
-  --weather-bleed: calc((var(--icon-button-width) + 1px - var(--utility-rail-width)) / 2);
-  position: absolute;
-  z-index: -1;
-  inset: -10px var(--weather-bleed) -24px;
-  content: "";
-  background: radial-gradient(ellipse 100% 100% at left top, var(--weather-tint) 10%, transparent),
-    radial-gradient(ellipse 100% 100% at right top, var(--weather-tint) 10%, transparent);
-}
+.weather-bar { flex: none; display: flex; align-items: center; justify-content: center; align-self: center; width: var(--icon-button-width); min-height: 32px; pointer-events: none; }
 .weather-bar { --wx-ray: #ffc84a; --wx-star: #e8ecff; --wx-drop: #63b3ff; --wx-snow: #e3f4ff; --wx-fog: #c3ccdc; --wx-wind: #dbe6f5; --wx-moon-top: #f6f8ff; --wx-moon-base: #93a2e6; --wx-cloud-top: #fff; --wx-cloud-base: #bac7dc; }
-:root[data-theme=light] .weather-bar { --wx-ray: #e8920c; --wx-star: #4c5bb8; --wx-drop: #1f6fc4; --wx-snow: #2f7fc0; --wx-fog: #5d6b87; --wx-wind: #4f6086; --wx-moon-top: #8d9ae8; --wx-moon-base: #414fa8; --wx-cloud-top: #aebcd6; --wx-cloud-base: #687a9c; }
-.weather-bar[data-sky=clear] { --sky: #ffb020; }
-.weather-bar[data-sky=partly] { --sky: #5aa9e6; }
-.weather-bar[data-sky=rain] { --sky: #3b7dd8; }
-.weather-bar[data-sky=sleet] { --sky: #779de1; }
-.weather-bar[data-sky=snow] { --sky: #a9d6f5; }
-.weather-bar[data-sky=storm] { --sky: #7c5cd6; }
-.weather-bar[data-sky=fog] { --sky: #a5afb8; }
-.weather-bar[data-night=true] { --weather-sky: color-mix(in srgb, var(--sky) 55%, #182549); }
-.weather-bar[data-night=true][data-sky=clear] { --weather-sky: #4c5bb8; }
 
 .stayup { position: relative; display: flex; justify-content: center; }
 .stayup > button[aria-pressed="true"] { color: var(--accent); }

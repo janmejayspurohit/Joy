@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import type { Conditions } from './conditions.ts';
 import { solarPosition } from './sun.ts';
-import { skyScene } from './sky.ts';
+import { skyScene, type SkyScene } from './sky.ts';
+import type { Sky } from './skyPainting.ts';
 import { WeatherIcon } from './icons.tsx';
 
 const CACHE_KEY = 'joy.weather';
@@ -39,19 +40,23 @@ function useMinute(): number {
   return minute;
 }
 
-export function WeatherBar({ conditions }: { conditions: Conditions | undefined }): ReactElement | null {
+export function useSky(conditions: Conditions | undefined): Sky | undefined {
   const minute = useMinute();
-  const weather = conditions?.weather;
-  if (!conditions || !weather) return null;
-  const elevation = solarPosition(new Date(minute * 60000), conditions.latitude, conditions.longitude).elevation * 180 / Math.PI;
-  const scene = skyScene(weather, elevation);
+  return useMemo(function findSun() {
+    if (!conditions?.weather) return undefined;
+    const sun = solarPosition(new Date(minute * 60000), conditions.latitude, conditions.longitude);
+    const [elevation, azimuth] = [sun.elevation, sun.azimuth].map((angle) => angle * 180 / Math.PI);
+    return { elevation, azimuth, scene: skyScene(conditions.weather, elevation) };
+  }, [conditions, minute]);
+}
+
+export function WeatherBar({ scene, summary }: { scene: SkyScene; summary: string }): ReactElement {
   const dry = scene.kind === 'clear' || scene.kind === 'partly' || scene.kind === 'cloudy';
   const kind = scene.windy && dry ? 'wind' : scene.kind;
-  const summary = weather.summary.trim();
-  const hasSummary = summary.length > 0 && summary.toLowerCase() !== 'unknown';
+  const words = summary.trim();
   return (
-    <div className="weather-bar" data-sky={scene.kind} data-night={scene.night}>
-      <span className="sr-only">{hasSummary ? summary : 'Weather conditions unavailable'}</span>
+    <div className="weather-bar">
+      <span className="sr-only">{words && words.toLowerCase() !== 'unknown' ? words : 'Weather conditions unavailable'}</span>
       <WeatherIcon kind={kind} night={scene.night} />
     </div>
   );
