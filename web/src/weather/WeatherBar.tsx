@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type ReactElement, type Ref } from 'react';
 import type { Conditions } from './conditions.ts';
 import { solarPosition } from './sun.ts';
 import { skyScene, type SkyScene } from './sky.ts';
@@ -50,12 +50,12 @@ export function useSky(conditions: Conditions | undefined): Sky | undefined {
   }, [conditions, minute]);
 }
 
-export function WeatherBar({ scene, summary }: { scene: SkyScene; summary: string }): ReactElement {
+export function WeatherBar({ scene, summary, ref }: { scene: SkyScene; summary: string; ref: Ref<HTMLDivElement> }): ReactElement {
   const dry = scene.kind === 'clear' || scene.kind === 'partly' || scene.kind === 'cloudy';
   const kind = scene.windy && dry ? 'wind' : scene.kind;
   const words = summary.trim();
   return (
-    <div className="weather-bar">
+    <div className="weather-bar" ref={ref}>
       <span className="sr-only">{words && words.toLowerCase() !== 'unknown' ? words : 'Weather conditions unavailable'}</span>
       <WeatherIcon kind={kind} night={scene.night} />
     </div>

@@ -1,13 +1,15 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import { core } from '../client.ts';
 import { paintSky, type Sky } from './skyPainting.ts';
+import { WeatherBar } from './WeatherBar.tsx';
 
 const FRAME_MS = 1000 / 15;
 const LONGEST_STEP_MS = 100;
 
-// The sky outside, behind the icons. Like the orb it has no clock of its own: it moves when a terminal prints, and shares that repaint.
-export function SkyStrip({ sky }: { sky: Sky }): ReactElement {
+// The sky outside, behind the icons, and the weather logo. Like the orb they have no clock of their own: they move when a terminal prints, and share that repaint.
+export function SkyStrip({ sky, summary }: { sky: Sky; summary: string }): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const logo = useRef<HTMLDivElement>(null);
   const moved = useRef(0);
   useEffect(function showSky() {
     const element = canvas.current;
@@ -28,14 +30,16 @@ export function SkyStrip({ sky }: { sky: Sky }): ReactElement {
     const stop = core.onPty(function move(message) {
       const now = performance.now();
       if (message.ev !== 'data' || message.replay || now < last + FRAME_MS || still.matches || !document.hasFocus()) return;
-      moved.current += Math.min(now - last, LONGEST_STEP_MS);
+      const step = Math.min(now - last, LONGEST_STEP_MS);
+      moved.current += step;
       last = now;
       draw?.(moved.current / 1000);
+      for (const animation of logo.current?.getAnimations({ subtree: true }) ?? []) animation.currentTime = Number(animation.currentTime) + step;
     });
     return function hide() {
       size.disconnect();
       stop();
     };
   }, [sky]);
-  return <canvas className="sky" ref={canvas} aria-hidden="true" />;
+  return <><canvas className="sky" ref={canvas} aria-hidden="true" /><WeatherBar ref={logo} scene={sky.scene} summary={summary} /></>;
 }

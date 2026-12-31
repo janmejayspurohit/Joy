@@ -123,6 +123,27 @@ svg.i { width: 16px; height: 16px; flex: none; }
 
 .weather-bar { flex: none; display: flex; align-items: center; justify-content: center; align-self: center; width: var(--icon-button-width); min-height: 32px; pointer-events: none; }
 .weather-bar { --wx-ray: #ffc84a; --wx-star: #e8ecff; --wx-drop: #63b3ff; --wx-snow: #e3f4ff; --wx-fog: #c3ccdc; --wx-wind: #dbe6f5; --wx-moon-top: #f6f8ff; --wx-moon-base: #93a2e6; --wx-cloud-top: #fff; --wx-cloud-base: #bac7dc; }
+/* The logo's movements stand still: SkyStrip moves them on together with the sky. */
+.weather-bar path { animation-play-state: paused; }
+.weather-bar svg { overflow: visible; }
+.wx-rays { transform-origin: 24px 24px; animation: wx-turn 24s linear infinite; }
+.wx-rock { transform-origin: 24px 24px; animation: wx-rock 7s ease-in-out infinite alternate; }
+.wx-twinkle { transform-box: fill-box; transform-origin: center; animation: wx-twinkle 2.6s ease-in-out infinite; }
+.wx-drift { animation: wx-drift 4s ease-in-out infinite alternate; }
+.wx-fall { animation: wx-fall 1.1s linear infinite; }
+.wx-snow { transform-box: fill-box; transform-origin: center; animation: wx-snow 3.3s linear infinite; }
+.wx-flash { animation: wx-flash 3.4s linear infinite; }
+.wx-slide { animation: wx-slide 5s ease-in-out infinite; }
+.wx-blow { stroke-dasharray: 100 60; animation: wx-blow 2.8s linear infinite; }
+@keyframes wx-turn { to { transform: rotate(360deg); } }
+@keyframes wx-rock { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes wx-twinkle { 50% { transform: scale(0.45); opacity: 0.35; } }
+@keyframes wx-drift { from { transform: translateX(-1.8px); } to { transform: translateX(1.8px); } }
+@keyframes wx-fall { 0% { transform: translate(3.4px, -8px); opacity: 0; } 25%, 70% { opacity: 1; } 100% { transform: translate(-1.7px, 4px); opacity: 0; } }
+@keyframes wx-snow { 0% { transform: translateY(-9px); opacity: 0; } 25%, 75% { opacity: 1; } 100% { transform: translateY(4px) rotate(120deg); opacity: 0; } }
+@keyframes wx-flash { 0%, 8%, 14%, 60% { opacity: 1; } 11% { opacity: 0.25; } 75%, 96% { opacity: 0.4; } }
+@keyframes wx-slide { 50% { transform: translateX(4px); } }
+@keyframes wx-blow { from { stroke-dashoffset: 160; } to { stroke-dashoffset: 0; } }
 
 .stayup { position: relative; display: flex; justify-content: center; }
 .stayup > button[aria-pressed="true"] { color: var(--accent); }

@@ -5,6 +5,7 @@ export type Release = { version: string; notes: Note[] };
 export const RELEASES: Release[] = [
   { version: '0.2.21', notes: [
     { title: 'The house stands above the cup', text: 'The little house in your sky is taller, sits higher on its hill, and has four windows that light up at night.' },
+    { title: 'The weather logo moves', text: 'The rays turn, the moon rocks, stars twinkle, clouds drift, and rain and snow fall. It moves together with the sky and the orb, and rests when they do.' },
   ] },
   { version: '0.2.20', notes: [
     { title: 'Your sky in the sidebar', text: 'From the weather icon down to the orb you see the sky outside: sunrise and sunset at the real time, stars at night, and clouds, rain or snow when they are there.' },

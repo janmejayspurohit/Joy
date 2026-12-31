@@ -11,7 +11,7 @@ function Sun(): ReactElement {
     <>
       <circle cx="24" cy="24" r="19" fill="url(#wx-halo)" />
       <circle cx="24" cy="24" r="10.500" fill="url(#wx-sun)" />
-      <path d="M24 4.500v5M24 38.500v5M4.500 24h5M38.500 24h5M10.200 10.200l3.500 3.500M34.300 34.300l3.500 3.500M10.200 37.800l3.500-3.500M34.300 13.700l3.500-3.500" style={{ stroke: 'var(--wx-ray)' }} strokeWidth="2.400" strokeLinecap="round" />
+      <path className="wx-rays" d="M24 4.500v5M24 38.500v5M4.500 24h5M38.500 24h5M10.200 10.200l3.500 3.500M34.300 34.300l3.500 3.500M10.200 37.800l3.500-3.500M34.300 13.700l3.500-3.500" style={{ stroke: 'var(--wx-ray)' }} strokeWidth="2.400" strokeLinecap="round" />
     </>
   );
 }
@@ -19,22 +19,23 @@ function Sun(): ReactElement {
 function Moon(): ReactElement {
   return (
     <>
-      <path d="M27 7a17 17 0 1 0 14.500 26.500A14 14 0 0 1 27 7Z" fill="url(#wx-moon)" />
-      <path d="m37 8 1.300 3.200L41.500 12.500l-3.200 1.300L37 17l-1.300-3.200-3.200-1.300 3.200-1.300ZM43 20l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z" style={{ fill: 'var(--wx-star)' }} />
+      <path className="wx-rock" d="M27 7a17 17 0 1 0 14.500 26.500A14 14 0 0 1 27 7Z" fill="url(#wx-moon)" />
+      <path className="wx-twinkle" d="m37 8 1.300 3.200L41.500 12.500l-3.200 1.300L37 17l-1.300-3.200-3.200-1.300 3.200-1.300Z" style={{ fill: 'var(--wx-star)' }} />
+      <path className="wx-twinkle" d="M43 20l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z" style={{ fill: 'var(--wx-star)', animationDelay: '-1.3s' }} />
     </>
   );
 }
 
 function Cloud({ lift = 0, fill = 'wx-cloud' }: { lift?: number; fill?: string }): ReactElement {
-  return <path d={CLOUD} transform={`translate(0 ${-lift})`} fill={`url(#${fill})`} />;
+  return <g transform={`translate(0 ${-lift})`}><path className="wx-drift" d={CLOUD} fill={`url(#${fill})`} /></g>;
 }
 
-function Drops({ d }: { d: string }): ReactElement {
-  return <path d={d} style={{ stroke: 'var(--wx-drop)' }} strokeWidth="2.600" strokeLinecap="round" />;
+function Drops({ d }: { d: string[] }): ReactElement {
+  return <>{d.map((path, i) => <path key={path} className="wx-fall" d={path} style={{ stroke: 'var(--wx-drop)', animationDelay: `${-0.3 - 0.37 * i}s` }} strokeWidth="2.600" strokeLinecap="round" />)}</>;
 }
 
-function Flakes({ d }: { d: string }): ReactElement {
-  return <path d={d} style={{ stroke: 'var(--wx-snow)' }} strokeWidth="1.700" strokeLinecap="round" />;
+function Flakes({ d }: { d: string[] }): ReactElement {
+  return <>{d.map((path, i) => <path key={path} className="wx-snow" d={path} style={{ stroke: 'var(--wx-snow)', animationDelay: `${-0.6 - 1.1 * i}s` }} strokeWidth="1.700" strokeLinecap="round" />)}</>;
 }
 
 function flake(x: number, y: number): string {
@@ -54,18 +55,18 @@ const ART: Record<IconKind, (night: boolean) => ReactElement> = {
   clear: (night) => (night ? <Moon /> : <Sun />),
   partly,
   cloudy: () => <Cloud />,
-  rain: () => <><Cloud lift={6} /><Drops d="m16 35-2.500 6M25 36l-2.500 7M34 35l-2.500 6" /></>,
-  snow: () => <><Cloud lift={6} /><Flakes d={flake(15, 38) + flake(24, 42) + flake(33, 38)} /></>,
-  sleet: () => <><Cloud lift={6} /><Drops d="m18 36-2.500 6" /><Flakes d={flake(31, 39)} /></>,
+  rain: () => <><Drops d={['m16 35-2.500 6', 'M25 36l-2.500 7', 'M34 35l-2.500 6']} /><Cloud lift={6} /></>,
+  snow: () => <><Flakes d={[flake(15, 38), flake(24, 42), flake(33, 38)]} /><Cloud lift={6} /></>,
+  sleet: () => <><Drops d={['m18 36-2.500 6']} /><Flakes d={[flake(31, 39)]} /><Cloud lift={6} /></>,
   storm: () => (
     <>
+      <Drops d={['m13 34-2.500 6', 'M39 34l-2.500 6']} />
       <Cloud lift={7} fill="wx-storm" />
-      <Drops d="m13 34-2.500 6M39 34l-2.500 6" />
-      <path d={BOLT} fill="url(#wx-bolt)" stroke="#b86e00" strokeWidth=".800" strokeLinejoin="round" />
+      <path className="wx-flash" d={BOLT} fill="url(#wx-bolt)" stroke="#b86e00" strokeWidth=".800" strokeLinejoin="round" />
     </>
   ),
-  fog: () => <><Cloud lift={8} /><path d="M9 33.500h30M13 39h26M10 44.500h22" style={{ stroke: 'var(--wx-fog)' }} strokeWidth="2.600" strokeLinecap="round" /></>,
-  wind: () => <path d="M5 18h22a5.500 5.500 0 1 0-5.500-5.500M5 25h33a5.500 5.500 0 1 1-5.500 5.500M5 32h17a5 5 0 1 1-5 5" fill="none" style={{ stroke: 'var(--wx-wind)' }} strokeWidth="3" strokeLinecap="round" />,
+  fog: () => <><Cloud lift={8} />{['M9 33.500h30', 'M13 39h26', 'M10 44.500h22'].map((path, i) => <path key={path} className="wx-slide" d={path} style={{ stroke: 'var(--wx-fog)', animationDelay: `${-1.7 * i}s` }} strokeWidth="2.600" strokeLinecap="round" />)}</>,
+  wind: () => <>{['M5 18h22a5.500 5.500 0 1 0-5.500-5.500', 'M5 25h33a5.500 5.500 0 1 1-5.500 5.500', 'M5 32h17a5 5 0 1 1-5 5'].map((path, i) => <path key={path} className="wx-blow" pathLength="100" d={path} fill="none" style={{ stroke: 'var(--wx-wind)', animationDelay: `${-0.9 * i}s` }} strokeWidth="3" strokeLinecap="round" />)}</>,
 };
 
 export function WeatherIcon({ kind, night }: { kind: IconKind; night: boolean }): ReactElement {

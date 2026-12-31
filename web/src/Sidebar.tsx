@@ -7,7 +7,7 @@ import { StayAwake } from './StayAwake.tsx';
 import { downloaded, type UpdateState } from './updates.ts';
 import type { Conditions } from './weather/conditions.ts';
 import { SkyStrip } from './weather/SkyStrip.tsx';
-import { useSky, WeatherBar } from './weather/WeatherBar.tsx';
+import { useSky } from './weather/WeatherBar.tsx';
 import type { AppIcon } from '../../core/settings.ts';
 
 type Props = {
@@ -38,7 +38,7 @@ export function Sidebar({ connected, conditions, freshPreviews, answerOnItsWay, 
   const sky = useSky(conditions);
   return (
     <aside className="sidebar" data-sky={sky && ''}>
-      {sky && <><SkyStrip sky={sky} /><WeatherBar scene={sky.scene} summary={conditions?.weather?.summary ?? ''} /></>}
+      {sky && <SkyStrip sky={sky} summary={conditions?.weather?.summary ?? ''} />}
       <PreviewControl fresh={freshPreviews} onItsWay={answerOnItsWay} onClick={openPreviews} />
       <div className="app-controls">
         {!connected && <span className="reconnect" role="status" title="Core is restarting…"><span className="sr-only">Core is restarting…</span></span>}
