@@ -3,6 +3,11 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.15', notes: [
+    { title: 'Panes glide into place', text: 'Drag a pane by its small dash: the others slide out of the way, and a night sky shows where it will land.' },
+    { title: 'The dash hides itself', text: 'It comes back when the pointer is near it or on a line between two panes.' },
+    { title: 'Drop a picture anywhere', text: 'While you drag a picture over a preview, the answer box lights up. Let go anywhere and it is attached.' },
+  ] },
   { version: '0.2.14', notes: [
     { title: 'Claude hears you at once', text: 'Your answer to a preview arrives while Claude is still working. It waits only while Claude asks you something.' },
     { title: 'Drop a picture, keep talking', text: 'After you add or remove a picture, the cursor is back in your answer, so a double space works right away.' },
