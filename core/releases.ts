@@ -3,6 +3,9 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.22', notes: [
+    { title: 'The sky fades into the terminal', text: 'In dark themes the hard line between the terminal and the sidebar is gone.' },
+  ] },
   { version: '0.2.21', notes: [
     { title: 'The house stands above the cup', text: 'The little house in your sky is taller, sits higher on its hill, and has four windows that light up at night.' },
     { title: 'New weather logos that move', text: 'A glass moon, two clouds, a darker rain cloud, a new storm and new wind. They move together with the sky and the orb, and rest when they do.' },
