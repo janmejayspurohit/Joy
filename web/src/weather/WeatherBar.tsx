@@ -40,14 +40,14 @@ function useMinute(): number {
   return minute;
 }
 
-export function useSky(conditions: Conditions | undefined): Sky | undefined {
+export function useSky(conditions: Conditions | undefined, light: boolean): Sky | undefined {
   const minute = useMinute();
   return useMemo(function findSun() {
     if (!conditions?.weather) return undefined;
     const sun = solarPosition(new Date(minute * 60000), conditions.latitude, conditions.longitude);
     const [elevation, azimuth] = [sun.elevation, sun.azimuth].map((angle) => angle * 180 / Math.PI);
-    return { elevation, azimuth, scene: skyScene(conditions.weather, elevation) };
-  }, [conditions, minute]);
+    return { elevation, azimuth, scene: skyScene(conditions.weather, elevation), light };
+  }, [conditions, minute, light]);
 }
 
 export function WeatherBar({ scene, summary, ref }: { scene: SkyScene; summary: string; ref?: Ref<HTMLDivElement> }): ReactElement {

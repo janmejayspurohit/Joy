@@ -11,7 +11,7 @@ import { useSky, WeatherBar } from './weather/WeatherBar.tsx';
 import type { AppIcon } from '../../core/settings.ts';
 
 type Props = {
-  connected: boolean; conditions?: Conditions; showSky: boolean;
+  connected: boolean; conditions?: Conditions; showSky: boolean; light: boolean;
   freshPreviews: number; answerOnItsWay: boolean; openPreviews: () => void; settingsReady: boolean; openSettings: (tab?: SettingsTab) => void;
   update?: UpdateState; icon?: AppIcon;
 };
@@ -33,9 +33,9 @@ function settingsTitle(update: UpdateState | undefined): string {
   return percent === undefined ? 'Settings' : `Settings: the update is at ${percent}%`;
 }
 
-export function Sidebar({ connected, conditions, showSky, freshPreviews, answerOnItsWay, openPreviews, settingsReady, openSettings, update, icon }: Props): ReactElement {
+export function Sidebar({ connected, conditions, showSky, light, freshPreviews, answerOnItsWay, openPreviews, settingsReady, openSettings, update, icon }: Props): ReactElement {
   const title = settingsTitle(update);
-  const sky = useSky(conditions);
+  const sky = useSky(conditions, light);
   const summary = conditions?.weather?.summary ?? '';
   return (
     <aside className="sidebar" data-sky={sky && showSky ? '' : undefined}>

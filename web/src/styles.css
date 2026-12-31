@@ -102,14 +102,15 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .sidebar .icon { border-color: transparent; background: none; color: var(--ink-2); transition: color 0.18s var(--ease); }
 .sidebar .icon:hover:not(:disabled) { border-color: transparent; color: var(--accent); }
 .sidebar .icon .i { width: 18px; height: 18px; }
-/* The sky lies behind the icons, which stay light on it in every theme. */
-.sidebar[data-sky] { position: relative; isolation: isolate; }
-.sky { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; }
-/* In a dark theme the sky fades into the terminal beside it, without a line between them. */
-:root[data-theme=dark] .sidebar[data-sky] { background: var(--terminal); }
-:root[data-theme=dark] .sky { mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.5) 50%, #000); }
+/* The sky lies behind the icons and fades into the terminal beside it, without a line between them. */
+.sidebar[data-sky] { position: relative; isolation: isolate; background: var(--terminal); }
+.sky { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.5) 50%, #000); }
 .sidebar[data-sky] .icon:not(:hover, [aria-pressed="true"]) { color: #e9edf8; }
 .sidebar[data-sky] .icon:not([aria-pressed="true"]) > .i { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7)); }
+/* On the pale sky of a light theme the icons are dark, and the logo has a dark edge. */
+:root[data-theme=light] .sidebar[data-sky] .icon:not(:hover, [aria-pressed="true"]) { color: #33415c; }
+:root[data-theme=light] .sidebar[data-sky] .icon:not([aria-pressed="true"]) > .i { filter: none; }
+:root[data-theme=light] .sidebar[data-sky] .weather-bar svg { filter: drop-shadow(0 0 1.5px rgb(50 62 125 / 0.75)); }
 .settings-button { position: relative; }
 /* Turns a light around the edge of a button. */
 @property --light-at { syntax: '<angle>'; inherits: true; initial-value: 0deg; }

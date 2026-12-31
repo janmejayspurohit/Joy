@@ -7,21 +7,21 @@ import { solarPosition } from '../web/src/weather/sun.ts';
 const clear = { summary: '', cloud: 0, precipitation: 'none', intensity: 0, thunder: false, fog: 0, windKph: 0, windFromDeg: 0, temperatureC: 10, observedAt: 0 };
 const PLACES = { 'Kansas City': [39.1, -94.6], Hubballi: [15.4, 75.1], Oslo: [59.9, 10.8], Sydney: [-33.9, 151.2] };
 
-function skyAt(time, [latitude, longitude], weather = clear) {
+function skyAt(time, [latitude, longitude], light) {
   const sun = solarPosition(new Date(time), latitude, longitude);
   const [elevation, azimuth] = [sun.elevation, sun.azimuth].map((angle) => angle * 180 / Math.PI);
-  return { elevation, azimuth, scene: skyScene(weather, elevation) };
+  return { elevation, azimuth, scene: skyScene(clear, elevation), light };
 }
 
 for (const [place, position] of Object.entries(PLACES)) {
-  for (const day of ['2026-12-21', '2026-06-21']) {
-    test(`the sky over ${place} changes gently through ${day}`, function gentle() {
+  for (const [day, light] of [['2026-12-21', false], ['2026-06-21', false], ['2026-12-21', true], ['2026-06-21', true]]) {
+    test(`the ${light ? 'pale' : 'dark'} sky over ${place} changes gently through ${day}`, function gentle() {
       const start = Date.parse(day);
-      let before = skyColors(skyAt(start, position)).flat();
+      let before = skyColors(skyAt(start, position, light)).flat();
       for (let minute = 1; minute <= 1440; minute += 1) {
-        const now = skyColors(skyAt(start + minute * 60000, position)).flat();
+        const now = skyColors(skyAt(start + minute * 60000, position, light)).flat();
         now.forEach((value, part) => {
-          assert.ok(value >= 0 && value <= 255);
+          assert.ok(value >= (light ? 140 : 0) && value <= 255);
           assert.ok(Math.abs(value - before[part]) < 6, `minute ${minute}: ${before[part]} to ${value}`);
         });
         before = now;
