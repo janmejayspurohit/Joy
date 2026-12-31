@@ -250,6 +250,16 @@ scenario(async () => {
   await click('.preview-groups > section:last-child .preview-card');
   result.answered = [await until(async () => { const past = await texts('.past-answers p'); return past.length && past; }), await texts('.visual-preview-option:has(.visual-preview-picked) .visual-preview-choice-name')];
   result.blank = await page("!document.querySelector('.visual-preview input:checked') && !document.querySelector('.visual-preview [contenteditable]').textContent");
+  // A picture dragged over the window lights up the answer box, and nothing else.
+  const drag = (type) => page("(() => { const dataTransfer = new DataTransfer(); dataTransfer.items.add(new File(['x'], 'one.png', { type: 'image/png' })); document.querySelector('.visual-preview-stage').dispatchEvent(new DragEvent('" + type + "', { dataTransfer, bubbles: true, cancelable: true })); })()");
+  await drag('dragenter');
+  await until(async () => (await texts('.composer-landing')).length === 1);
+  result.dropping = [await texts('.composer-placeholder'), await page("(async () => { await new Promise((done) => setTimeout(done, 300)); return ['header', '.visual-preview-choices', 'footer'].map((part) => getComputedStyle(document.querySelector('.preview-panel > ' + part)).opacity); })()")];
+  await drag('drop');
+  await until(async () => (await texts('.composer-images li')).length === 1);
+  result.dropping.push((await texts('.composer-landing')).length);
+  await click('.composer-images button');
+  await until(async () => !(await texts('.composer-images li')).length);
   // Taking a picture away gives the cursor back to the answer.
   await page("(() => { const clipboardData = new DataTransfer(); clipboardData.items.add(new File(['x'], 'one.png', { type: 'image/png' })); document.querySelector('.composer-field').dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })); })()");
   await until(async () => (await texts('.composer-images li')).length === 1);
@@ -433,6 +443,14 @@ scenario(async () => {
   await say(' here');
   await click('.preview-nav.previous');
   await until(async () => (await pins()).length === 2);
+  // A file dragged straight onto the page lights up the answer box, until the mouse moves without it.
+  const drag = (type) => webContents.debugger.sendCommand('Input.dispatchDragEvent', { type, x: 600, y: 200, data: { items: [], files: ['/tmp/one.png'], dragOperationsMask: 1 } });
+  await drag('dragEnter');
+  await drag('dragOver');
+  await until(async () => (await texts('.composer-landing')).length === 1);
+  await drag('dragCancel');
+  await mouse({ type: 'mouseMoved', x: 600, y: 75 });
+  await until(async () => !(await texts('.composer-landing')).length);
   await submit();
   result.second = (await message(2)).split(' Attached image: ')[0];
   services.stop({ keepTerminals: false });
@@ -587,7 +605,7 @@ test('previews from two panes stay with their chats, and every answer reaches th
     asked: ['Preview from Pane 1 · ~'],
     panes: [['This pane', 'right-1.svg and 1 more', 'New'], ['Pane 1', 'left-1.svg and 1 more', 'Seen']], ticked: 0,
     heard: [['My answer to your Joy preview ID: I picked 1. left-1.svg.', 'My new answer to your Joy preview ID, instead of my last one: I picked 2. left-2.svg. Make it bigger.'], []],
-    answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true, typesAfterPicture: 'Still here', scrollbars: [true, true], handles: ['0,0', '1,0', '1,1'],
+    answered: [['Picked 2. left-2.svg · “Make it bigger.”', 'Picked 1. left-1.svg'], ['left-2.svg']], blank: true, typesAfterPicture: 'Still here', scrollbars: [true, true], handles: ['0,0', '1,0', '1,1'], dropping: [['Drop your picture here'], ['0.35', '0.35', '1'], 0],
     list: [false, 'hidden', false, 'hidden', false, 'visible'], typesOn: [true, true],
     left: ['left-1.svg and 1 more'],
     emptyIsSmall: true,

@@ -90,7 +90,12 @@
 }
 .visual-preview-markdown pre { overflow-x: auto; }
 .visual-preview-frame { inline-size: 100%; block-size: 100%; border: 0; }
-.preview-panel[data-dragging] { box-shadow: inset 0 0 0 2px var(--accent); }
+/* While a file is dragged over the window, only the answer box stands out. */
+.preview-panel > * { transition: opacity 180ms; }
+.preview-panel[data-dragging] > :not(footer) { opacity: 0.35; }
+.preview-panel[data-dragging] .composer { border-color: var(--accent); box-shadow: var(--speaking); }
+.preview-panel[data-dragging] .composer-actions > button { opacity: 0.25; }
+.preview-panel[data-dragging] :is(.composer-placeholder, .composer-status) { color: var(--ink); }
 /* A framed page would swallow the drop. */
 .preview-panel[data-dragging] .visual-preview-frame { pointer-events: none; }
 

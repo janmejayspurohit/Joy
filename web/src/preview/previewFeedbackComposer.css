@@ -5,6 +5,10 @@
 .composer-images { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 4px 0 0; list-style: none; }
 .composer-images li { position: relative; }
 .composer-images img { display: block; inline-size: 72px; block-size: 48px; border: 1px solid var(--grid); border-radius: var(--r-sm); object-fit: cover; }
+.composer-landing { display: grid; place-items: center; box-sizing: border-box; inline-size: 72px; block-size: 48px; border: 1.5px dashed var(--accent); border-radius: var(--r-sm); color: var(--accent); font-size: 20px; }
+.composer-landing::before { content: '+'; }
+@media (prefers-reduced-motion: no-preference) { .composer-landing { animation: composer-landing 1.4s ease-in-out infinite alternate; } }
+@keyframes composer-landing { from { opacity: 0.55; } }
 .composer-images button { position: absolute; inset: -6px -6px auto auto; min-height: 20px; inline-size: 20px; padding: 0; line-height: 1; }
 .composer-status { padding-inline-end: 8px; color: var(--ink-2); font-size: 12px; }
 @media (forced-colors: active) { .composer { border: 1px solid CanvasText; } }

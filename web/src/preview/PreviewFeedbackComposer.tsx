@@ -8,6 +8,7 @@ import './previewFeedbackComposer.css';
 
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const MAX_FEEDBACK_LENGTH = 2000;
+const DROP_HERE = 'Drop your picture here';
 type SpaceTap = { time: number; draft: string; expected: string; caret: number };
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
   onAddImages: (files: FileList) => void;
   onRemoveImage: (image: File) => void;
   onDictationActive?: (active: boolean) => void;
+  dropping: boolean;
   disabled: boolean;
   canSubmit: boolean;
 };
@@ -35,7 +37,7 @@ function FeedbackImage({ image, onRemove, disabled }: { image: File; onRemove: (
   </li>;
 }
 
-export function PreviewFeedbackComposer({ value, onChange, onSubmit, images, onAddImages, onRemoveImage, onDictationActive, disabled, canSubmit }: Props): ReactElement {
+export function PreviewFeedbackComposer({ value, onChange, onSubmit, images, onAddImages, onRemoveImage, onDictationActive, dropping, disabled, canSubmit }: Props): ReactElement {
   const editor = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -168,15 +170,17 @@ export function PreviewFeedbackComposer({ value, onChange, onSubmit, images, onA
     if (!event.repeat) send();
   }
 
-  const message = error || status;
+  const message = dropping && value ? DROP_HERE : error || status;
+  const hint = listening ? 'Listening…' : 'Type your feedback, or drop or paste screenshots…';
   return (
     <form className={listening ? 'composer listening' : 'composer'} onSubmit={(event) => { event.preventDefault(); send(); }}>
-      {images.length > 0 && <ul className="composer-images">
+      {(images.length > 0 || dropping) && <ul className="composer-images">
         {images.map((image, index) => <FeedbackImage key={index} image={image} onRemove={() => onRemoveImage(image)} disabled={disabled} />)}
+        {dropping && <li className="composer-landing" aria-hidden="true" />}
       </ul>}
       <ComposerField field={editor} id={id} label="Preview feedback" value={value} onChange={setDraft}
         onKeyDown={composeKey} readOnly={disabled || dictating} maxLength={MAX_FEEDBACK_LENGTH}
-        placeholder={listening ? 'Listening…' : 'Type your feedback, or drop or paste screenshots…'} describedBy={message ? `${id}-status` : undefined}>
+        placeholder={dropping ? DROP_HERE : hint} describedBy={message ? `${id}-status` : undefined}>
         <input ref={picker} type="file" hidden multiple accept={IMAGE_TYPES.join()} onChange={({ currentTarget }) => {
           if (currentTarget.files?.length) onAddImages(currentTarget.files);
           // The same picture can be chosen again after it was removed.

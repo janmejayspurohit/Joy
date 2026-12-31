@@ -67,21 +67,23 @@ function UnavailablePreview(): ReactElement {
   return <p role="status">This preview couldn’t be loaded.</p>;
 }
 
-function TextPreview({ src, name, kind, onClose }: {
-  src: string; name: string; kind: 'html' | 'markdown' | 'document'; onClose: () => void;
+function TextPreview({ src, name, kind, onClose, onDragging }: {
+  src: string; name: string; kind: 'html' | 'markdown' | 'document'; onClose: () => void; onDragging: () => void;
 }): ReactElement {
   const [html, setHtml] = useState<string>();
   const [failed, setFailed] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
 
-  useEffect(function closeFromFocusedFrame() {
+  useEffect(function hearFrame() {
     if (kind === 'markdown') return undefined;
     function receive(event: MessageEvent<unknown>): void {
-      if (readFrameMessage(event, frame.current)?.escape && document.activeElement === frame.current) onClose();
+      const message = readFrameMessage(event, frame.current);
+      if (message?.escape && document.activeElement === frame.current) onClose();
+      if (message?.dragging) onDragging();
     }
     window.addEventListener('message', receive);
     return function stop(): void { window.removeEventListener('message', receive); };
-  }, [kind, onClose]);
+  }, [kind, onClose, onDragging]);
 
   useEffect(function readText() {
     const abort = new AbortController();
@@ -106,7 +108,7 @@ function TextPreview({ src, name, kind, onClose }: {
   return <iframe ref={frame} data-pins="" className="visual-preview-frame" title={name} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={html} />;
 }
 
-function PreviewMedia({ file, src, onClose }: { file: VisualFile; src: string; onClose: () => void }): ReactElement {
+function PreviewMedia({ file, src, onClose, onDragging }: { file: VisualFile; src: string; onClose: () => void; onDragging: () => void }): ReactElement {
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
 
@@ -117,7 +119,7 @@ function PreviewMedia({ file, src, onClose }: { file: VisualFile; src: string; o
     case 'html':
     case 'markdown':
     case 'document':
-      return <TextPreview src={src} name={file.name} kind={file.kind} onClose={onClose} />;
+      return <TextPreview src={src} name={file.name} kind={file.kind} onClose={onClose} onDragging={onDragging} />;
     case 'video':
       return <video aria-labelledby="visual-preview-file" className="visual-preview-video" src={src}
         controls playsInline preload="metadata" onError={() => setFailed(true)} />;
@@ -300,6 +302,8 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
         event.preventDefault();
         addImages(event.clipboardData.files);
       }}
+      // No mouse moves arrive during a drag, so this one is over.
+      onPointerMove={dragging ? () => setDragging(false) : undefined}
       onDragEnter={(event) => { if (hasFiles(event)) setDragging(true); }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
       onDragOver={(event) => {
@@ -324,7 +328,7 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
           <CloseButton onClick={close} disabled={saving || dictating} />
         </header>
         <div ref={stage} className="visual-preview-stage" data-kind={file.kind}>
-          <PreviewMedia key={file.id} file={file} src={mediaUrl(file.id)} onClose={close} />
+          <PreviewMedia key={file.id} file={file} src={mediaUrl(file.id)} onClose={close} onDragging={() => setDragging(true)} />
           <PreviewPins key={`${file.id} pins`} stage={stage} file={file.id} pins={pins} setPins={setPins} />
           {count > 1 && <>
             <button type="button" className="preview-nav previous" onClick={() => turnTo(index - 1)} aria-disabled={index === 0}>
@@ -357,7 +361,7 @@ function PreviewDialog({ preview, from, onClose, initialDraft, onConfirm, mediaU
         <footer>
           <div className="visual-preview-selection"><output aria-live="polite">{progress}</output></div>
           <PreviewFeedbackComposer value={feedback} onChange={changeFeedback}
-            onSubmit={confirmSelection} images={images} onAddImages={addImages} onRemoveImage={removeImage} disabled={saving} canSubmit={canSubmit} onDictationActive={setDictating} />
+            onSubmit={confirmSelection} images={images} onAddImages={addImages} onRemoveImage={removeImage} disabled={saving} canSubmit={canSubmit} onDictationActive={setDictating} dropping={dragging} />
           {selectionError && <p className="visual-preview-selection-error" role="status">{selectionError}</p>}
         </footer>
       </div>

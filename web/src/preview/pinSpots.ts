@@ -4,7 +4,7 @@ import type { Place } from '../comments/Pins.tsx';
 export type Spot = { path: number[]; x: number; y: number };
 // Where a click was: the spot to come back to, the words there, and how far across and down the whole page.
 export type Mark = { spot: Spot; words: string; share: { x: number; y: number } };
-type FrameMessage = { escape?: true; ready?: true; places?: [string, Place | undefined][]; mark?: Mark };
+type FrameMessage = { escape?: true; dragging?: true; ready?: true; places?: [string, Place | undefined][]; mark?: Mark };
 
 // These also run inside a previewed page, as text, so each may only use what it is given.
 export function readSpot(root: Element, target: Element, { left, top }: Place): Spot {
@@ -38,7 +38,7 @@ function markSpot(read: typeof readSpot, near: typeof wordsNear) {
 
 export const readMark = markSpot(readSpot, wordsNear);
 
-// Tells Joy about Escape, about clicks the page has no use for, and where its pins are. Option-click is always a comment.
+// Tells Joy about Escape, about files dragged over it, about clicks the page has no use for, and where its pins are. Option-click is always a comment.
 export const FRAME_SCRIPT = `{
   const readSpot = ${readSpot}, findSpot = ${findSpot}, wordsNear = ${wordsNear};
   const markSpot = (${markSpot})(readSpot, wordsNear);
@@ -58,6 +58,7 @@ export const FRAME_SCRIPT = `{
     event.preventDefault();
     tell({ escape: true });
   });
+  addEventListener('dragenter', ({ isTrusted, dataTransfer }) => { if (isTrusted && dataTransfer.types.includes('Files')) tell({ dragging: true }); });
   addEventListener('pointerdown', (event) => { down = event; }, true);
   addEventListener('click', (event) => {
     if (!event.isTrusted || !event.altKey) return;
