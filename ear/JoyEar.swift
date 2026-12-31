@@ -126,7 +126,7 @@ private final class MicWaveform: @unchecked Sendable {
 
   private func show(newFrames: UInt) {
     unseen += newFrames
-    guard let dft, Float(unseen) >= rate / 50 else { return }
+    guard let dft, Float(unseen) >= rate / 25 else { return }
     let latest = (0..<spectrumSize).map { recent[(position + $0) % spectrumSize] }
     let levels = range.levels(bandDecibels(latest, rate: rate, dft: dft), seconds: Float(unseen) / rate)
     unseen = 0

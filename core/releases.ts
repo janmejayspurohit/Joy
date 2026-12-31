@@ -3,6 +3,9 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.18', notes: [
+    { title: 'Calmer voice bars', text: 'They move half as fast, 25 times a second, and still reach the top blue.' },
+  ] },
   { version: '0.2.17', notes: [
     { title: 'Joy comes back as you left it', text: 'In full screen or as a window, after an update, a restart, or quitting and opening it again.' },
     { title: 'No empty screen', text: 'If you are in another space during an update, the old Joy closes at once and the new one opens when it is ready.' },
