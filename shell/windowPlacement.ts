@@ -1,13 +1,14 @@
-import { app, screen, type BrowserWindow, type Rectangle } from 'electron';
+import { app, Menu, powerMonitor, screen, type BrowserWindow, type Rectangle } from 'electron';
 import { AWAKE_DURATIONS, type AwakeDuration } from '../web/src/awake.ts';
 
 type WindowMode = 'normal' | 'maximized';
-type WindowPlacement = { bounds: Rectangle; mode: WindowMode };
+type WindowPlacement = { bounds: Rectangle; mode: WindowMode; fullScreen: boolean };
 
 const STORAGE_KEY = JSON.stringify('joy.windowPlacement');
 const AWAKE_KEY = JSON.stringify('joy.awakeDuration');
 const STORAGE_TIMEOUT_MS = 600;
 const SPACE_SWITCH_MS = 1000;
+const FULL_SCREEN_MS = 1500;
 const MAX_COORDINATE = 0x7fffffff;
 
 function isWindowInteger(value: unknown): value is number {
@@ -26,8 +27,8 @@ function readPlacement(raw: unknown): WindowPlacement | undefined {
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null) return undefined;
-    const { bounds, mode } = value as Partial<WindowPlacement>;
-    return isWindowBounds(bounds) ? { bounds, mode: mode === 'maximized' ? mode : 'normal' } : undefined;
+    const { bounds, mode, fullScreen } = value as Partial<WindowPlacement>;
+    return isWindowBounds(bounds) ? { bounds, mode: mode === 'maximized' ? mode : 'normal', fullScreen: fullScreen !== false } : undefined;
   } catch {
     return undefined;
   }
@@ -64,22 +65,47 @@ export async function saveWindowPlacement(window: BrowserWindow): Promise<void> 
   if (window.isDestroyed()) return;
   const bounds = window.getNormalBounds();
   if (!isWindowBounds(bounds)) return;
-  const mode: WindowMode = window.isMaximized() && !window.isFullScreen() ? 'maximized' : 'normal';
-  const saved = JSON.stringify({ bounds, mode } satisfies WindowPlacement);
+  const fullScreen = window.isFullScreen();
+  const mode: WindowMode = window.isMaximized() && !fullScreen ? 'maximized' : 'normal';
+  const saved = JSON.stringify({ bounds, mode, fullScreen } satisfies WindowPlacement);
   await runStorage(window, `window.localStorage.setItem(${STORAGE_KEY}, ${JSON.stringify(saved)})`);
 }
 
-export async function restoreWindowPlacement(window: BrowserWindow): Promise<void> {
+/** Puts the window where it was, and says whether it was in full screen. A first start is in full screen. */
+export async function restoreWindowPlacement(window: BrowserWindow): Promise<boolean> {
   const placement = readPlacement(await runStorage(window, `window.localStorage.getItem(${STORAGE_KEY})`));
-  if (!placement || window.isDestroyed()) return;
+  if (!placement || window.isDestroyed()) return true;
   window.setBounds(clampToDisplay(window, placement.bounds));
   if (placement.mode === 'maximized' && window.isMaximizable()) window.maximize();
+  return placement.fullScreen;
+}
+
+// macOS can refuse, for example behind a locked screen. Electron then waits for that switch forever and ignores
+// setFullScreen, so the next tries go to macOS directly, each time Joy comes to the front.
+export function enterFullScreen(window: BrowserWindow): void {
+  let timer: NodeJS.Timeout | undefined;
+  function tryAgain(): void {
+    clearTimeout(timer);
+    timer = setTimeout(function check(): void {
+      if (window.isFocused() && !window.isFullScreen()) Menu.sendActionToFirstResponder('toggleFullScreen:');
+    }, FULL_SCREEN_MS);
+  }
+  function stop(): void {
+    clearTimeout(timer);
+    window.removeListener('focus', tryAgain);
+    powerMonitor.removeListener('unlock-screen', tryAgain);
+  }
+  window.on('focus', tryAgain);
+  powerMonitor.on('unlock-screen', tryAgain);
+  window.once('enter-full-screen', stop);
+  window.once('closed', stop);
+  window.setFullScreen(true);
 }
 
 // Closing a full-screen window makes macOS jump to the desktop. Hiding the app first returns to the Space used before,
-// and once that switch is over the window can close without another one.
+// and once that switch is over the window can close without another one. In a Space nobody is looking at, it can close at once.
 export async function leaveFullScreenSpace(window: BrowserWindow): Promise<void> {
-  if (window.isDestroyed() || !window.isFullScreen()) return;
+  if (window.isDestroyed() || !window.isFullScreen() || await runStorage(window, 'document.hidden') === true) return;
   app.hide();
   await new Promise((resolve) => { setTimeout(resolve, SPACE_SWITCH_MS); });
 }

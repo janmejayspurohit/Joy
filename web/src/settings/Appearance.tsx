@@ -19,7 +19,6 @@ export function Appearance({ settings, dark, set }: { settings: Settings; dark: 
     <Card title="App">
       <Row title="App icon" note="Also chooses the update animation"><Choice name="App icon" kind="icons" chosen={settings.icon} choose={(icon) => set({ icon })}
         options={(Object.keys(APP_ICONS) as Settings['icon'][]).map((value) => ({ value, label: APP_ICONS[value].label, look: <img src={APP_ICONS[value].image} alt="" width="54" height="54" /> }))} /></Row>
-      <Row title="Open Joy in"><Choice name="Open Joy in" kind="segments" options={[{ value: true, label: 'Full screen' }, { value: false, label: 'A window' }]} chosen={settings.openFullScreen} choose={(openFullScreen) => set({ openFullScreen })} /></Row>
     </Card>
     <p className="setting-note">Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>, CC BY 4.0</p>
   </>;

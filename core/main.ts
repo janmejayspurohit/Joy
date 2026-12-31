@@ -55,4 +55,4 @@ process.parentPort.on('message', function command({ data }) {
     process.exit(0);
   });
 });
-process.parentPort.postMessage({ port: server.port, openFullScreen: settings.get().openFullScreen });
+process.parentPort.postMessage({ port: server.port });

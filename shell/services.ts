@@ -13,7 +13,7 @@ const CORE_STOP_MS = 1500;
 const STABLE_MS = 60_000;
 const MAX_RESTART_MS = 30_000;
 
-type CoreReady = { port: number; openFullScreen: boolean };
+type CoreReady = { port: number };
 export type CoreLink = CoreReady & { token: string };
 
 // Starts the terminal daemon and Core, and brings either back if it stops.

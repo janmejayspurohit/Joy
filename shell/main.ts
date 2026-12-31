@@ -22,7 +22,7 @@ import { CONTROL_DIR, HOME, JOY_HOME, LOG_DIR, ensureDirs } from '../core/paths.
 import { APP_ORIGIN, devUiOrigin, externalLink, isJoyPage, isJoySender } from './desktopPolicy.ts';
 import { findFiles, openFile } from './files.ts';
 import { quitActivity } from './quitActivity.ts';
-import { leaveFullScreenSpace, restoreAwakeDuration, restoreWindowPlacement, saveAwakeDuration, saveWindowPlacement } from './windowPlacement.ts';
+import { enterFullScreen, leaveFullScreenSpace, restoreAwakeDuration, restoreWindowPlacement, saveAwakeDuration, saveWindowPlacement } from './windowPlacement.ts';
 import { Recording } from './recording.ts';
 import { RotatingLog } from './rotatingLog.ts';
 import { Services, type CoreLink } from './services.ts';
@@ -77,13 +77,12 @@ function readCommand(argv: string[]): string | undefined {
   return argv.map((arg) => COMMAND.exec(arg)?.[1]).find(Boolean);
 }
 
-function createWindow({ port, token, openFullScreen }: CoreLink): BrowserWindow {
+function createWindow({ port, token }: CoreLink): BrowserWindow {
   const window = new BrowserWindow({
     width: 1560, height: 980, minWidth: 980, minHeight: 640,
     title: 'Joy', titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 11 },
     backgroundColor: '#000000',
-    // Created in full screen, the window gets its own Space at once. Shown first, it would pull macOS to the desktop.
-    ...(openFullScreen && { fullscreen: true, show: false }),
+    show: false,
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false,
       additionalArguments: [`--joy-ui-origin=${UI_ORIGIN}`, `--joy-port=${port}`, `--joy-token=${token}`],
@@ -99,16 +98,16 @@ function createWindow({ port, token, openFullScreen }: CoreLink): BrowserWindow 
     windowCloseRequested = true;
     setImmediate(function requestQuit(): void { app.quit(); });
   });
-  function placeWindow(): void {
-    void restoreWindowPlacement(window).then(function placed(): void { placementLoaded = true; });
-  }
   window.webContents.on('did-finish-load', function restorePlacement(): void {
     if (quitting || win !== window || !isJoyPage(window.webContents.getURL(), UI_ORIGIN)) return;
     window.webContents.removeListener('did-finish-load', restorePlacement);
-    if (openFullScreen) {
-      window.once('leave-full-screen', placeWindow);
+    void restoreWindowPlacement(window).then(function open(fullScreen): void {
+      if (quitting || win !== window || window.isDestroyed()) return;
+      placementLoaded = true;
+      // Asked before it shows, the window gets its own Space at once. Shown first, it would pull macOS to the desktop.
+      if (fullScreen) enterFullScreen(window);
       window.show();
-    } else placeWindow();
+    });
     void restoreAwakeDuration(window).then(function restoreAwake(duration): void {
       if (quitting || win !== window || window.isDestroyed() || awakeLoaded) return;
       awakeLoaded = true;
@@ -132,6 +131,7 @@ function createWindow({ port, token, openFullScreen }: CoreLink): BrowserWindow 
   window.once('closed', function gone(): void {
     if (win !== window) return;
     win = undefined;
+    placementLoaded = false;
     if (!quitting) stopEar(ear?.id);
   });
   return window;
@@ -170,11 +170,9 @@ function fromWindow(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent):
 
 function showMain(): void {
   if (quitting || windowCloseRequested || !link) return;
-  if (!win || win.isDestroyed()) {
-    win = createWindow(link);
-    // A full-screen window shows itself once its page has loaded.
-    if (link.openFullScreen) return;
-  }
+  if (!win || win.isDestroyed()) win = createWindow(link);
+  // The window shows itself once its page has loaded.
+  if (!placementLoaded) return;
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();

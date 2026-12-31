@@ -19,7 +19,6 @@ export type Settings = {
   terminalColors: string;
   customTerminalColors?: TerminalColors;
   icon: AppIcon;
-  openFullScreen: boolean;
   city: City | null;
   microphone: Microphone | null;
   recordingsFolder: string | null;
@@ -28,7 +27,7 @@ export type Settings = {
   seenVersion: string | null;
 };
 
-const DEFAULTS: Settings = { mode: 'system', theme: 'graphite', accent: 'electric', terminalFont: 'ptmono', terminalFontSize: 13, terminalFontWeight: 400, terminalColors: 'joy', icon: 'sharingan', openFullScreen: true, city: null, microphone: null, recordingsFolder: null, hideWhatsNew: false, seenVersion: null };
+const DEFAULTS: Settings = { mode: 'system', theme: 'graphite', accent: 'electric', terminalFont: 'ptmono', terminalFontSize: 13, terminalFontWeight: 400, terminalColors: 'joy', icon: 'sharingan', city: null, microphone: null, recordingsFolder: null, hideWhatsNew: false, seenVersion: null };
 
 export class SettingsStore {
   #db: DatabaseSync;

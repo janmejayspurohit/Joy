@@ -102,7 +102,6 @@ scenario(async () => {
 
   const services = new Services(process.env.APP_DIR);
   const link = await services.start();
-  result.openFullScreen = link.openFullScreen;
   result.hello = await hello(link);
   await terminals({ op: 'open', id: 'kept', cmd: 'sleep 60' });
 
@@ -523,13 +522,14 @@ const { appendFileSync } = require('node:fs');
 const electron = require('electron');
 class BrowserWindow extends electron.BrowserWindow {
   constructor(options) {
-    // macOS beeps when a hidden app asks for full screen.
-    super({ ...options, show: false, fullscreen: false });
+    super(options);
     // A window that was never shown counts as visible to its page.
     this.webContents.on('dom-ready', () => { void this.webContents.executeJavaScript("Object.defineProperty(document, 'hidden', { value: true }); 0"); });
   }
   show() {}
   focus() {}
+  // macOS beeps when a hidden app asks for full screen.
+  setFullScreen() {}
 }
 class Tray {
   setTitle(title) { appendFileSync(process.env.MENU_BAR, title + '\\n'); }
@@ -589,7 +589,7 @@ test('Core and the terminals survive the restarts they should, and a quit ends e
   await buildServices();
   const { result } = await runInElectron(t, RESTARTS, { WEB: web });
   assert.deepEqual(result, {
-    page: 'the page', outside: [404, 404], openFullScreen: true, hello: 'hello', afterCoreRestart: 'hello',
+    page: 'the page', outside: [404, 404], hello: 'hello', afterCoreRestart: 'hello',
     keptAfterCoreRestart: ['kept'], keptAfterWindowRestart: ['kept'], adopted: ['kept'], daemonAfterQuit: 'stopped',
   });
 });
