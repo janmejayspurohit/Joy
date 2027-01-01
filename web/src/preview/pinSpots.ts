@@ -46,6 +46,15 @@ export const FRAME_SCRIPT = `{
   const tell = (message) => parent.postMessage({ joyPreview: message }, '*');
   let pins = [], down = { clientX: 0, clientY: 0 };
   const report = () => tell({ places: pins.map(([id, spot]) => [id, findSpot(root, spot)]) });
+  let over;
+  // Puts the pin under the pointer wherever a click would drop one, which is everywhere the page does not react by itself.
+  const takesPin = (target) => {
+    over?.removeAttribute('data-joy-pin');
+    const reacts = target.closest('a, button, input, select, textarea, label, summary, video, audio, [onclick], [role="button"], [contenteditable]') || getComputedStyle(target).cursor === 'pointer';
+    over = reacts ? undefined : target;
+    over?.setAttribute('data-joy-pin', '');
+    return !reacts;
+  };
   const comment = ({ target, clientX: left, clientY: top }) => tell({ mark: markSpot(root, target, { left, top }) });
   addEventListener('message', ({ source, data }) => {
     if (source !== parent || !Array.isArray(data?.joyPins)) return;
@@ -69,9 +78,9 @@ export const FRAME_SCRIPT = `{
   addEventListener('click', (event) => {
     if (!event.isTrusted || event.defaultPrevented || !document.getSelection().isCollapsed) return;
     if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 4) return;
-    if (event.target.closest('a, button, input, select, textarea, label, summary, video, audio, [onclick], [role="button"], [contenteditable]')) return;
-    if (getComputedStyle(event.target).cursor !== 'pointer') comment(event);
+    if (takesPin(event.target)) comment(event);
   });
+  addEventListener('pointerover', ({ target }) => { takesPin(target); }, true);
   for (const type of ['scroll', 'resize', 'load', 'click', 'keyup', 'transitionend', 'animationend']) addEventListener(type, () => requestAnimationFrame(report), true);
 }`;
 

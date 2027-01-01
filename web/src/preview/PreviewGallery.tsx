@@ -29,10 +29,10 @@ type GalleryProps = {
   mediaUrl: (id: string) => string;
 };
 
-// Pages that style their own scrollbars and pointer still win, because their styles come later.
+// Pages that style their own scrollbars still win, because their styles come later.
 function pageStyle(): string {
   const theme = getComputedStyle(document.documentElement);
-  return `:where(html){min-height:100%;cursor:crosshair}html{scrollbar-width:thin;scrollbar-color:${theme.getPropertyValue('--ink-3')} ${theme.getPropertyValue('--plane')}}`;
+  return `:where(html){min-height:100%}[data-joy-pin]{cursor:${theme.getPropertyValue('--pin-cursor')} !important}html{scrollbar-width:thin;scrollbar-color:${theme.getPropertyValue('--ink-3')} ${theme.getPropertyValue('--plane')}}`;
 }
 
 // Pictures that would make the answer too big stay behind. The words of each comment still say where it is.

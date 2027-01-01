@@ -27,7 +27,7 @@
 .plan > header > small { flex: none; padding: 1px 9px; border: 1px solid var(--grid); border-radius: 999px; }
 .plan > header > .preview-close { margin-inline-start: auto; }
 
-.plan-page { position: relative; scroll-padding-block: 24px; padding: 12px 40px 40px 14px; overflow-y: auto; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; cursor: crosshair; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+.plan-page { position: relative; scroll-padding-block: 24px; padding: 12px 40px 40px 14px; overflow-y: auto; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; cursor: var(--pin-cursor); scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
 .plan-page.md :is(p, h1, h2, h3, h4, h5, h6, pre, table) { flex: 1; min-inline-size: 0; margin: 0; }
 .plan-page.md h1 { font-size: 22px; }
 .plan-page.md h2 { font-size: 16.5px; }
