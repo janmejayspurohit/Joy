@@ -35,28 +35,17 @@ function Teleprompter({ text }: { text: string }): ReactElement {
   );
 }
 
+function subscribeVisibility(changed: () => void): () => void {
+  document.addEventListener('visibilitychange', changed);
+  return () => document.removeEventListener('visibilitychange', changed);
+}
+
 function VoiceOverlay({ listening, text, transcript, waveform }: {
   listening: boolean; text: string; transcript: string; waveform: RefObject<HTMLCanvasElement | null>;
 }): ReactElement {
-  const [foreground, setForeground] = useState(() => !document.hidden && document.hasFocus());
-
-  useEffect(function watchForeground() {
-    if (!listening) return undefined;
-    function update(): void {
-      setForeground(!document.hidden && document.hasFocus());
-    }
-    update();
-    window.addEventListener('focus', update);
-    window.addEventListener('blur', update);
-    document.addEventListener('visibilitychange', update);
-    return () => {
-      window.removeEventListener('focus', update);
-      window.removeEventListener('blur', update);
-      document.removeEventListener('visibilitychange', update);
-    };
-  }, [listening]);
-
-  const active = listening && foreground;
+  // Another window in front, like the numbers of the menu bar, must not take the veil away from the words.
+  const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden);
+  const active = listening && !hidden;
   return (
     <div className="term-dictation-status" data-listening={listening ? '' : undefined} data-animate={active ? '' : undefined}>
       {active && <DictationStars />}

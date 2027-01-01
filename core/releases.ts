@@ -5,6 +5,7 @@ export type Release = { version: string; notes: Note[] };
 export const RELEASES: Release[] = [
   { version: '0.2.27', notes: [
     { title: 'Tiles that turn red', text: 'CPU, RAM or GPU above 85% turns its whole tile red, and the words on top now say how the Mac feels. The CPU is electric blue, and the tiles have a close button.' },
+    { title: 'Your words stay readable', text: 'While you speak, the dark background and the sound bars stay when the menu bar numbers or another app come to the front.' },
     { title: 'What’s new keeps its size', text: 'This card no longer grows with the number of notes. The list scrolls inside it.' },
   ] },
   { version: '0.2.26', notes: [
