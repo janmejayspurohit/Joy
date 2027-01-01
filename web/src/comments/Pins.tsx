@@ -40,16 +40,23 @@ function besidePin({ left, top }: Place, area: HTMLElement, scrolls: boolean): {
 export function Pins({ comments, places, area, scrolls = false, open, waiting = false, onOpen, onChange }: Props): ReactElement {
   const written = comments.find(({ id }) => id === open);
   const place = written && places.get(written.id);
+
+  // The cursor goes on to the answer below, so that Enter sends everything.
+  function close(): void {
+    onOpen(undefined);
+    area?.closest('dialog, aside')?.querySelector<HTMLElement>('footer .composer-field')?.focus({ preventScroll: true });
+  }
+
   return <div className="comment-pins">
     {comments.map(({ id, number, text }) => {
       const at = places.get(id);
-      return at && <button key={id} type="button" className="comment-pin" style={at} title={text} aria-expanded={id === open} onClick={() => onOpen(id === open ? undefined : id)}>
+      return at && <button key={id} type="button" className="comment-pin" style={at} title={text} aria-expanded={id === open} onClick={() => (id === open ? close() : onOpen(id))}>
         <span className="sr-only">Comment </span><b>{number}</b><i />
       </button>;
     })}
     {written && place && area && <div key={written.id} className="comment-pin-card" data-waiting={waiting ? '' : undefined} style={{ inlineSize: CARD_WIDTH, ...besidePin(place, area, scrolls) }}>
-      <CommentCard comment={written} onChange={onChange} onDone={() => onOpen(undefined)} />
-      <CloseButton onClick={() => onOpen(undefined)} />
+      <CommentCard comment={written} onChange={onChange} onDone={close} />
+      <CloseButton onClick={close} />
     </div>}
   </div>;
 }

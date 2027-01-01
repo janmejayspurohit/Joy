@@ -346,6 +346,7 @@ scenario(async () => {
   await write('.comment-card', 'Make it 30.');
   webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
   await until(async () => !(await texts('.comment-card')).length);
+  result.backToNote = await page("document.activeElement.matches('.plan footer .composer-field')");
   const place = (selector) => page("(() => { const { left, right, top, bottom } = document.querySelector('" + selector + "').getBoundingClientRect(); return { left, right, top, bottom }; })()");
   // A click beside the last line drops a pin there. Without words, it goes away at the next click.
   webContents.debugger.attach();
@@ -461,7 +462,10 @@ scenario(async () => {
   await press('.visual-preview-image', 0.25, 0.5);
   await say('Too dark');
   result.waiting = [await texts('.visual-preview-selection'), await texts('.visual-preview-badges')];
-  await submit();
+  // The cursor is back in the answer, so Enter sends everything.
+  result.backToAnswer = await page("document.activeElement.matches('.visual-preview footer .composer-field')");
+  webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
+  await until(async () => !(await texts('.visual-preview')).length);
   const [words, ...pictures] = (await message(1)).split(' Attached image: ');
   result.first = words;
   result.pictures = pictures.map((path) => readFileSync(path).subarray(0, 3).toString('hex'));
@@ -654,7 +658,7 @@ test('a plan opens beside its chat, takes comments, shows the next version in pl
   assert.deepEqual(result, {
     beside: ['Plan from this chat · ~'], onTop: true, keepsFocus: true,
     lines: ['Second listener', 'Record 20 sentences', 'Try three listeners', 'Then pick the best one.'],
-    dropsAtClick: true, linesStay: true, oneOpen: [2, 1], waitsAfterWords: true,
+    dropsAtClick: true, linesStay: true, oneOpen: [2, 1], backToNote: true, waitsAfterWords: true,
     marked: ['20 sentences'], waiting: ['3 comments to submit'],
     first: 'My comments on your plan (Joy preview ID): On “20 sentences”: Make it 30. On “Then pick the best one.”: By when? Keep it short.',
     changed: ['Record 30 sentences'], stays: true,
@@ -672,7 +676,7 @@ test('comments pinned on a preview reach the chat with their place and a picture
   writeFileSync(join(folder, 'picture.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="teal"/></svg>');
   const { result, errors } = await runInElectron(t, PINS, env);
   assert.deepEqual(result, {
-    title: ['Preview from this chat · ~'], closesEmpty: true, buttonStillWorks: true, pinIsWhereTheClickWas: true, pinsScroll: true, hiddenOutOfView: true,
+    title: ['Preview from this chat · ~'], closesEmpty: true, backToAnswer: true, buttonStillWorks: true, pinIsWhereTheClickWas: true, pinsScroll: true, hiddenOutOfView: true,
     waiting: [['3 comments to send'], ['2 comments', '1 comment']],
     first: 'My answer to your Joy preview ID: On page.html, 1 at “Qwen is the listener”: Is there a smaller one? 2 at “Pressed”: Make this bigger. '
       + 'On picture.svg, 1 at 25% across and 50% down: Too dark.',
