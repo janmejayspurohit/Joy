@@ -3,16 +3,18 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
-  { version: '0.2.27', notes: [
-    { title: 'Tiles that turn red', text: 'CPU, RAM or GPU above 85% turns its whole tile red, and its name in the menu bar. The tiles are flatter, say how the Mac feels, and have a close button.' },
+  { version: '0.2.28', notes: [
     { title: 'A clipboard beside the tiles', text: 'Switch it on in Settings, Appearance, This Mac. Click the numbers in the menu bar and swipe, or click a dot, for the last 50 things you copied, or 20, 100 or 250: search them, copy one again, or clear them all. Joy skips what password managers mark as secret, and forgets the list when it quits.' },
     { title: 'A heartbeat for every mood', text: 'In the tiles, a soft light runs along the green line, and the red one strikes like lightning.' },
     { title: 'You see where a pin goes', text: 'In previews and plans the cursor is the pin itself wherever a click drops one. Its dot marks the spot.' },
+    { title: 'The eye closes before a restart', text: 'After an update it turns faster and faster in its place and closes its lids. Nothing grows over the window anymore.' },
+  ] },
+  { version: '0.2.27', notes: [
+    { title: 'Tiles that turn red', text: 'CPU, RAM or GPU above 85% turns its whole tile red, and its name in the menu bar. The tiles are flatter, say how the Mac feels, and have a close button.' },
     { title: 'Joy opens with the Mac', text: 'Switch it on in Settings, Appearance, App, and Joy opens by itself after you log in.' },
     { title: 'Colors instead of bars', text: 'In the menu bar, the words CPU, RAM and GPU go from green over yellow and orange to red. Solid arrows show the network.' },
     { title: 'Your words stay readable', text: 'While you speak, the dark background and the sound bars stay when the menu bar numbers or another app come to the front.' },
     { title: 'Comment boxes hold still', text: 'The line “Starting the microphone…” is gone, so the box no longer jumps when you start to speak. Long text wraps beside the buttons and no longer runs behind them.' },
-    { title: 'The eye closes before a restart', text: 'After an update it turns faster and faster in its place and closes its lids. Nothing grows over the window anymore.' },
     { title: 'What’s new keeps its size', text: 'This card no longer grows with the number of notes. The list scrolls inside it.' },
   ] },
   { version: '0.2.26', notes: [
