@@ -536,7 +536,7 @@ show();
 process.stdout.write('\\x1b[?2004h');
 let revised = name !== 'plan';
 createInterface({ input: process.stdin }).on('line', (line) => {
-  appendFileSync(join(process.env.JOY_HOME, name + '.heard'), line.replace(/\\x1b\\[20[01]~/g, '') + '\\n');
+  appendFileSync(join(process.env.JOY_HOME, name + '.heard'), line.replace(/\\x1b\\[(20[01]~|115;5u)/g, '') + '\\n');
   if (revised) return;
   revised = true;
   writeFileSync(plan, readFileSync(plan, 'utf8').replace('20', '30'));

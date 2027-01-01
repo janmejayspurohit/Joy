@@ -8,9 +8,13 @@ type Waiting = { terminal: string; messages: { text: string; typed: () => void }
 // Claude takes a message in every state but "waiting", when it asks something. A state Joy does not know holds the message too.
 const LISTENING = new Set<unknown>(['idle', 'busy', 'shell']);
 
-// Pasted as one line, so nothing in the message acts as a key before Return.
+// Ctrl+S as a full key code. The plain character is overlooked when it arrives in one bunch with a letter.
+const CTRL_S = '\x1b[115;5u';
+
+// Ctrl+S puts aside what the user is typing, and Claude brings it back after the message.
+// The message is pasted as one line, so nothing in it acts as a key before Return.
 export function messageKeys(text: string): string[] {
-  return [`\x1b[200~${text.replace(/[\s\p{Cc}]+/gu, ' ').trim()}\x1b[201~`, '\r'];
+  return [CTRL_S, `\x1b[200~${text.replace(/[\s\p{Cc}]+/gu, ' ').trim()}\x1b[201~`, '\r'];
 }
 
 // Sends a message to a Claude chat by typing it into its terminal.

@@ -42,7 +42,7 @@ test('an answer is typed into an idle Claude chat, then entered', async t => {
 
   claude.send({ pid: 42, terminal: 'left' }, 'I picked 2.\nMake it\x1b[201~ bigger.');
   await until(() => typed.length);
-  assert.deepEqual(typed, [['left', '\x1b[200~I picked 2. Make it [201~ bigger.\x1b[201~', '\r']]);
+  assert.deepEqual(typed, [['left', '\x1b[115;5u', '\x1b[200~I picked 2. Make it [201~ bigger.\x1b[201~', '\r']]);
 });
 
 test('answers wait while Claude asks something, or in a state Joy does not know, then all arrive in order', async t => {
@@ -58,7 +58,7 @@ test('answers wait while Claude asks something, or in a state Joy does not know,
 
   await state('busy');
   await until(() => typed.length);
-  assert.deepEqual(typed, [['left', '\x1b[200~First answer. Another preview. Second answer.\x1b[201~', '\r']]);
+  assert.deepEqual(typed, [['left', '\x1b[115;5u', '\x1b[200~First answer. Another preview. Second answer.\x1b[201~', '\r']]);
 });
 
 test('an answer arrives at once while Claude works, and while its background command runs', async t => {
@@ -66,7 +66,7 @@ test('an answer arrives at once while Claude works, and while its background com
   for (const working of ['busy', 'shell']) {
     await state(working);
     await claude.send({ pid: 42, terminal: 'left' }, 'I picked 1.');
-    assert.deepEqual(typed.splice(0), [['left', '\x1b[200~I picked 1.\x1b[201~', '\r']]);
+    assert.deepEqual(typed.splice(0), [['left', '\x1b[115;5u', '\x1b[200~I picked 1.\x1b[201~', '\r']]);
   }
 });
 
@@ -100,7 +100,7 @@ test('the chat that ran joy-preview is found, with its terminal, and gets each a
   await until(() => typed.length === 1);
   answer({ status: 'feedback', feedback: 'No, bigger.' }, { ...gallery, answers: [{ time: 0, result: picked }] });
   await until(() => typed.length === 2);
-  assert.deepEqual(typed.map(([, text]) => text), [
+  assert.deepEqual(typed.map(([, , text]) => text), [
     '\x1b[200~My answer to your Joy preview 00000000: I picked 1. choice.svg. Keep this one.\x1b[201~',
     '\x1b[200~My new answer to your Joy preview 00000000, instead of my last one: No, bigger.\x1b[201~',
   ]);
@@ -118,7 +118,7 @@ test('comments sent on a plan while Claude works all arrive, and approving says 
   answer({ status: 'selected', files: [{ position: 1, name: 'plan.md' }], feedback: 'On “Step 2”: Skip it.' }, { ...plan, answers: [{ time: 0, result: comments }] });
   await state('idle');
   await until(() => typed.length);
-  assert.deepEqual(typed.map(([, text]) => text), ['\x1b[200~My comments on your plan (Joy preview 00000000): On “Step 1”: Shorter. '
+  assert.deepEqual(typed.map(([, , text]) => text), ['\x1b[200~My comments on your plan (Joy preview 00000000): On “Step 1”: Shorter. '
     + 'I approve your plan (Joy preview 00000000). Go ahead. On “Step 2”: Skip it.\x1b[201~']);
 });
 

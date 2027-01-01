@@ -1,4 +1,5 @@
 import { connect, type Socket } from 'node:net';
+import { whenFree } from './keyHold.ts';
 import { PTYD_SOCK } from './paths.ts';
 
 export type PtyMessage = Record<string, unknown> & { ev: string };
@@ -64,6 +65,11 @@ export class PtyClient implements PtyConnection {
   }
 
   send(m: Record<string, unknown>): void {
+    if (m.op === 'write' && typeof m.id === 'string') whenFree(m.id, () => this.#send(m));
+    else this.#send(m);
+  }
+
+  #send(m: Record<string, unknown>): void {
     const socket = this.#sock;
     if (!socket || !this.#connected || socket.destroyed) {
       if (m.op !== 'list' && m.op !== 'detach' && m.op !== 'ack') this.#onMessage({ ev: 'error', message: 'The terminal daemon is reconnecting.' });

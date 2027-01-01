@@ -3,6 +3,9 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.25', notes: [
+    { title: 'Your half-typed message stays yours', text: 'When a preview answer is sent while you type in the chat, your words are put aside and come back right after it. Half a command, like /mod, comes back with Ctrl+S.' },
+  ] },
   { version: '0.2.24', notes: [
     { title: 'Enter sends your comments', text: 'After a comment on a preview or a plan, the cursor goes back to the answer below, so the next Enter sends everything.' },
     { title: 'Calmer lines around the eye', text: 'The lines that circle the eye and the blue ball are fewer and thicker, and no longer break into dots when they are small.' },
