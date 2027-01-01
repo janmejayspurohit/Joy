@@ -108,14 +108,15 @@ export async function showSteps(title, names, work, { ifFailed = () => '' } = {}
   }
 
   function leave() {
-    process.stdout.write('\x1b[?25h');
+    process.stdout.write('\x1b[?7h\x1b[?25h');
     process.exit(130);
   }
 
   if (live) {
+    // The pane can be narrower than it says for a moment. Lines that are cut instead of wrapped keep the list in its place.
     // npm repeats the command in four lines first.
     const underNpm = process.env.npm_lifecycle_event && process.env.npm_config_loglevel !== 'silent';
-    process.stdout.write(`${underNpm ? '\x1b[4A\x1b[J' : ''}\x1b[?25l`);
+    process.stdout.write(`${underNpm ? '\x1b[4A\x1b[J' : ''}\x1b[?25l\x1b[?7l`);
     process.once('SIGINT', leave);
   }
   const timer = live ? setInterval(draw, 80) : undefined;
@@ -138,6 +139,9 @@ export async function showSteps(title, names, work, { ifFailed = () => '' } = {}
     clearInterval(timer);
     process.off('SIGINT', leave);
   }
-  if (live) draw();
-  console.log([...warnings, ending, live ? thin('─'.repeat(room(WIDTH))) : ''].join('\n') + (live ? '\x1b[?25h' : ''));
+  if (live) {
+    draw();
+    process.stdout.write('\x1b[?7h');
+  }
+  console.log([...warnings, ending, live ? `\x1b[?7l${thin('─'.repeat(room(WIDTH)))}\x1b[?7h` : ''].join('\n') + (live ? '\x1b[?25h' : ''));
 }
