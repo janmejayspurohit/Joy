@@ -174,6 +174,9 @@ scenario(async () => {
   let cursor;
   webContents.on('cursor-changed', (_event, type, _image, _scale, _size, spot) => { cursor = type === 'custom' ? 'pin ' + spot.x + ',' + spot.y : type; });
   const over = async (selector, x, y) => { const { left, top, width, height } = await box(selector); await mouse({ type: 'mouseMoved', x: Math.round(left + (x < 1 ? x * width : x)), y: Math.round(top + (y < 1 ? y * height : y)) }); await wait(150); return cursor; };
+  // Option drops a pin on a button too. The key goes to the answer, and the mouse need not move.
+  const option = async (type, modifiers) => { await webContents.debugger.sendCommand('Input.dispatchKeyEvent', { type, modifiers, key: 'Alt', code: 'AltLeft', windowsVirtualKeyCode: 18 }); await wait(150); return cursor; };
+  result.option = [await over('.visual-preview-frame', 60, 220), await option('rawKeyDown', ALT), await option('keyUp', 0)];
   result.cursors = [await over('.visual-preview-frame', 60, 110), await over('.visual-preview-frame', 60, 220), await over('.visual-preview-frame', 300, 300), await over('.preview-panel > header', 300, 10)];
   await press('.visual-preview-frame', 60, 110);
   await say('Is there a smaller one?');
@@ -254,7 +257,7 @@ test('comments pinned on a preview reach the chat with their place and a picture
   writeFileSync(join(folder, 'picture.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="teal"/></svg>');
   const { result, errors } = await runInElectron(t, PINS, env);
   assert.deepEqual(result, {
-    title: ['Preview from this chat · ~'], cursors: ['pin 4,28', 'hand', 'pin 4,28', 'pointer', 'pin 4,28'], closesEmpty: true, backToAnswer: true, buttonStillWorks: true, pinIsWhereTheClickWas: true, pinsScroll: true, hiddenOutOfView: true,
+    title: ['Preview from this chat · ~'], option: ['hand', 'pin 4,28', 'hand'], cursors: ['pin 4,28', 'hand', 'pin 4,28', 'pointer', 'pin 4,28'], closesEmpty: true, backToAnswer: true, buttonStillWorks: true, pinIsWhereTheClickWas: true, pinsScroll: true, hiddenOutOfView: true,
     waiting: [['3 comments to send'], ['2 comments', '1 comment']],
     first: 'My answer to your Joy preview ID: On page.html, 1 at “Qwen is the listener”: Is there a smaller one? 2 at “Pressed”: Make this bigger. '
       + 'On picture.svg, 1 at 25% across and 50% down: Too dark.',

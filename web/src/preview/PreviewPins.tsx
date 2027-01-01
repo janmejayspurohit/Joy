@@ -86,6 +86,12 @@ export function PreviewPins({ stage, file, pins, setPins }: Props): ReactElement
       addPin(readMark(page, page.contains(target) ? target : page, { left, top }), page.dataset.pins);
     }
 
+    // The keys go to the answer below, not to the page.
+    function tellOption({ altKey }: KeyboardEvent): void {
+      const page = findPage();
+      if (page instanceof HTMLIFrameElement) page.contentWindow?.postMessage({ joyOption: altKey }, '*');
+    }
+
     function receive(event: MessageEvent<unknown>): void {
       const page = findPage();
       if (!(page instanceof HTMLIFrameElement)) return;
@@ -105,6 +111,8 @@ export function PreviewPins({ stage, file, pins, setPins }: Props): ReactElement
     area.addEventListener('scroll', measure, true);
     area.addEventListener('load', measure, true);
     window.addEventListener('message', receive);
+    window.addEventListener('keydown', tellOption);
+    window.addEventListener('keyup', tellOption);
     return () => {
       size.disconnect();
       content.disconnect();
@@ -112,6 +120,8 @@ export function PreviewPins({ stage, file, pins, setPins }: Props): ReactElement
       area.removeEventListener('scroll', measure, true);
       area.removeEventListener('load', measure, true);
       window.removeEventListener('message', receive);
+      window.removeEventListener('keydown', tellOption);
+      window.removeEventListener('keyup', tellOption);
     };
   }, [file, setPins, shown, stage]);
 

@@ -46,18 +46,26 @@ export const FRAME_SCRIPT = `{
   const tell = (message) => parent.postMessage({ joyPreview: message }, '*');
   let pins = [], down = { clientX: 0, clientY: 0 };
   const report = () => tell({ places: pins.map(([id, spot]) => [id, findSpot(root, spot)]) });
-  let over;
-  // Puts the pin under the pointer wherever a click would drop one, which is everywhere the page does not react by itself.
+  let under, over, option = false;
+  // Puts the pin under the pointer wherever a click would drop one: everywhere with Option, else where the page does not react by itself.
   const takesPin = (target) => {
+    under = target;
     over?.removeAttribute('data-joy-pin');
-    const reacts = target.closest('a, button, input, select, textarea, label, summary, video, audio, [onclick], [role="button"], [contenteditable]') || getComputedStyle(target).cursor === 'pointer';
+    const reacts = !option && (target.closest('a, button, input, select, textarea, label, summary, video, audio, [onclick], [role="button"], [contenteditable]') || getComputedStyle(target).cursor === 'pointer');
     over = reacts ? undefined : target;
     over?.setAttribute('data-joy-pin', '');
     return !reacts;
   };
+  const holdOption = (held) => {
+    if (held === option) return;
+    option = held;
+    if (under) takesPin(under);
+  };
   const comment = ({ target, clientX: left, clientY: top }) => tell({ mark: markSpot(root, target, { left, top }) });
   addEventListener('message', ({ source, data }) => {
-    if (source !== parent || !Array.isArray(data?.joyPins)) return;
+    if (source !== parent) return;
+    if (typeof data?.joyOption === 'boolean') holdOption(data.joyOption);
+    if (!Array.isArray(data?.joyPins)) return;
     pins = data.joyPins;
     report();
   });
@@ -80,7 +88,8 @@ export const FRAME_SCRIPT = `{
     if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 4) return;
     if (takesPin(event.target)) comment(event);
   });
-  addEventListener('pointerover', ({ target }) => { takesPin(target); }, true);
+  addEventListener('pointerover', ({ target, altKey }) => { option = altKey; takesPin(target); }, true);
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'keyup']) addEventListener(type, ({ altKey }) => holdOption(altKey), true);
   for (const type of ['scroll', 'resize', 'load', 'click', 'keyup', 'transitionend', 'animationend']) addEventListener(type, () => requestAnimationFrame(report), true);
 }`;
 
