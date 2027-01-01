@@ -2,10 +2,9 @@ import AppKit
 import ImageIO
 
 // Remembers the last things that were copied, in memory only, and ends together with Joy.
-// "list" on standard input prints them as one JSON line, "copy 7" puts one back, and "clear" forgets them all.
+// "list" on standard input prints them as one JSON line, "copy 7" puts one back, "keep 20" sets how many, and "clear" forgets them all.
 // A name as the argument watches the clipboard of that name instead of the Mac's, for the tests.
 
-private let mostClips = 50
 private let mostBytes = 200_000_000
 private let shownCharacters = 10_000
 private let thumbnailPixels = 102
@@ -62,6 +61,11 @@ struct JoyClipboard {
     var seen = pasteboard.changeCount
     var clips: [Clip] = []
     var copies = 0
+    var most = 50
+
+    func forgetOldest() {
+      while clips.count > most || clips.reduce(0, { $0 + $1.bytes }) > mostBytes { clips.removeLast() }
+    }
 
     func look() {
       // An app empties the clipboard before it fills it, so an empty one is looked at again.
@@ -76,7 +80,7 @@ struct JoyClipboard {
       clips.removeAll { $0.contents.map(main) == contents.map(main) }
       copies += 1
       clips.insert(Clip(id: copies, at: now(), text: String(text.prefix(shownCharacters)), picture: picture, contents: contents), at: 0)
-      while clips.count > mostClips || clips.reduce(0, { $0 + $1.bytes }) > mostBytes { clips.removeLast() }
+      forgetOldest()
     }
 
     func copy(_ id: Int) {
@@ -101,6 +105,9 @@ struct JoyClipboard {
         clips = []
       } else if command.hasPrefix("copy "), let id = Int(command.dropFirst(5)) {
         copy(id)
+      } else if command.hasPrefix("keep "), let count = Int(command.dropFirst(5)) {
+        most = max(0, count)
+        forgetOldest()
       }
     }
 

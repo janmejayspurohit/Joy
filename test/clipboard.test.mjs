@@ -48,7 +48,7 @@ test('the helper remembers what was copied, and puts it back with its formatting
   assert.deepEqual(await once(helper, 'close'), [0, null]);
 });
 
-test('the helper keeps pictures with a small one to show, files as files, and only the last 50', async (t) => {
+test('the helper keeps pictures with a small one to show, files as files, and only as many as it should', async (t) => {
   const { name, helper, list, board, copy } = await own(t);
   await board(`board.clearContents; board.setDataForType($.NSData.alloc.initWithBase64EncodedStringOptions('${PNG}', 0), 'public.png');`);
   const [{ text, picture }] = await list();
@@ -68,6 +68,9 @@ test('the helper keeps pictures with a small one to show, files as files, and on
   for await (const _ of many.stdout) { await list(); many.stdin.write('next'); }
   const clips = await list();
   assert.deepEqual([clips.length, clips[0].text, clips[49].text], [50, 'number 52', 'number 3']);
+  helper.stdin.write('keep 20\n');
+  const fewer = await list();
+  assert.deepEqual([fewer.length, fewer[0].text, fewer[19].text], [20, 'number 52', 'number 33']);
 });
 
 test('a clip shows the line with the searched words, and how old it is', () => {

@@ -102,7 +102,7 @@ export function App(): ReactElement {
   const numbers = s?.menuBarStats;
   const graphs = s?.terminalGraphs;
   const alert = s?.pressureAlert;
-  const clipboard = s?.clipboardHistory;
+  const clipboard = s && (s.clipboardHistory ? s.clipboardSize : 0);
   useEffect(function chooseStats() { if (numbers !== undefined && graphs !== undefined && alert !== undefined && clipboard !== undefined) window.joyStats?.choose({ numbers, graphs, alert, clipboard }); }, [numbers, graphs, alert, clipboard]);
   useEffect(function paintStats() {
     if (!numbers) { forgetMenuBar(); return undefined; }

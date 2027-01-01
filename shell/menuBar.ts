@@ -15,8 +15,9 @@ const MAX_PICTURE_BYTES = 256 * 1024;
 // The click that closes the tiles by leaving them must not open them again.
 const SAME_CLICK_MS = 300;
 
-export type StatsChoice = { numbers: boolean; graphs: boolean; alert: boolean; clipboard: boolean };
-const NOTHING: StatsChoice = { numbers: false, graphs: false, alert: false, clipboard: false };
+/** `clipboard` is how many copies to keep, and 0 is none. */
+export type StatsChoice = { numbers: boolean; graphs: boolean; alert: boolean; clipboard: number };
+const NOTHING: StatsChoice = { numbers: false, graphs: false, alert: false, clipboard: 0 };
 export type SmallPage = 'stats' | 'stats-and-clipboard' | 'pressure';
 type Options = {
   /** Where `joy-stats` and `joy-clipboard` are. */
@@ -59,7 +60,7 @@ export class MenuBar {
     if (!choice.alert) this.#card?.close();
     this.#stats.run(choice.numbers || choice.graphs || choice.alert);
     // Nothing leads to the clipboard without the numbers.
-    this.#clipboard.run(choice.numbers && choice.clipboard);
+    this.#clipboard.run(choice.numbers && choice.clipboard > 0, `keep ${choice.clipboard}`);
   }
 
   stop(): void {

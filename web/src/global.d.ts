@@ -33,7 +33,7 @@ declare global {
       openFile?: (path: string, line?: number, column?: number) => void;
     };
     joyStats?: {
-      choose: (choice: { numbers: boolean; graphs: boolean; alert: boolean; clipboard: boolean }) => void;
+      choose: (choice: { numbers: boolean; graphs: boolean; alert: boolean; clipboard: number }) => void;
       onNumbers: (fn: (numbers: Numbers) => void) => () => void;
       show: (picture: Uint8Array) => void;
       ready: (height?: number) => void;

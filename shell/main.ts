@@ -488,7 +488,7 @@ ipcMain.handle('window-picture', function windowPicture(event, area: unknown): P
 ipcMain.on('stats-choice', function onStatsChoice(event, choice: unknown): void {
   if (quitting || !fromWindow(event) || typeof choice !== 'object' || choice === null) return;
   const { numbers, graphs, alert, clipboard } = choice as Partial<StatsChoice>;
-  menuBar.choose({ numbers: numbers === true, graphs: graphs === true, alert: alert === true, clipboard: clipboard === true });
+  menuBar.choose({ numbers: numbers === true, graphs: graphs === true, alert: alert === true, clipboard: Number.isSafeInteger(clipboard) ? clipboard! : 0 });
 });
 ipcMain.on('stats-picture', function onStatsPicture(event, picture: unknown): void {
   if (fromWindow(event) && picture instanceof Uint8Array) menuBar.show(picture);

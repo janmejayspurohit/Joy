@@ -16,7 +16,7 @@ export function Row({ title, note, children }: { title: string; note?: ReactNode
 type Option<T> = { value: T; label: string; look?: ReactNode };
 
 /** One of a few. `kind` says how the options look. */
-export function Choice<T extends string | boolean>({ name, kind, options, chosen, choose }: {
+export function Choice<T extends string | number | boolean>({ name, kind, options, chosen, choose }: {
   name: string; kind: 'segments' | 'themes' | 'accents' | 'icons'; options: Option<T>[]; chosen: T; choose: (value: T) => void;
 }): ReactElement {
   const group = useId();
