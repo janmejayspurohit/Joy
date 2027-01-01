@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import { core } from '../client.ts';
+import { watchSight } from '../sight.ts';
 import { StrikeClock } from './strikes.ts';
 import './art.css';
 
@@ -193,14 +194,19 @@ export function OrbArt(): ReactElement {
     if (!art.current || !context) return undefined;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     const draw = createOrb(art.current, context);
+    const sight = watchSight(art.current);
     let next = 0;
     draw();
-    return core.onPty((message) => {
+    const stop = core.onPty((message) => {
       const now = performance.now();
-      if (message.ev !== 'data' || message.replay || now < next || still.matches || document.hidden) return;
+      if (message.ev !== 'data' || message.replay || now < next || still.matches || document.hidden || !sight.seen()) return;
       next = now + FRAME_MS;
       draw();
     });
+    return function leave() {
+      sight.stop();
+      stop();
+    };
   }, []);
 
   return <div className="orb-art" ref={art}><canvas ref={canvas} width={CANVAS} height={CANVAS} /></div>;

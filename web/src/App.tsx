@@ -282,7 +282,7 @@ export function App(): ReactElement {
     <div className="app" data-native-window={nativeWindow ? '' : undefined} onDragOver={preventFileNavigation} onDrop={preventFileNavigation}>
       {nativeWindow && <div className="window-grip" aria-hidden="true" />}
       {snap.lastError && <ErrorBanner key={snap.lastError} message={snap.lastError} />}
-      <main className="main">
+      <main className="main" data-hide-sidebar={s?.hideSidebar ? '' : undefined}>
         <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} />
         <Sidebar connected={snap.connected} conditions={conditions} showSky={Boolean(s?.sky)} light={!theme.dark}
           freshPreviews={snap.previews.filter(({ seen }) => !seen).length} answerOnItsWay={snap.previews.some(({ onItsWay }) => onItsWay)} openPreviews={() => setPreviewListOpen(true)}

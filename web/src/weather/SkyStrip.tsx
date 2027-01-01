@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import { core } from '../client.ts';
+import { watchSight } from '../sight.ts';
 import { paintSky, type Sky } from './skyPainting.ts';
 import { WeatherBar } from './WeatherBar.tsx';
 
@@ -27,9 +28,10 @@ export function SkyStrip({ sky, summary }: { sky: Sky; summary: string }): React
       draw(moved.current / 1000);
     });
     size.observe(element);
+    const sight = watchSight(element);
     const stop = core.onPty(function move(message) {
       const now = performance.now();
-      if (message.ev !== 'data' || message.replay || now < last + FRAME_MS || still.matches || !document.hasFocus()) return;
+      if (message.ev !== 'data' || message.replay || now < last + FRAME_MS || still.matches || !document.hasFocus() || !sight.seen()) return;
       const step = Math.min(now - last, LONGEST_STEP_MS);
       moved.current += step;
       last = now;
@@ -38,6 +40,7 @@ export function SkyStrip({ sky, summary }: { sky: Sky; summary: string }): React
     });
     return function hide() {
       size.disconnect();
+      sight.stop();
       stop();
     };
   }, [sky]);

@@ -10,6 +10,7 @@ export const RELEASES: Release[] = [
     { title: 'One permission instead of five', text: 'Joy needs only the microphone. You can switch off Accessibility, Automation, Input Monitoring and Location for Joy in System Settings.' },
     { title: 'Talk from any app with ⌃⌥Space', text: 'Press it to start and again to stop. In Joy, Space twice works as before.' },
     { title: 'Your city for the sky', text: 'Joy takes it from your time zone. Choose another one in Settings, Appearance, Sidebar.' },
+    { title: 'A sidebar that hides itself', text: 'Switch it on in Settings, Appearance, Sidebar. Move the cursor to the right edge and it glides back in. An orange dot there says that a preview waits.' },
   ] },
   { version: '0.2.25', notes: [
     { title: 'Your half-typed message stays yours', text: 'When a preview answer is sent while you type in the chat, your words are put aside and come back right after it. Half a command, like /mod, comes back with Ctrl+S.' },

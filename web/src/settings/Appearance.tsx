@@ -22,6 +22,9 @@ export function Appearance({ settings, dark, set }: { settings: Settings; dark: 
       <label className="switch"><Row title="Sky in the sidebar" note={settings.sky ? 'On: the sky outside fills the strip, and moves with the weather logo' : 'Off: a plain strip, and the weather logo stands still'}>
         <input type="checkbox" role="switch" checked={settings.sky} onChange={(event) => set({ sky: event.target.checked })} />
       </Row></label>
+      <label className="switch"><Row title="Hide the sidebar by itself" note={settings.hideSidebar ? 'On: move the cursor to the right edge to see it' : 'Off: always there'}>
+        <input type="checkbox" role="switch" checked={settings.hideSidebar} onChange={(event) => set({ hideSidebar: event.target.checked })} />
+      </Row></label>
       <CityPicker city={settings.city} choose={(city) => set({ city })} />
     </Card>
     <Card title="App">

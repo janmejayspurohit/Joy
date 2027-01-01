@@ -98,6 +98,17 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .sidebar { grid-area: 1 / 2; --icon-button-width: 34px; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 10px 4px; border-left: 1px solid transparent; background: color-mix(in srgb, var(--surface) 55%, var(--plane)); }
 .app-controls { --icon-button-width: 31px; -webkit-app-region: no-drag; position: relative; z-index: 6; display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px; margin-top: auto; }
 .app-controls .icon { flex: none; height: 29px; min-height: 0; }
+/* A sidebar that hides leaves a narrow strip at the edge, which brings it back. It lies over the terminal, so the text never moves. */
+.main[data-hide-sidebar] { --edge: 6px; grid-template-columns: minmax(0, 1fr) var(--edge); background: var(--terminal); }
+[data-hide-sidebar] > .sidebar { position: relative; z-index: 5; justify-self: end; width: 41px; translate: 100%; transition: translate 0.2s var(--ease) 0.4s, box-shadow 0.2s 0.4s; }
+[data-hide-sidebar] > .sidebar::before { content: ""; position: absolute; inset: 0 100% 0 calc(-1 * var(--edge)); }
+[data-hide-sidebar] > .sidebar:is(:hover, :active, :has(:focus-visible)) { translate: none; box-shadow: -14px 0 26px rgb(0 0 0 / 0.5); transition-delay: 0.12s; }
+/* Selecting text up to the edge does not call it. */
+[data-hide-sidebar] > .terms:active ~ .sidebar { pointer-events: none; }
+.sidebar-news { display: none; }
+[data-hide-sidebar] .sidebar-news { display: block; position: absolute; top: 65px; right: 100%; width: 6px; height: 6px; border-radius: 50%; background: var(--send); box-shadow: 0 0 8px var(--send); pointer-events: none; transition: opacity 0.2s 0.4s; }
+[data-hide-sidebar] > .sidebar:is(:hover, :active, :has(:focus-visible)) > .sidebar-news { opacity: 0; transition-delay: 0.12s; }
+@media (prefers-reduced-motion: reduce) { [data-hide-sidebar] > .sidebar { transition-duration: 0s; } }
 /* Only the icon shows, and it takes the accent colour under the pointer. */
 .sidebar .icon { border-color: transparent; background: none; color: var(--ink-2); transition: color 0.18s var(--ease); }
 .sidebar .icon:hover:not(:disabled) { border-color: transparent; color: var(--accent); }

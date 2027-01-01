@@ -41,6 +41,7 @@ export function Sidebar({ connected, conditions, showSky, light, freshPreviews, 
     <aside className="sidebar" data-sky={sky && showSky ? '' : undefined}>
       {sky && (showSky ? <SkyStrip sky={sky} summary={summary} /> : <WeatherBar scene={sky.scene} summary={summary} />)}
       <PreviewControl fresh={freshPreviews} onItsWay={answerOnItsWay} onClick={openPreviews} />
+      {freshPreviews > 0 && <i className="sidebar-news" aria-hidden="true" />}
       <div className="app-controls">
         {!connected && <span className="reconnect" role="status" title="Core is restarting…"><span className="sr-only">Core is restarting…</span></span>}
         <StayAwake />
