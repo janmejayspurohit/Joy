@@ -26,12 +26,17 @@ before(async () => {
   await Promise.all(Object.entries(contents).map(async ([name, app]) => { images[name] = await makeImage(...app); }));
 });
 
+// An empty image that is filled here takes a second. `-srcfolder` takes five, and sometimes leaves the image attached.
 async function makeImage(version, identifier) {
   const home = await mkdtemp('/tmp/joy-updates-image-');
+  const [image, disk] = [join(home, 'made.dmg'), join(home, 'disk')];
+  const hdiutil = (...args) => promisify(execFile)('/usr/bin/hdiutil', args);
   try {
-    await makeApp(join(home, 'image', 'Joy.app'), version, identifier);
-    await promisify(execFile)('/usr/bin/hdiutil', ['create', '-quiet', '-srcfolder', join(home, 'image'), join(home, 'made.dmg')]);
-    return await readFile(join(home, 'made.dmg'));
+    await hdiutil('create', '-quiet', '-size', '2m', '-fs', 'HFS+', '-layout', 'NONE', image);
+    await hdiutil('attach', '-quiet', '-nobrowse', '-noautoopen', '-mountpoint', disk, image);
+    try { await makeApp(join(disk, 'Joy.app'), version, identifier); }
+    finally { await hdiutil('detach', '-quiet', '-force', disk); }
+    return await readFile(image);
   } finally {
     await rm(home, { recursive: true, force: true });
   }

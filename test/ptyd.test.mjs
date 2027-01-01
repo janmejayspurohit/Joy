@@ -1,16 +1,16 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { mkdtempSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { connect, createServer } from 'node:net';
-import { once } from 'node:events';
+import { test } from 'node:test';
 import xterm from '@xterm/xterm';
 import pty from 'node-pty';
+import { PtyClient } from '../core/ptyclient.ts';
 import { shellCwd } from '../ptyd/cwd.ts';
 import { Scrollback } from '../ptyd/scrollback.ts';
-import { PtyClient } from '../core/ptyclient.ts';
+import { client, daemon, nextMessage, output, text, wait } from './daemon.mjs';
 
 test('an acknowledgement sent while the daemon link is down is dropped without an error', function down(t) {
   const errors = [];
@@ -107,24 +107,6 @@ test('scrollback consumes trimmed OSC and DCS payloads with bounded replay prefi
   }
 });
 
-function client(sock) {
-  const s = connect(sock); s.setEncoding('utf8');
-  const msgs = []; let buf = '';
-  s.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { msgs.push(JSON.parse(buf.slice(0, i))); buf = buf.slice(i + 1); } });
-  return { s, msgs, send: (m) => s.write(JSON.stringify(m) + '\n'), ready: new Promise((r) => s.on('connect', r)) };
-}
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
-function daemon(t, extraEnv = {}) {
-  const home = mkdtempSync(join(tmpdir(), 'jp-'));
-  const sock = join(home, 'ptyd.sock');
-  const d = spawn(process.execPath, ['ptyd/daemon.ts'], {
-    env: { ...process.env, JOY_HOME: home, ...extraEnv }, stdio: 'ignore',
-  });
-  t.after(() => d.kill());
-  return sock;
-}
-
 test('a terminal outlives its client and replays output produced while detached', async function survive(t) {
   const sock = daemon(t);
   await wait(800);
@@ -141,12 +123,6 @@ test('a terminal outlives its client and replays output produced while detached'
   assert.equal(list.terms[0].exit, undefined);
   assert.ok(b.msgs.some((m) => m.ev === 'data' && m.replay && m.chunk.includes('joy-42')));
 });
-
-async function nextMessage(terminal, matches) {
-  let found;
-  while (!(found = terminal.msgs.find(matches))) await once(terminal.s, 'data');
-  return found;
-}
 
 test('PTYd delivers the terminal list behind a large scrollback replay', async function replayAndList(t) {
   const home = mkdtempSync(join(tmpdir(), 'joy-replay-'));
@@ -273,166 +249,4 @@ test('terminals do not take over the preview link of the connection Joy was star
   terminal.send({ op: 'write', id: 'link', data: 'echo "link=[$LC_JOY]"\r' });
   await nextMessage(terminal, message => message.ev === 'data' && /link=\[d*\]/.test(message.chunk));
   assert.match(text(terminal, 'link'), /link=\[\]/);
-});
-
-const output = (terminal, id) => terminal.msgs.filter((m) => m.ev === 'data' && m.id === id && !m.replay);
-const text = (terminal, id) => output(terminal, id).map((m) => m.chunk).join('');
-
-async function until(terminal, done) {
-  while (!done()) {
-    assert.equal(terminal.s.destroyed, false, 'the daemon disconnected the viewer');
-    const next = new AbortController();
-    await Promise.race([once(terminal.s, 'data', next), once(terminal.s, 'close', next)]);
-    next.abort();
-  }
-}
-
-function ackEverything(viewer) {
-  let seen = 0;
-  const ack = () => {
-    for (; seen < viewer.msgs.length; seen += 1) {
-      const m = viewer.msgs[seen];
-      if (m.ev === 'data' && !m.replay) viewer.send({ op: 'ack', id: m.id, offset: m.offset });
-    }
-  };
-  viewer.s.on('data', ack);
-  ack();
-}
-
-async function eventually(done, message) {
-  for (let tries = 0; tries < 100 && !done(); tries += 1) await wait(50);
-  assert.ok(done(), message);
-}
-
-test('a flooding pane waits for a slow paced viewer instead of disconnecting it, and its neighbour keeps working', async function twoPanes(t) {
-  const sock = daemon(t);
-  await wait(800);
-  const viewer = client(sock);
-  t.after(() => viewer.s.destroy());
-  await viewer.ready;
-
-  viewer.send({ op: 'open', id: 'echo', cmd: 'stty -echo; while IFS= read -r line; do printf "OUT:%s\\n" "$line"; done' });
-  viewer.send({ op: 'open', id: 'flood', cmd: 'read go; seq 1 200000; echo flood-done; sleep 30' });
-  viewer.send({ op: 'attach', id: 'echo', flow: true, subscription: 1 });
-  viewer.send({ op: 'attach', id: 'flood', flow: true, subscription: 2 });
-  await until(viewer, () => viewer.msgs.some((m) => m.replay && m.subscription === 2));
-  let offset = viewer.msgs.find((m) => m.replay && m.subscription === 2).offset;
-  ackEverything(viewer);
-
-  viewer.s.pause();
-  viewer.send({ op: 'write', id: 'flood', data: '\r' });
-  await wait(1000);
-  viewer.s.resume();
-  viewer.send({ op: 'write', id: 'echo', data: 'still-here\r' });
-  await until(viewer, () => text(viewer, 'echo').includes('OUT:still-here'));
-  await until(viewer, () => text(viewer, 'flood').includes('flood-done'));
-
-  for (const m of output(viewer, 'flood')) {
-    assert.equal(m.offset - m.chunk.length, offset, 'a piece of output went missing');
-    offset = m.offset;
-  }
-  assert.match(text(viewer, 'flood'), /\n199999\r\n200000\r\nflood-done/);
-});
-
-test('many flooding panes behind a viewer that stops reading stay connected and all resume', async function manyPanes(t) {
-  const sock = daemon(t);
-  await wait(800);
-  const viewer = client(sock);
-  t.after(() => viewer.s.destroy());
-  await viewer.ready;
-
-  const ids = Array.from({ length: 8 }, (_, i) => `yes${i}`);
-  ids.forEach((id) => {
-    viewer.send({ op: 'open', id, cmd: 'read go; yes' });
-    viewer.send({ op: 'attach', id, flow: true });
-  });
-  await until(viewer, () => viewer.msgs.filter((m) => m.replay).length === ids.length);
-  viewer.s.pause();
-  ids.forEach((id) => viewer.send({ op: 'write', id, data: '\r' }));
-  await wait(1000);
-  viewer.s.resume();
-  await wait(500);
-  assert.equal(viewer.s.destroyed, false, 'the daemon disconnected the viewer');
-
-  const last = (id) => viewer.msgs.findLast((m) => m.ev === 'data' && m.id === id).offset;
-  const before = ids.map(last);
-  ackEverything(viewer);
-  await eventually(() => ids.every((id, i) => last(id) > before[i]), 'a pane stayed paused');
-});
-
-test('a command pauses while its paced viewer is behind, and Ctrl+C still reaches it', async function interrupt(t) {
-  const sock = daemon(t);
-  await wait(800);
-  const viewer = client(sock);
-  t.after(() => viewer.s.destroy());
-  await viewer.ready;
-
-  const marker = join(mkdtempSync(join(tmpdir(), 'jp-int-')), 'interrupted');
-  viewer.send({ op: 'open', id: 'yes', cmd: `trap 'touch ${marker}; exit' INT; yes` });
-  viewer.send({ op: 'attach', id: 'yes', flow: true });
-  await wait(500);
-  const sent = text(viewer, 'yes').length;
-  await wait(300);
-  assert.equal(text(viewer, 'yes').length, sent, 'output kept coming while the viewer was behind');
-  assert.ok(sent < 256 * 1024, `sent ${sent} before pausing`);
-
-  viewer.send({ op: 'write', id: 'yes', data: '\x03' });
-  await eventually(() => existsSync(marker), 'Ctrl+C did not reach the paused command');
-  ackEverything(viewer);
-  await until(viewer, () => viewer.msgs.some((m) => m.ev === 'exit' && m.id === 'yes'));
-});
-
-test('closing a paused terminal lets its program exit', async function closePaused(t) {
-  const sock = daemon(t);
-  await wait(800);
-  const viewer = client(sock);
-  t.after(() => viewer.s.destroy());
-  await viewer.ready;
-
-  const pidFile = join(mkdtempSync(join(tmpdir(), 'jp-close-')), 'pid');
-  viewer.send({ op: 'open', id: 'yes', cmd: `echo $$ > ${pidFile}; exec yes` });
-  viewer.send({ op: 'attach', id: 'yes', flow: true });
-  await wait(500);
-  const pid = Number(readFileSync(pidFile, 'utf8'));
-  viewer.send({ op: 'close', id: 'yes' });
-  await eventually(() => { try { process.kill(pid, 0); return false; } catch { return true; } }, 'the program is still stuck');
-});
-
-test('attaching again resumes a paused command', async function reattach(t) {
-  const sock = daemon(t);
-  await wait(800);
-  const viewer = client(sock);
-  t.after(() => viewer.s.destroy());
-  await viewer.ready;
-
-  viewer.send({ op: 'open', id: 'yes', cmd: 'yes' });
-  viewer.send({ op: 'attach', id: 'yes', flow: true });
-  await wait(500);
-  const sent = text(viewer, 'yes').length;
-  viewer.send({ op: 'attach', id: 'yes', flow: true });
-  await eventually(() => text(viewer, 'yes').length > sent, 'the command stayed paused');
-});
-
-test('a paused command resumes when its viewer detaches or goes away', async function release(t) {
-  const sock = daemon(t);
-  await wait(800);
-  const observer = client(sock);
-  const viewer = client(sock);
-  t.after(() => { observer.s.destroy(); viewer.s.destroy(); });
-  await Promise.all([observer.ready, viewer.ready]);
-  const finished = (id) => observer.msgs.some((m) => m.ev === 'exit' && m.id === id);
-
-  for (const id of ['detached', 'dropped']) {
-    viewer.send({ op: 'open', id, cmd: 'read go; seq 1 100000' });
-    viewer.send({ op: 'attach', id, flow: true });
-    viewer.send({ op: 'write', id, data: '\r' });
-  }
-  await wait(1000);
-  assert.deepEqual([finished('detached'), finished('dropped')], [false, false], 'the commands did not wait for the viewer');
-
-  viewer.send({ op: 'detach', id: 'detached' });
-  await until(observer, () => finished('detached'));
-  assert.equal(finished('dropped'), false);
-  viewer.s.destroy();
-  await until(observer, () => finished('dropped'));
 });
