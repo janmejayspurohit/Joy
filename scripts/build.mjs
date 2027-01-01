@@ -52,12 +52,16 @@ async function copyStatic() {
   await Promise.all(['package.json', 'lib', join('prebuilds', 'darwin-arm64')].map((part) => cp(join(REPO, pty, part), join(APP_DIR, pty, part), { recursive: true })));
 }
 
-async function buildEar() {
-  const source = 'ear/JoyEar.swift';
-  const out = join(APP_DIR, 'bin', 'joy-ear');
+async function swift(source, name) {
+  const out = join(APP_DIR, 'bin', name);
   if (existsSync(out) && statSync(join(REPO, source)).mtimeMs < statSync(out).mtimeMs) return 'no change';
   await run('/usr/bin/swiftc', ['-parse-as-library', '-O', source, '-o', out]);
   return 'compiled';
+}
+
+async function buildHelpers() {
+  const results = await Promise.all([swift('ear/JoyEar.swift', 'joy-ear'), swift('shell/JoyEnd.swift', 'joy-end')]);
+  return results.includes('compiled') ? 'compiled' : 'no change';
 }
 
 export async function buildApp({ web = true, step = (_name, task) => task() } = {}) {
@@ -65,13 +69,13 @@ export async function buildApp({ web = true, step = (_name, task) => task() } = 
   await Promise.all([
     web && step('Window', async () => { await buildWeb({ configFile: join(REPO, 'web', 'vite.config.ts'), logLevel: 'warn' }); }),
     step('Terminals', async () => { await Promise.all([buildShell(), buildServices(), copyStatic()]); }),
-    step('Microphone', buildEar),
+    step('Helpers', buildHelpers),
   ]);
 }
 
 if (import.meta.main) {
   const name = `Joy ${await joyVersion()}`;
-  await showSteps(name, ['Window', 'Terminals', 'Microphone'], async (step) => {
+  await showSteps(name, ['Window', 'Terminals', 'Helpers'], async (step) => {
     await buildApp({ step });
     return [`${name} is built`];
   });

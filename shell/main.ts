@@ -20,7 +20,8 @@ import type { Conditions } from '../web/src/weather/conditions.ts';
 import { CONTROL_DIR, HOME, JOY_HOME, LOG_DIR, ensureDirs } from '../core/paths.ts';
 import { APP_ORIGIN, devUiOrigin, externalLink, isJoyPage, isJoySender } from './desktopPolicy.ts';
 import { findFiles, openFile } from './files.ts';
-import { quitActivity } from './quitActivity.ts';
+import { endLeftovers } from './leftovers.ts';
+import { quitActivity, terminalDaemon } from './quitActivity.ts';
 import { enterFullScreen, leaveFullScreenSpace, restoreAwakeDuration, restoreWindowPlacement, saveAwakeDuration, saveWindowPlacement } from './windowPlacement.ts';
 import { Recording } from './recording.ts';
 import { RotatingLog } from './rotatingLog.ts';
@@ -375,6 +376,7 @@ async function finishQuit(): Promise<void> {
   await saveWindow();
   await updates?.replace();
   if (win) await leaveFullScreenSpace(win);
+  await endLeftovers(join(BIN_DIR, 'joy-end'), await terminalDaemon());
   if (quitting) return;
   console.info('Joy is quitting through the app lifecycle.');
   stopHelpers(false);

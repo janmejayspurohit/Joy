@@ -5,6 +5,7 @@ export type Release = { version: string; notes: Note[] };
 export const RELEASES: Release[] = [
   { version: '0.2.26', notes: [
     { title: 'Easy on the battery', text: 'Joy keeps the Mac awake while a terminal prints, and lets go 10 minutes after the last output on battery, or 30 minutes plugged in. Out of sight, it also stops looking up the weather and saving the layout.' },
+    { title: 'Closed means closed', text: 'When you close Joy, programs that were started inside it and would keep running are ended within a few seconds, so its dot leaves the Dock.' },
     { title: 'The coffee cup only keeps the Mac awake', text: 'It no longer presses keys.' },
     { title: 'One permission instead of five', text: 'Joy needs only the microphone. You can switch off Accessibility, Automation, Input Monitoring and Location for Joy in System Settings.' },
     { title: 'Talk from any app with ⌃⌥Space', text: 'Press it to start and again to stop. In Joy, Space twice works as before.' },

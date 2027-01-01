@@ -43,12 +43,16 @@ export function terminalJobs(processes: ProcessInfo[], daemonPid: number, loginS
   return 'idle';
 }
 
+export async function terminalDaemon(): Promise<number | undefined> {
+  const listener = await run('/usr/sbin/lsof', ['-nP', '-a', '-U', '-Fp', '--', PTYD_SOCK], processOptions).catch(() => undefined);
+  const pids = new Set([...(listener?.stdout ?? '').matchAll(/^p([1-9]\d*)$/gm)].map(match => Number(match[1])));
+  return pids.size === 1 ? [...pids][0] : undefined;
+}
+
 export async function quitActivity(): Promise<QuitActivity> {
   try {
-    const listener = await run('/usr/sbin/lsof', ['-nP', '-a', '-U', '-Fp', '--', PTYD_SOCK], processOptions);
-    const pids = new Set([...listener.stdout.matchAll(/^p([1-9]\d*)$/gm)].map(match => Number(match[1])));
-    if (pids.size !== 1) return 'unknown';
-    const [daemonPid] = pids;
+    const daemonPid = await terminalDaemon();
+    if (daemonPid === undefined) return 'unknown';
     const snapshot = await run('/bin/ps', ['-axo', 'pid=,ppid=,tty=,stat=,ucomm='], processOptions);
     const processes = readProcesses(snapshot.stdout);
     return processes ? terminalJobs(processes, daemonPid, basename(process.env.SHELL ?? '/bin/zsh')) : 'unknown';
