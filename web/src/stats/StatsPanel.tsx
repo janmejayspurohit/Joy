@@ -60,8 +60,10 @@ function Graph({ samples, metric, color = COLORS[metric] }: { samples: Sample[];
   return <canvas ref={ref} style={{ width: `${100 * OVERHANG}%` }} aria-hidden="true" />;
 }
 
-function Heartbeat(): ReactElement {
-  return <svg className="heartbeat" viewBox="0 0 32 18" aria-hidden="true"><path d="M1 9.5h7l2-3 3 8.5 3.5-13 3 9.5 1.5-2H31" pathLength="1" /></svg>;
+// While all is calm, a light runs along a line that stays.
+function Heartbeat({ level }: { level: Pressure['level'] }): ReactElement {
+  const line = 'M1 9.5h7l2-3 3 8.5 3.5-13 3 9.5 1.5-2H31';
+  return <svg className="heartbeat" viewBox="0 0 32 18" aria-hidden="true">{level === 0 && <path d={line} opacity="0.45" />}<path className="heartbeat-moves" d={line} pathLength="1" /></svg>;
 }
 
 export function StatsPanel(): ReactElement {
@@ -82,7 +84,7 @@ export function StatsPanel(): ReactElement {
   return (
     <main className="stats-panel" aria-label="This Mac">
       <header data-level={pressure.level}>
-        <h1>{title}</h1><Heartbeat /><p>{hint}</p>
+        <h1>{title}</h1><Heartbeat level={pressure.level} /><p>{hint}</p>
         <CloseButton onClick={() => window.close()} />
       </header>
       {METERS.map(({ key, name }) => {

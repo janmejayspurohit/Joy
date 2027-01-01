@@ -10,7 +10,7 @@ body:has(.stats-panel, .pressure-card) { background: none; cursor: default; user
 .stats-panel header p { color: #a3a5ad; font-size: 12.5px; }
 :is(.stats-panel, .clips) .preview-close { inline-size: 20px; min-block-size: 20px; margin-inline-start: auto; }
 :is(.stats-panel, .clips) .preview-close svg { width: 12px; height: 12px; }
-.heartbeat { flex: none; width: 32px; height: 18px; fill: none; stroke: var(--level); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.heartbeat { flex: none; width: 32px; height: 18px; overflow: visible; fill: none; stroke: var(--level); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .stats-panel section { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 10px 12px; border-radius: 13px; background: #0c0d11; overflow: hidden; }
 .stats-panel h2 { margin: 0; color: #a3a5ad; font: 500 12.5px/1.45 var(--display); }
 .stats-panel strong { font: 600 27px/1.25 var(--display); font-variant-numeric: tabular-nums; }
@@ -34,8 +34,21 @@ body:has(.stats-panel, .pressure-card) { background: none; cursor: default; user
 .pressure-card button:last-child { background: #0a7aff; }
 @media (prefers-reduced-motion: no-preference) {
   .stats-panel { animation: stats-in 0.16s var(--ease); }
-  .heartbeat path { stroke-dasharray: 0.7 0.3; animation: heart-beats 1.8s linear infinite; }
+  .heartbeat-moves { stroke-dasharray: 0.7 0.3; animation: heart-beats 1.8s linear infinite; }
+  [data-level="0"] .heartbeat-moves { stroke-width: 1.9; stroke-dasharray: 0.3 0.7; filter: drop-shadow(0 0 2px var(--level)); }
+  [data-level="2"] .heartbeat { animation: heart-flickers 1.56s linear infinite; }
+  [data-level="2"] .heartbeat-moves { stroke-dasharray: 1 1.1; animation: heart-strikes 1.56s linear infinite; }
   @keyframes heart-beats { to { stroke-dashoffset: -1; } }
+  @keyframes heart-strikes { from { stroke-dashoffset: 1.04; } 16%, to { stroke-dashoffset: 0; } }
+  @keyframes heart-flickers {
+    0%, 16% { opacity: 1; filter: drop-shadow(0 0 7px #ff2a2a); }
+    22% { opacity: 0.15; }
+    28% { opacity: 1; filter: drop-shadow(0 0 6px #ff2a2a); }
+    35% { opacity: 0.25; }
+    42% { opacity: 1; filter: drop-shadow(0 0 4px #ff2a2a); }
+    72% { opacity: 0.9; filter: drop-shadow(0 0 1px #ff2a2a); }
+    92%, 100% { opacity: 0; filter: none; }
+  }
   .pressure-card { animation: card-in 0.38s var(--ease); }
   @keyframes stats-in { from { opacity: 0; transform: translateY(-8px) scale(0.96); } }
   @keyframes card-in { from { opacity: 0; transform: translateX(100%); } }
