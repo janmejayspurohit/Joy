@@ -3,6 +3,7 @@ import { APP_ICONS } from '../appIcons.ts';
 import type { Settings } from '../client.ts';
 import { ACCENTS, THEMES } from '../themes.ts';
 import { CityPicker } from './CityPicker.tsx';
+import { OpenAtLogin } from './OpenAtLogin.tsx';
 import { Card, Choice, Row } from './rows.tsx';
 import { ThemePicture } from './ThemePicture.tsx';
 
@@ -39,6 +40,7 @@ export function Appearance({ settings, dark, set }: { settings: Settings; dark: 
       </Row></label>
     </Card>
     <Card title="App">
+      <OpenAtLogin />
       <Row title="App icon" note="Also chooses the update animation"><Choice name="App icon" kind="icons" chosen={settings.icon} choose={(icon) => set({ icon })}
         options={(Object.keys(APP_ICONS) as Settings['icon'][]).map((value) => ({ value, label: APP_ICONS[value].label, look: <img src={APP_ICONS[value].image} alt="" width="54" height="54" /> }))} /></Row>
     </Card>

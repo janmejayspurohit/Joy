@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { AppIcon, City } from '../core/settings.ts';
 import type { AwakeDuration } from '../web/src/awake.ts';
-import type { Microphones, PermissionStatus } from '../web/src/permissions.ts';
+import type { AtLogin, Microphones, PermissionStatus } from '../web/src/permissions.ts';
 import type { UpdateState } from '../web/src/updates.ts';
 import type { Conditions } from '../web/src/weather/conditions.ts';
 import type { OutgoingFile } from '../web/src/terminals/fileDrop.ts';
@@ -42,6 +42,9 @@ const joy = {
   },
   onTerminalClose: function onTerminalClose(fn: (scope: 'one' | 'all') => void): () => void { return listen('terminal-close', fn); },
   setIcon: function setIcon(name: AppIcon): void { ipcRenderer.send('app-icon', name); },
+  atLogin: function atLogin(): Promise<AtLogin | undefined> { return ipcRenderer.invoke('at-login'); },
+  setAtLogin: function setAtLogin(on: boolean): Promise<AtLogin | undefined> { return ipcRenderer.invoke('at-login-set', on); },
+  showLoginItems: function showLoginItems(): void { ipcRenderer.send('login-items'); },
   quit: function quit(): void { ipcRenderer.send('main-quit'); },
   findFiles: function findFiles(cwd: string, paths: string[]): Promise<(string | undefined)[]> { return ipcRenderer.invoke('find-files', cwd, paths); },
   openFile: function openFile(path: string, line?: number, column?: number): void { ipcRenderer.send('open-file', path, line, column); },

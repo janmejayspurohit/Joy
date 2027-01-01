@@ -4,13 +4,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { atLogin, setAtLogin } from './atLogin.ts';
 import { Stayup } from './stayup.ts';
 import { allowMicrophone, listMicrophones, microphoneAccess } from './permissions.ts';
 import { WorkAwake } from './workAwake.ts';
 import { ConditionsService, searchCities } from './conditions.ts';
 import { takePicture } from './windowPicture.ts';
 import { MenuBar, type StatsChoice } from './menuBar.ts';
-import type { Microphones, PermissionStatus } from '../web/src/permissions.ts';
+import type { AtLogin, Microphones, PermissionStatus } from '../web/src/permissions.ts';
 import { DEFAULT_RECORDINGS_FOLDER } from '../web/src/voice/recordings.ts';
 import { AWAKE_DURATIONS, type AwakeDuration } from '../web/src/awake.ts';
 import type { City } from '../core/settings.ts';
@@ -533,6 +534,16 @@ ipcMain.handle('microphone-access', function onMicrophoneAccess(event): Permissi
 });
 ipcMain.handle('microphone-allow', function onMicrophoneAllow(event): Promise<PermissionStatus> | undefined {
   return !quitting && fromWindow(event) ? allowMicrophone() : undefined;
+});
+// From source, macOS would open a bare Electron at login.
+ipcMain.handle('at-login', function onAtLogin(event): AtLogin | undefined {
+  return app.isPackaged && fromWindow(event) ? atLogin() : undefined;
+});
+ipcMain.handle('at-login-set', function onSetAtLogin(event, on: unknown): AtLogin | undefined {
+  return app.isPackaged && fromWindow(event) && typeof on === 'boolean' ? setAtLogin(on) : undefined;
+});
+ipcMain.on('login-items', function onLoginItems(event): void {
+  if (fromWindow(event)) void shell.openExternal('x-apple.systempreferences:com.apple.LoginItems-Settings.extension');
 });
 ipcMain.on('main-quit', function onMainQuit(event): void {
   if (!fromWindow(event)) return;

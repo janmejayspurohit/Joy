@@ -1,6 +1,6 @@
 import type { AppIcon, City } from '../../core/settings.ts';
 import type { AwakeDuration } from './awake.ts';
-import type { Microphones, PermissionStatus } from './permissions.ts';
+import type { AtLogin, Microphones, PermissionStatus } from './permissions.ts';
 import type { OutgoingFile } from './terminals/fileDrop.ts';
 import type { Numbers, Pressure, Sample } from './stats/stats.ts';
 import type { EarLine } from './voice/dictation.ts';
@@ -24,6 +24,9 @@ declare global {
       onFullScreen?: (fn: (full: boolean) => void) => () => void;
       onTerminalClose?: (fn: (scope: 'one' | 'all') => void) => () => void;
       setIcon?: (name: AppIcon) => void;
+      atLogin?: () => Promise<AtLogin | undefined>;
+      setAtLogin?: (on: boolean) => Promise<AtLogin | undefined>;
+      showLoginItems?: () => void;
       quit?: () => void;
       findFiles?: (cwd: string, paths: string[]) => Promise<(string | undefined)[]>;
       openFile?: (path: string, line?: number, column?: number) => void;
