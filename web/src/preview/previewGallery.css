@@ -19,7 +19,7 @@
 .preview-panel > header,
 .preview-panel > footer { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 8px; padding: 10px 16px; background: var(--surface); }
 .preview-panel > header { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-.preview-panel h2 { min-inline-size: 0; margin: 0; overflow: hidden; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.preview-panel h2 { min-inline-size: 0; margin: 0; overflow: hidden; font: 600 17px/1.25 var(--display); white-space: nowrap; text-overflow: ellipsis; }
 .preview-nav { position: absolute; top: 50%; translate: 0 -50%; padding: 0; border: 1px solid var(--grid); border-radius: 50%; background: var(--surface); display: grid; place-items: center; }
 .preview-strip { display: flex; justify-content: safe center; gap: 8px; min-inline-size: 0; padding: 10px 16px; overflow-x: auto; scrollbar-color: var(--ink-3) transparent; }
 .visual-preview header > button { grid-column: 3; justify-self: end; }

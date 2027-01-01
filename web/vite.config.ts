@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react()],
   server: { host: '127.0.0.1', port: 4778, strictPort: true },
   build: {
-    // The page's security policy refuses fonts and images embedded as data.
+    // Every font and image stays a file of its own, read only when it is used.
     assetsInlineLimit: 0,
     // Joy reads its files from disk, so large ones cost nothing to download.
     chunkSizeWarningLimit: 1000,
