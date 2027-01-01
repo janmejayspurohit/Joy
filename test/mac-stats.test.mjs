@@ -16,15 +16,11 @@ test('a speed is always two digits wide', () => {
     ['0.0 kB/s', '2.4 kB/s', '10 kB/s', '34 kB/s', '99 kB/s', '0.1 MB/s', '0.3 MB/s', '10 MB/s', '34 MB/s']);
 });
 
-test('the network number ignores small changes, and an arrow goes out only at half the speed that lit it', () => {
-  const busy = calm({ lit: 0, shown: 0 }, 1_200_000);
-  assert.deepEqual(busy, { lit: 3, shown: 1_200_000 });
-  assert.deepEqual(calm(busy, 1_150_000), busy);
-  assert.deepEqual(calm(busy, 900_000), { lit: 3, shown: 900_000 });
-  assert.deepEqual(calm(busy, 400_000), { lit: 2, shown: 400_000 });
+test('the network number ignores changes below a tenth', () => {
+  assert.deepEqual([1_150_000, 900_000, 0].map((bytes) => calm(1_200_000, bytes)), [1_200_000, 900_000, 0]);
 });
 
-test('the bars are green, light green, yellow, orange, and red where the tiles turn red', () => {
+test('the words are green, light green, yellow, orange, and red where the tiles turn red', () => {
   assert.deepEqual([0, 50, 51, 65, 66, 75, 76, 85, 86, 100].map(tone),
     ['#2ed176', '#2ed176', '#a8e84f', '#a8e84f', '#ffcd32', '#ffcd32', '#ff8a1f', '#ff8a1f', '#ff4242', '#ff4242']);
 });
