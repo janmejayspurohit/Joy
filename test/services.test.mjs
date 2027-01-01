@@ -21,12 +21,11 @@ const electron = join(background, 'Electron.app/Contents/MacOS/Electron');
 
 // Runs the real service manager, page server, Core and daemon inside Electron. No window shows.
 const SETUP = `
-import { app, BrowserWindow, ipcMain, net } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeImage, net } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
 import { Services } from '${REPO}shell/services.ts';
-import { readTerminalMetrics } from '${REPO}shell/terminalMetrics.ts';
 import { takePicture } from '${REPO}shell/windowPicture.ts';
 import { registerUiScheme, serveUi } from '${REPO}shell/uiProtocol.ts';
 import { PTYD_SOCK, ensureDirs } from '${REPO}core/paths.ts';
@@ -63,7 +62,6 @@ app.setPath('userData', join(process.env.JOY_HOME, 'browser'));
 registerUiScheme();
 async function openWindow() {
   serveUi(join(process.env.APP_DIR, 'web'));
-  ipcMain.handle('terminal-metrics', readTerminalMetrics);
   ipcMain.handle('window-picture', (event, area) => takePicture(event.sender, area));
   const services = new Services(process.env.APP_DIR, () => {});
   const { port, token } = await services.start();
@@ -127,7 +125,13 @@ scenario(async () => {
   const { services, webContents } = await openWindow();
   const count = (selector) => webContents.executeJavaScript('document.querySelectorAll(' + JSON.stringify(selector) + ').length');
   await until(async () => await count('.term-pane') && (await terminals()).length).catch(() => undefined);
-  result.graphs = await count('.terminal-metric canvas');
+  const painted = async (numbers) => {
+    const picture = new Promise((resolve) => { ipcMain.once('stats-picture', (_event, png) => resolve(nativeImage.createFromBuffer(Buffer.from(png)).getSize())); });
+    webContents.send('stats-numbers', numbers);
+    return picture;
+  };
+  const [quiet, busy] = [await painted({ cpu: 2, ram: 9, gpu: 0, up: 0, down: 40 }), await painted({ cpu: 100, ram: 97, gpu: 64, up: 2.4e6, down: 34e6 })];
+  result.menuBar = { height: quiet.height, sameSize: quiet.width === busy.width && quiet.height === busy.height };
   result.panes = await count('.term-pane');
   const [id] = await terminals();
   result.terminals = (await terminals()).length;
@@ -570,6 +574,7 @@ class BrowserWindow extends electron.BrowserWindow {
     this.webContents.on('dom-ready', () => { void this.webContents.executeJavaScript("Object.defineProperty(document, 'hidden', { value: true }); 0"); });
   }
   show() {}
+  showInactive() {}
   focus() {}
   // macOS beeps when a hidden app asks for full screen.
   setFullScreen() {}
@@ -577,6 +582,7 @@ class BrowserWindow extends electron.BrowserWindow {
 class Tray {
   setTitle(title) { appendFileSync(process.env.MENU_BAR, title + '\\n'); }
   setToolTip() {}
+  setImage() {}
   on() {}
   removeAllListeners() {}
   destroy() {}
@@ -640,13 +646,13 @@ test('Core and the terminals survive the restarts they should, and a quit ends e
   });
 });
 
-test('the built window draws its graphs, a full-screen program is whole again after a reload, dictation survives a third space, and ⌃⌥Space starts and stops it', { timeout: 40000 }, async (t) => {
+test('the built window paints the numbers for the menu bar, a full-screen program is whole again after a reload, dictation survives a third space, and ⌃⌥Space starts and stops it', { timeout: 40000 }, async (t) => {
   await buildApp();
   const program = join(mkdtempSync(join(tmpdir(), 'joy-program-')), 'program.mjs');
   t.after(() => rmSync(dirname(program), { recursive: true, force: true }));
   writeFileSync(program, FULL_SCREEN_PROGRAM);
   const { result, errors } = await runInElectron(t, WINDOW, { PROGRAM: `'${process.execPath}' '${program}'` });
-  assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true, linesMoveUp: true, stopsAfterThreeSpaces: 0, stopsAfterLaterSpace: 1, talkKeyStops: true }, errors);
+  assert.deepEqual(result, { menuBar: { height: 44, sameSize: true }, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true, linesMoveUp: true, stopsAfterThreeSpaces: 0, stopsAfterLaterSpace: 1, talkKeyStops: true }, errors);
 });
 
 function chatFolder(t) {

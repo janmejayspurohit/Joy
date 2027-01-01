@@ -1,0 +1,29 @@
+/* Two small windows of their own, dark like the menus of macOS's menu bar apps. */
+body:has(.stats-panel, .pressure-card) { background: none; cursor: default; user-select: none; }
+.stats-panel, .pressure-card { border: 1px solid rgb(255 255 255 / 0.14); border-radius: 18px; color: #e9e9ec; font-size: 13px; line-height: 1.45; }
+.stats-panel p, .pressure-card p { margin: 0; }
+.stats-panel { display: grid; grid-template: auto 1fr 1fr / 1fr 1fr; gap: 9px; height: 100%; padding: 14px; background: #15171c; }
+.stats-panel > header { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-block-end: 2px; }
+.stats-panel h1 { margin: 0; font: 600 17px/1.35 var(--display); }
+.stats-panel header p { color: #a3a5ad; font-size: 12.5px; }
+.stats-panel section { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 10px 12px; border-radius: 13px; background: #0c0d11; overflow: hidden; }
+.stats-panel h2 { margin: 0; color: #a3a5ad; font: 500 12.5px/1.45 var(--display); }
+.stats-panel strong { font: 600 27px/1.25 var(--display); font-variant-numeric: tabular-nums; }
+.stats-panel .stats-speed { font-size: 16.5px; line-height: 1.35; white-space: nowrap; }
+.stats-speed[data-way="up"] { color: #ff8a3a; }
+.stats-speed[data-way="down"] { color: #93a2ff; }
+.stats-speed small { color: #a3a5ad; font-size: 12.5px; }
+.stats-panel canvas { position: absolute; bottom: 0; left: 0; height: 76px; }
+.stats-panel .stats-speed ~ canvas { height: 62px; }
+.pressure-card { display: grid; grid-template-columns: 38px 1fr; gap: 4px 12px; padding: 13px 14px; border-color: #ff4a4a88; background: #26282f; }
+.pressure-card h1 { margin: 0; font: 650 14px/1.45 var(--sans); }
+.pressure-card p { color: #d2d3d9; }
+.pressure-card footer { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-block-start: 8px; }
+.pressure-card button { min-height: 29px; padding: 0 13px; border: 0; border-radius: 8px; background: rgb(255 255 255 / 0.13); color: #fff; }
+.pressure-card button:last-child { background: #0a7aff; }
+@media (prefers-reduced-motion: no-preference) {
+  .stats-panel { animation: stats-in 0.16s var(--ease); }
+  .pressure-card { animation: card-in 0.38s var(--ease); }
+  @keyframes stats-in { from { opacity: 0; transform: translateY(-8px) scale(0.96); } }
+  @keyframes card-in { from { opacity: 0; transform: translateX(100%); } }
+}

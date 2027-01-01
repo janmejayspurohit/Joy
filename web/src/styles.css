@@ -88,12 +88,10 @@ svg.i { width: 16px; height: 16px; flex: none; }
 
 .app { position: relative; display: flex; flex-direction: column; height: 100%; }
 .app[data-native-window] { --window-controls-width: 110px; --window-controls-height: 36px; }
-.window-grip { -webkit-app-region: drag; position: absolute; z-index: 7; inset: 0 auto auto 0; width: var(--window-controls-width); height: var(--window-controls-height); }
-.app[data-native-window] .main { --terminal-status-height: var(--window-controls-height); }
+.window-grip { -webkit-app-region: drag; position: absolute; z-index: 7; inset: 0 41px auto 0; height: var(--window-controls-height); }
+.app[data-native-window] .main { --terminal-top: var(--window-controls-height); }
 .app[data-native-window] .terminal-status { padding-inline-start: var(--window-controls-width); }
-.app[data-native-window] .terms:not([data-status-bar]) { padding-block-start: var(--window-controls-height); }
-.app[data-native-window] .terms:not([data-status-bar]) > .term-tabs { top: var(--window-controls-height); }
-.main { --terminal-status-height: 28px; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 41px; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.main { --terminal-top: 0px; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 41px; grid-template-rows: minmax(0, 1fr); min-height: 0; }
 
 .sidebar { grid-area: 1 / 2; --icon-button-width: 34px; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 10px 4px; border-left: 1px solid transparent; background: color-mix(in srgb, var(--surface) 55%, var(--plane)); }
 .app-controls { --icon-button-width: 31px; -webkit-app-region: no-drag; position: relative; z-index: 6; display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px; margin-top: auto; }
@@ -195,8 +193,8 @@ svg.i { width: 16px; height: 16px; flex: none; }
 }
 
 /* The tab bar floats over the terminal so hiding it never resizes the running program. */
-.terms { grid-area: 1 / 1; --terminal-top-inset: 6px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; background: var(--sunken); }
-.terms > .term-tabs { position: absolute; z-index: 4; top: 0; left: 0; right: 0; background: var(--sunken); opacity: 0; clip-path: inset(0 0 calc(100% - var(--terminal-top-inset))); }
+.terms { grid-area: 1 / 1; --terminal-top-inset: 6px; position: relative; display: grid; padding-block-start: var(--terminal-top); grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; background: var(--sunken); }
+.terms > .term-tabs { position: absolute; z-index: 4; top: var(--terminal-top); left: 0; right: 0; background: var(--sunken); opacity: 0; clip-path: inset(0 0 calc(100% - var(--terminal-top-inset))); }
 .terms > .term-tabs:hover, .terms > .term-tabs:has(:focus-visible) { opacity: 1; clip-path: none; }
 .term-tabs { display: flex; gap: 6px; align-items: center; padding: 3px 8px; border-bottom: 1px solid var(--grid); overflow-x: auto; }
 .term-tabs > * { flex: none; white-space: nowrap; }

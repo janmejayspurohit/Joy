@@ -10,6 +10,7 @@ import type { PlanReview } from './plan/planComments.ts';
 import type { PreviewDraft } from './preview/PreviewGallery.tsx';
 import { PreviewHistory } from './preview/PreviewHistory.tsx';
 import { Sidebar } from './Sidebar.tsx';
+import { forgetMenuBar, paintMenuBar } from './stats/menuBar.ts';
 import { readPanes } from './terminals/paneNames.ts';
 import { Terminals } from './terminals/Terminals.tsx';
 import { focusTerminal, openTerminal, requestTerminalOpen, splitTerminal } from './terminals/terminalCommands.ts';
@@ -97,6 +98,14 @@ export function App(): ReactElement {
     document.documentElement.style.setProperty('--terminal-ink', colors.foreground);
   }, [colors]);
   const icon = snap.settings?.icon;
+  const numbers = s?.menuBarStats;
+  const graphs = s?.terminalGraphs;
+  const alert = s?.pressureAlert;
+  useEffect(function chooseStats() { if (numbers !== undefined && graphs !== undefined && alert !== undefined) window.joyStats?.choose({ numbers, graphs, alert }); }, [numbers, graphs, alert]);
+  useEffect(function paintStats() {
+    if (!numbers) { forgetMenuBar(); return undefined; }
+    return window.joyStats?.onNumbers((next) => void paintMenuBar(next).then((picture) => { if (picture) window.joyStats?.show(picture); }));
+  }, [numbers]);
   const city = s?.city;
   useEffect(function placeWeather() { if (city !== undefined) window.joy?.setCity?.(city); }, [city]);
   const microphone = s?.microphone;
@@ -283,7 +292,7 @@ export function App(): ReactElement {
       {nativeWindow && <div className="window-grip" aria-hidden="true" />}
       {snap.lastError && <ErrorBanner key={snap.lastError} message={snap.lastError} />}
       <main className="main" data-hide-sidebar={s?.hideSidebar ? '' : undefined}>
-        <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} />
+        <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} graphs={Boolean(graphs)} />
         <Sidebar connected={snap.connected} conditions={conditions} showSky={Boolean(s?.sky)} light={!theme.dark}
           freshPreviews={snap.previews.filter(({ seen }) => !seen).length} answerOnItsWay={snap.previews.some(({ onItsWay }) => onItsWay)} openPreviews={() => setPreviewListOpen(true)}
           settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} update={update} icon={s?.icon} />

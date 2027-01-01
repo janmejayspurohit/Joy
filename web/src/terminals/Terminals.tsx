@@ -14,9 +14,9 @@ import './panes.css';
 const arrowKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 const TERMINAL_ZOOM_KEY = 'joy.terminalZoom';
 
-type Props = { ptys: PtyInfo[]; typeface: Typeface; colors: TerminalColors; cwd: string; workspaceReady: boolean; restoring: boolean; isRestoringTerminal: (id: string) => boolean; listReady: boolean; listUnavailable: boolean };
+type Props = { ptys: PtyInfo[]; typeface: Typeface; colors: TerminalColors; cwd: string; workspaceReady: boolean; restoring: boolean; isRestoringTerminal: (id: string) => boolean; listReady: boolean; listUnavailable: boolean; graphs: boolean };
 
-export function Terminals({ ptys, typeface, colors, cwd, workspaceReady, restoring, isRestoringTerminal, listReady, listUnavailable }: Props): ReactElement {
+export function Terminals({ ptys, typeface, colors, cwd, workspaceReady, restoring, isRestoringTerminal, listReady, listUnavailable, graphs }: Props): ReactElement {
   const wanted = useSyncExternalStore(subscribeFocus, getFocusedTerminal);
   const [savedTabs, setSavedTabs] = useState(() => readTerminalTabs(localStorage));
   const [zoomed, setZoomed] = useState(() => localStorage.getItem(TERMINAL_ZOOM_KEY) ?? undefined);
@@ -142,13 +142,12 @@ export function Terminals({ ptys, typeface, colors, cwd, workspaceReady, restori
     if (target) updateShown((tab) => swapPanes(tab, id, target));
   }
 
-  const readMetrics = window.joy?.terminalMetrics;
   const settling = !workspaceReady || !listReady || restoring;
   let connectingLabel = listReady ? 'Restoring terminals…' : 'Connecting terminals…';
   if (listUnavailable) connectingLabel = 'Terminals could not reconnect.';
   return (
-    <div className="terms" data-status-bar={readMetrics ? '' : undefined} aria-busy={settling && !listUnavailable} onKeyDownCapture={zoomShortcut}>
-      {readMetrics && <TerminalStatus read={readMetrics} />}
+    <div className="terms" aria-busy={settling && !listUnavailable} onKeyDownCapture={zoomShortcut}>
+      {graphs && <TerminalStatus />}
       {workspaceReady && <div className="term-tabs" role="tablist">
         {tabs.map((tab) => {
           const members = paneIds(tab);

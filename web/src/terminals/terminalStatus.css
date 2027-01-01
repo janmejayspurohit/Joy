@@ -1,9 +1,9 @@
-.terms[data-status-bar] {
-  grid-template-rows: var(--terminal-status-height) minmax(0, 1fr);
-  container-type: inline-size;
-}
-.terms[data-status-bar] > .term-tabs { top: var(--terminal-status-height); }
+.main:has(.terminal-status) { --terminal-top: 28px; }
+.terms:has(> .terminal-status) { container-type: inline-size; }
 .terminal-status {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--terminal-top);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;

@@ -5,7 +5,7 @@ import type { Microphones, PermissionStatus } from '../web/src/permissions.ts';
 import type { UpdateState } from '../web/src/updates.ts';
 import type { Conditions } from '../web/src/weather/conditions.ts';
 import type { OutgoingFile } from '../web/src/terminals/fileDrop.ts';
-import type { TerminalMetrics } from '../web/src/terminals/terminalMetrics.ts';
+import type { Numbers, Pressure, Sample } from '../web/src/stats/stats.ts';
 import { isJoyPage } from './desktopPolicy.ts';
 
 function arg(name: string): string {
@@ -32,7 +32,6 @@ const joy = {
   takePicture: function takePicture(area: { x: number; y: number; width: number; height: number }): Promise<Uint8Array | undefined> { return ipcRenderer.invoke('window-picture', area); },
   // After a drop, the app the file came from still has the keyboard.
   comeToFront: function comeToFront(): void { ipcRenderer.send('window-front'); },
-  terminalMetrics: function terminalMetrics(): Promise<TerminalMetrics | undefined> { return ipcRenderer.invoke('terminal-metrics'); },
   onFullScreen: function onFullScreen(fn: (full: boolean) => void): () => void {
     let awaitingInitial = true;
     const off = listen<boolean>('window-full-screen', function changed(full) { awaitingInitial = false; fn(full); });
@@ -52,6 +51,16 @@ const awake = {
   state: function state(): Promise<AwakeDuration | null> { return ipcRenderer.invoke('awake-state'); },
   set: function set(duration: AwakeDuration | null, onlyWhileActive?: boolean): void { ipcRenderer.send('awake-set', duration, onlyWhileActive); },
   onState: function onState(fn: (duration: AwakeDuration | null) => void): () => void { return listen('awake-state', fn); },
+};
+
+const stats = {
+  choose: function choose(choice: { numbers: boolean; graphs: boolean; alert: boolean }): void { ipcRenderer.send('stats-choice', choice); },
+  onNumbers: function onNumbers(fn: (numbers: Numbers) => void): () => void { return listen('stats-numbers', fn); },
+  show: function show(picture: Uint8Array): void { ipcRenderer.send('stats-picture', picture); },
+  ready: function ready(height?: number): void { ipcRenderer.send('stats-ready', height); },
+  onSample: function onSample(fn: (next: { samples: Sample[]; pressure: Pressure }) => void): () => void { return listen('stats-sample', fn); },
+  alert: function alert(): Promise<string | undefined> { return ipcRenderer.invoke('stats-alert'); },
+  showGraphs: function showGraphs(): void { ipcRenderer.send('stats-graphs'); },
 };
 
 const updates = {
@@ -82,6 +91,7 @@ if (process.isMainFrame && isJoyPage(location.href, arg('joy-ui-origin'))) {
   contextBridge.exposeInMainWorld('joy', joy);
   contextBridge.exposeInMainWorld('joyAwake', awake);
   contextBridge.exposeInMainWorld('joyEar', ear);
+  contextBridge.exposeInMainWorld('joyStats', stats);
   contextBridge.exposeInMainWorld('joyUpdates', updates);
   document.addEventListener('visibilitychange', () => ipcRenderer.send('window-visible', !document.hidden));
 }

@@ -54,7 +54,7 @@ async function codesign(...args) {
 
 async function sign() {
   // --deep skips Resources.
-  await codesign(...['joy-ear', 'joy-end'].map((name) => join(contents, 'Resources', 'app', 'bin', name)));
+  await codesign(...['joy-ear', 'joy-end', 'joy-stats'].map((name) => join(contents, 'Resources', 'app', 'bin', name)));
   await codesign('--deep', JOY);
   await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', JOY]);
   return signer() === '-' ? 'no certificate' : signer();

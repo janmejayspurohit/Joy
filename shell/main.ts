@@ -9,9 +9,8 @@ import { allowMicrophone, listMicrophones, microphoneAccess } from './permission
 import { WorkAwake } from './workAwake.ts';
 import { ConditionsService, searchCities } from './conditions.ts';
 import { takePicture } from './windowPicture.ts';
-import { readTerminalMetrics } from './terminalMetrics.ts';
+import { MenuBar, type StatsChoice } from './menuBar.ts';
 import type { Microphones, PermissionStatus } from '../web/src/permissions.ts';
-import type { TerminalMetrics } from '../web/src/terminals/terminalMetrics.ts';
 import { DEFAULT_RECORDINGS_FOLDER } from '../web/src/voice/recordings.ts';
 import { AWAKE_DURATIONS, type AwakeDuration } from '../web/src/awake.ts';
 import type { City } from '../core/settings.ts';
@@ -44,6 +43,7 @@ const COMMAND = /^--joy-command=(restart-core|restart-window|stop)$/;
 const APP_DIR = app.getAppPath();
 const BIN_DIR = join(APP_DIR, 'bin');
 const UI_ORIGIN = !app.isPackaged && process.env.JOY_UI_URL ? devUiOrigin(process.env.JOY_UI_URL) : APP_ORIGIN;
+const PAGE_PREFERENCES = { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false };
 let link: CoreLink | undefined;
 let win: BrowserWindow | undefined;
 let quitting = false;
@@ -65,6 +65,21 @@ globalThis.console = new Console(new RotatingLog(join(LOG_DIR, 'joy.log')));
 const workAwake = new WorkAwake();
 const services = new Services(APP_DIR, () => workAwake.printed());
 
+const menuBar = new MenuBar({
+  helper: join(BIN_DIR, 'joy-stats'),
+  average: (numbers) => win?.webContents.send('stats-numbers', numbers),
+  open(page, bounds) {
+    const window = new BrowserWindow({
+      ...bounds, title: 'Joy', type: 'panel', frame: false, transparent: true, resizable: false, fullscreenable: false, show: false,
+      webPreferences: { ...PAGE_PREFERENCES, additionalArguments: [`--joy-ui-origin=${UI_ORIGIN}`] },
+    });
+    window.setAlwaysOnTop(true, 'pop-up-menu');
+    window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    loadPage(window, `#${page}`);
+    return window;
+  },
+});
+
 const updates = app.isPackaged ? new Updates({
   version: app.getVersion(), bundle: resolve(APP_DIR, '../../..'), folder: join(JOY_HOME, 'update'),
   publish: (state) => win?.webContents.send('update-state', state),
@@ -84,7 +99,7 @@ function createWindow({ port, token }: CoreLink): BrowserWindow {
     backgroundColor: '#000000',
     show: false,
     webPreferences: {
-      preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false,
+      ...PAGE_PREFERENCES,
       additionalArguments: [`--joy-ui-origin=${UI_ORIGIN}`, `--joy-port=${port}`, `--joy-token=${token}`],
     },
   });
@@ -137,7 +152,7 @@ function createWindow({ port, token }: CoreLink): BrowserWindow {
   return window;
 }
 
-function loadPage(window: BrowserWindow): void {
+function loadPage(window: BrowserWindow, page = ''): void {
   const contents = window.webContents;
   contents.on('will-frame-navigate', function navigate(event): void {
     if (!event.isMainFrame || !isJoyPage(event.url, UI_ORIGIN)) event.preventDefault();
@@ -155,7 +170,7 @@ function loadPage(window: BrowserWindow): void {
   let retryDelay = 100;
   function load(): void {
     if (window.isDestroyed() || quitting) return;
-    void window.loadURL(`${UI_ORIGIN}/`).catch(function retry(): void {
+    void window.loadURL(`${UI_ORIGIN}/${page}`).catch(function retry(): void {
       const delay = retryDelay;
       retryDelay = Math.min(retryDelay * 2, 1000);
       setTimeout(load, delay);
@@ -428,6 +443,7 @@ function stopHelpers(keepTerminals: boolean): void {
   quitting = true;
   services.stop({ keepTerminals });
   conditions.stop();
+  menuBar.stop();
   stopEar(ear?.id, true);
   stayup.set(null);
 }
@@ -468,10 +484,17 @@ ipcMain.on('window-front', function comeToFront(event): void {
 ipcMain.handle('window-picture', function windowPicture(event, area: unknown): Promise<Uint8Array | undefined> | undefined {
   return fromWindow(event) ? takePicture(event.sender, area) : undefined;
 });
-ipcMain.handle('terminal-metrics', function terminalMetrics(event): Promise<TerminalMetrics> | undefined {
-  if (!fromWindow(event) || !win?.isVisible() || win.isMinimized()) return undefined;
-  return readTerminalMetrics();
+ipcMain.on('stats-choice', function onStatsChoice(event, choice: unknown): void {
+  if (quitting || !fromWindow(event) || typeof choice !== 'object' || choice === null) return;
+  const { numbers, graphs, alert } = choice as Partial<StatsChoice>;
+  menuBar.choose({ numbers: numbers === true, graphs: graphs === true, alert: alert === true });
 });
+ipcMain.on('stats-picture', function onStatsPicture(event, picture: unknown): void {
+  if (fromWindow(event) && picture instanceof Uint8Array) menuBar.show(picture);
+});
+ipcMain.on('stats-ready', function onStatsReady(event, height: unknown): void { menuBar.ready(event, height); });
+ipcMain.on('stats-graphs', function onStatsGraphs(event): void { menuBar.showGraphs(event); });
+ipcMain.handle('stats-alert', function onStatsAlert(event): string | undefined { return menuBar.reasonFor(event); });
 
 const MAX_LINK_PATHS = 200;
 const MAX_PATH_CHARS = 4096;

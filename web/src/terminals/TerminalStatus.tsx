@@ -1,38 +1,29 @@
 import { Fragment, useEffect, useRef, useState, type ReactElement } from 'react';
-import { TERMINAL_METRICS_INTERVAL, type TerminalMetrics } from './terminalMetrics.ts';
+import type { Numbers } from '../stats/stats.ts';
 import './terminalStatus.css';
 
 const HISTORY_SIZE = 50;
 const LINE_WIDTH = 2;
 const NEON_BLUR = 4;
-const MIB = 1024 ** 2;
-const GIB = MIB * 1024;
-type Metric = 'cpu' | 'memory' | 'receive' | 'send';
-type History = Record<Metric, (number | undefined)[]>;
-const emptyHistory: History = { cpu: [], memory: [], receive: [], send: [] };
-const SERIES: Record<Metric, { label: string; name: string; color: string; minimumRange: number; glow?: true }> = {
-  cpu: { label: 'CPU', name: 'System CPU', color: '--accent', minimumRange: 5 },
-  memory: { label: 'RAM', name: 'Memory used', color: '--memory', minimumRange: 64 * MIB },
-  receive: { label: '↓', name: 'Network receive rate', color: '--receive', minimumRange: 1000 },
-  send: { label: '↑', name: 'Network send rate', color: '--send', minimumRange: 1000, glow: true },
+type Metric = Exclude<keyof Numbers, 'gpu'>;
+const percent = (value: number): string => `${Math.round(value)}%`;
+const SERIES: Record<Metric, { label: string; name: string; color: string; minimumRange: number; show: (value: number) => string; glow?: true }> = {
+  cpu: { label: 'CPU', name: 'System CPU', color: '--accent', minimumRange: 5, show: percent },
+  ram: { label: 'RAM', name: 'Memory used', color: '--memory', minimumRange: 0.1, show: percent },
+  down: { label: '↓', name: 'Network receive rate', color: '--receive', minimumRange: 1000, show: rate },
+  up: { label: '↑', name: 'Network send rate', color: '--send', minimumRange: 1000, show: rate, glow: true },
 };
 // In a pair the first series grows up and the second down, so uploads rise and downloads fall.
-const GRAPHS: Metric[][] = [['cpu'], ['memory'], ['send', 'receive']];
+const GRAPHS: Metric[][] = [['cpu'], ['ram'], ['up', 'down']];
 
-function append(values: (number | undefined)[], value: number | undefined): (number | undefined)[] {
-  return [...values.slice(1 - HISTORY_SIZE), value];
-}
-
-function rate(bytes: number | undefined): string {
-  if (bytes === undefined) return '—';
+function rate(bytes: number): string {
   if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB/s`;
   if (bytes >= 1e3) return `${Math.round(bytes / 1e3)} kB/s`;
   return `${Math.round(bytes)} B/s`;
 }
 
-function sparklineLevels(values: (number | undefined)[], minimumRange: number): (number | undefined)[] {
-  const samples = values.filter((value): value is number => value !== undefined && Number.isFinite(value)).sort((a, b) => a - b);
-  if (samples.length === 0) return values.map(() => undefined);
+function sparklineLevels(values: number[], minimumRange: number): number[] {
+  const samples = values.toSorted((a, b) => a - b);
   const median = samples[Math.floor(samples.length / 2)];
   // Compress spikes while preserving small changes around the recent median.
   const project = (value: number): number => Math.atan((value - median) / minimumRange);
@@ -40,11 +31,11 @@ function sparklineLevels(values: (number | undefined)[], minimumRange: number): 
   const high = project(samples[samples.length - 1]);
   const range = Math.max(1, high - low);
   const bottom = (low + high - range) / 2;
-  return values.map((value) => value !== undefined && Number.isFinite(value) ? (project(value) - bottom) / range : undefined);
+  return values.map((value) => (project(value) - bottom) / range);
 }
 
 // A negative reach draws the series downwards from its base.
-function drawSeries(context: CanvasRenderingContext2D, levels: (number | undefined)[], color: string, width: number, base: number, reach: number, glow: [number, number]): void {
+function drawSeries(context: CanvasRenderingContext2D, levels: number[], color: string, width: number, base: number, reach: number, glow: [number, number]): void {
   const x = (index: number): number => 2 + (width - 8) * (HISTORY_SIZE - levels.length + index) / (HISTORY_SIZE - 1);
   const y = (level: number): number => base - Math.sign(reach) * LINE_WIDTH / 2 - reach * level;
   const tint = (percent: number): string => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
@@ -54,46 +45,32 @@ function drawSeries(context: CanvasRenderingContext2D, levels: (number | undefin
   context.strokeStyle = color;
   context.lineWidth = LINE_WIDTH;
   context.lineCap = 'round';
-  let line = new Path2D();
-  let start = 0;
+  const line = new Path2D();
   levels.forEach((level, index) => {
-    if (level === undefined) {
-      context.fillStyle = tint(35);
-      context.fillRect(x(index) - 1, base - 1, 2, 1);
-      return;
-    }
-    const previous = levels[index - 1];
-    if (previous === undefined) {
-      line = new Path2D();
-      line.moveTo(x(index), y(level));
-      start = index;
-    } else {
-      const middle = (x(index - 1) + x(index)) / 2;
-      line.bezierCurveTo(middle, y(previous), middle, y(level), x(index), y(level));
-    }
-    if (levels[index + 1] !== undefined) return;
-    const area = new Path2D(line);
-    area.lineTo(x(index), base);
-    area.lineTo(x(start), base);
-    context.fillStyle = fill;
-    context.fill(area);
-    context.stroke(line);
+    if (index === 0) { line.moveTo(x(0), y(level)); return; }
+    const middle = (x(index - 1) + x(index)) / 2;
+    line.bezierCurveTo(middle, y(levels[index - 1]), middle, y(level), x(index), y(level));
   });
-  const latest = levels[levels.length - 1];
-  if (latest === undefined) return;
-  for (const [radius, percent] of [[LINE_WIDTH / 2 + 2, 28], [LINE_WIDTH / 2 + 0.7, 100]]) {
-    context.fillStyle = tint(percent);
+  const last = levels.length - 1;
+  const area = new Path2D(line);
+  area.lineTo(x(last), base);
+  area.lineTo(x(0), base);
+  context.fillStyle = fill;
+  context.fill(area);
+  context.stroke(line);
+  for (const [radius, strength] of [[LINE_WIDTH / 2 + 2, 28], [LINE_WIDTH / 2 + 0.7, 100]]) {
+    context.fillStyle = tint(strength);
     context.beginPath();
-    context.arc(x(levels.length - 1), y(latest), radius, 0, 2 * Math.PI);
+    context.arc(x(last), y(levels[last]), radius, 0, 2 * Math.PI);
     context.fill();
   }
 }
 
-function Graph({ metrics, history }: { metrics: Metric[]; history: History }): ReactElement {
+function Graph({ metrics, history }: { metrics: Metric[]; history: Numbers[] }): ReactElement {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(function draw() {
     const canvas = ref.current;
-    if (!canvas?.offsetWidth) return;
+    if (!canvas?.offsetWidth || !history.length) return;
     const { clientWidth: width, clientHeight: height } = canvas;
     const scaleFactor = window.devicePixelRatio;
     canvas.width = Math.round(width * scaleFactor);
@@ -113,7 +90,7 @@ function Graph({ metrics, history }: { metrics: Metric[]; history: History }): R
       const ink = styles.getPropertyValue(color);
       context.shadowColor = neon ? ink : 'transparent';
       context.shadowBlur = NEON_BLUR * scaleFactor;
-      drawSeries(context, sparklineLevels(history[metric], minimumRange), ink, width, base, reach, glow);
+      drawSeries(context, sparklineLevels(history.map((numbers) => numbers[metric]), minimumRange), ink, width, base, reach, glow);
     });
     context.shadowColor = 'transparent';
     if (twin) {
@@ -124,66 +101,23 @@ function Graph({ metrics, history }: { metrics: Metric[]; history: History }): R
   return <canvas ref={ref} aria-hidden="true" />;
 }
 
-type Props = { read: () => Promise<TerminalMetrics | undefined> };
-
-export function TerminalStatus({ read }: Props): ReactElement {
-  const [sample, setSample] = useState<TerminalMetrics>();
-  const [history, setHistory] = useState(emptyHistory);
-  useEffect(function loadMetrics() {
-    let timer: number | undefined;
-    let reading = false;
-    let stopped = false;
-
-    async function poll(): Promise<void> {
-      if (reading || stopped || document.hidden) return;
-      reading = true;
-      try {
-        const next = await read();
-        if (next && !stopped && !document.hidden) {
-          setSample(next);
-          setHistory((previous) => ({
-            cpu: append(previous.cpu, next.cpu),
-            memory: append(previous.memory, next.memory),
-            receive: append(previous.receive, next.network?.receive),
-            send: append(previous.send, next.network?.send),
-          }));
-        }
-      } finally {
-        reading = false;
-        if (!stopped && !document.hidden) timer = window.setTimeout(refresh, TERMINAL_METRICS_INTERVAL);
-      }
-    }
-
-    function refresh(): void {
-      window.clearTimeout(timer);
-      void poll().catch(() => undefined);
-    }
-    refresh();
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, [read]);
-
-  const { cpu, memory, network } = sample ?? {};
-  const values: Record<Metric, string> = {
-    cpu: cpu === undefined ? '—' : `${Math.round(cpu)}%`,
-    memory: memory === undefined ? '—' : `${(memory / GIB).toFixed(1)} GB`,
-    receive: rate(network?.receive),
-    send: rate(network?.send),
-  };
+/** The bar above the terminal, from the same readings as the menu bar. */
+export function TerminalStatus(): ReactElement {
+  const [history, setHistory] = useState<Numbers[]>([]);
+  useEffect(function follow() {
+    return window.joyStats?.onNumbers((numbers) => setHistory((known) => [...known.slice(1 - HISTORY_SIZE), numbers]));
+  }, []);
+  const now = history.at(-1);
   return (
     <section className="terminal-status" aria-labelledby="terminal-status-title">
       <h2 id="terminal-status-title" className="sr-only">System status</h2>
       {GRAPHS.map((metrics) => (
-        <div className="terminal-metric" key={metrics[0]} title={metrics.map((id) => `${SERIES[id].name} ${values[id]}`).join(', ')}>
+        <div className="terminal-metric" key={metrics[0]}>
           {metrics.map((id) => (
             <Fragment key={id}>
               <span className="terminal-metric-label" data-metric={id} aria-hidden="true">{SERIES[id].label}</span>
               <span className="sr-only">{SERIES[id].name}</span>
-              <span>{values[id]}</span>
+              <span>{now ? SERIES[id].show(now[id]) : '—'}</span>
             </Fragment>
           ))}
           <Graph metrics={metrics} history={history} />

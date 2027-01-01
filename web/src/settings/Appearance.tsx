@@ -27,6 +27,17 @@ export function Appearance({ settings, dark, set }: { settings: Settings; dark: 
       </Row></label>
       <CityPicker city={settings.city} choose={(city) => set({ city })} />
     </Card>
+    <Card title="This Mac">
+      <label className="switch"><Row title="Show the Mac’s numbers in the menu bar" note="CPU, RAM, GPU and network. Off also hides the tiles.">
+        <input type="checkbox" role="switch" checked={settings.menuBarStats} onChange={(event) => set({ menuBarStats: event.target.checked })} />
+      </Row></label>
+      <label className="switch"><Row title="Show graphs above the terminal" note="CPU, RAM and network">
+        <input type="checkbox" role="switch" checked={settings.terminalGraphs} onChange={(event) => set({ terminalGraphs: event.target.checked })} />
+      </Row></label>
+      <label className="switch"><Row title="Tell me when the Mac is under heavy pressure" note="Joy’s card stays until you click Dismiss">
+        <input type="checkbox" role="switch" checked={settings.pressureAlert} onChange={(event) => set({ pressureAlert: event.target.checked })} />
+      </Row></label>
+    </Card>
     <Card title="App">
       <Row title="App icon" note="Also chooses the update animation"><Choice name="App icon" kind="icons" chosen={settings.icon} choose={(icon) => set({ icon })}
         options={(Object.keys(APP_ICONS) as Settings['icon'][]).map((value) => ({ value, label: APP_ICONS[value].label, look: <img src={APP_ICONS[value].image} alt="" width="54" height="54" /> }))} /></Row>

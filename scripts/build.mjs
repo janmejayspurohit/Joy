@@ -60,7 +60,7 @@ async function swift(source, name) {
 }
 
 async function buildHelpers() {
-  const results = await Promise.all([swift('ear/JoyEar.swift', 'joy-ear'), swift('shell/JoyEnd.swift', 'joy-end')]);
+  const results = await Promise.all([swift('ear/JoyEar.swift', 'joy-ear'), swift('shell/JoyEnd.swift', 'joy-end'), swift('shell/JoyStats.swift', 'joy-stats')]);
   return results.includes('compiled') ? 'compiled' : 'no change';
 }
 

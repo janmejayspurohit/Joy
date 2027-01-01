@@ -1,6 +1,6 @@
 # Joy
 
-A macOS terminal with split panes, on-device dictation, live system graphs, weather, visual previews and a stay-awake control.
+A macOS terminal with split panes, on-device dictation, the Mac's live numbers in the menu bar, weather, visual previews and a stay-awake control.
 
 Runs on Apple silicon with macOS 26 or later.
 
