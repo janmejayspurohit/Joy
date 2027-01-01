@@ -1,4 +1,4 @@
-import { speed, type Numbers } from './stats.ts';
+import { isHigh, speed, type Numbers } from './stats.ts';
 
 const SHARPNESS = 2;
 const HEIGHT = 22;
@@ -8,6 +8,7 @@ const ARROW = 3.3;
 const STROKE = 1.3;
 const FONT = '"Chakra Petch"';
 const SPEEDS = [{ key: 'up', color: '#ff7a1a', tip: 9.5, step: -2.1, text: 8.6 }, { key: 'down', color: '#7d8fff', tip: 12.5, step: 2.1, text: 19.6 }] as const;
+const TONES = [{ upTo: 50, color: '#2ed176' }, { upTo: 65, color: '#a8e84f' }, { upTo: 75, color: '#ffcd32' }];
 // Bytes a second that light one more arrow.
 const ARROWS = [1e3, 5e4, 1e6, 1e7];
 
@@ -21,11 +22,10 @@ export function calm({ lit, shown }: Flow, bytes: number): Flow {
   return { lit: next, shown: Math.abs(bytes - shown) > shown / 10 ? bytes : shown };
 }
 
-/** Green while there is room, yellow at three quarters, red when full. */
+/** One clear color for each step. Red starts where the tiles turn red. */
 export function tone(percent: number): string {
-  const mix = (from: number[], to: number[], part: number): string => `rgb(${from.map((value, i) => Math.round(value + (to[i] - value) * Math.min(1, Math.max(0, part)))).join()})`;
-  const [green, yellow, red] = [[46, 209, 118], [255, 205, 50], [255, 66, 66]];
-  return percent < 75 ? mix(green, yellow, (percent - 45) / 30) : mix(yellow, red, (percent - 75) / 20);
+  if (isHigh(percent)) return '#ff4242';
+  return TONES.find(({ upTo }) => percent <= upTo)?.color ?? '#ff8a1f';
 }
 
 const flow: Record<'up' | 'down', Flow> = { up: { lit: 0, shown: 0 }, down: { lit: 0, shown: 0 } };

@@ -24,8 +24,9 @@ test('the network number ignores small changes, and an arrow goes out only at ha
   assert.deepEqual(calm(busy, 400_000), { lit: 2, shown: 400_000 });
 });
 
-test('the bars go from green over yellow to red', () => {
-  assert.deepEqual([0, 45, 75, 95, 100].map(tone), ['rgb(46,209,118)', 'rgb(46,209,118)', 'rgb(255,205,50)', 'rgb(255,66,66)', 'rgb(255,66,66)']);
+test('the bars are green, light green, yellow, orange, and red where the tiles turn red', () => {
+  assert.deepEqual([0, 50, 51, 65, 66, 75, 76, 85, 86, 100].map(tone),
+    ['#2ed176', '#2ed176', '#a8e84f', '#a8e84f', '#ffcd32', '#ffcd32', '#ff8a1f', '#ff8a1f', '#ff4242', '#ff4242']);
 });
 
 test('the card comes once for full memory, and again only after a calm minute', () => {
