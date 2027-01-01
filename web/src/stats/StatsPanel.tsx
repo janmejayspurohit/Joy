@@ -8,6 +8,8 @@ const SPAN_MS = 60_000;
 const LEAD_MS = 1300;
 // Wide enough for the part that is still to come.
 const OVERHANG = 1.05;
+// Room for the glow above a full line.
+const HEADROOM = 8;
 const COLORS = { cpu: '#22d3ff', ram: '#22c06a', gpu: '#c77dff', up: '#ff7a1a', down: '#7d8fff' };
 const HIGH_COLOR = '#ff4d52';
 const METERS = [{ key: 'cpu', name: 'CPU' }, { key: 'ram', name: 'RAM' }, { key: 'gpu', name: 'GPU' }] as const;
@@ -18,14 +20,8 @@ function part(key: keyof Numbers, value: number): number {
   return Math.min(1, Math.max(0.03, height));
 }
 
-type Area = { color: string; top: number; height: number; hanging?: boolean };
-
-function drawLine(context: CanvasRenderingContext2D, samples: Sample[], key: keyof Numbers, width: number, { color, top, height, hanging }: Area): void {
-  const points = samples.map((sample) => {
-    const rise = part(key, sample[key]) * height;
-    return { x: width * (1 - (Date.now() - LEAD_MS - sample.at) / SPAN_MS), y: hanging ? top + rise : top + height - rise };
-  });
-  const base = hanging ? top : top + height;
+function drawLine(context: CanvasRenderingContext2D, samples: Sample[], key: keyof Numbers, color: string, width: number, height: number): void {
+  const points = samples.map((sample) => ({ x: width * (1 - (Date.now() - LEAD_MS - sample.at) / SPAN_MS), y: height - part(key, sample[key]) * (height - HEADROOM) }));
   context.beginPath();
   points.forEach(({ x, y }, i) => {
     if (i === 0) { context.moveTo(x, y); return; }
@@ -36,9 +32,9 @@ function drawLine(context: CanvasRenderingContext2D, samples: Sample[], key: key
   Object.assign(context, { strokeStyle: color, lineWidth: 2, shadowColor: color, shadowBlur: 9 * devicePixelRatio });
   context.stroke();
   context.shadowBlur = 0;
-  context.lineTo(points[points.length - 1].x, base);
-  context.lineTo(points[0].x, base);
-  const fill = context.createLinearGradient(0, hanging ? top + height : top, 0, base);
+  context.lineTo(points[points.length - 1].x, height);
+  context.lineTo(points[0].x, height);
+  const fill = context.createLinearGradient(0, HEADROOM, 0, height);
   fill.addColorStop(0, `${color}88`);
   fill.addColorStop(1, `${color}08`);
   context.fillStyle = fill;
@@ -46,7 +42,7 @@ function drawLine(context: CanvasRenderingContext2D, samples: Sample[], key: key
 }
 
 // Drawn once for each reading and then only moved, so the graphs hardly show up in their own GPU number.
-function Graph({ samples, metrics }: { samples: Sample[]; metrics: (keyof Numbers)[] }): ReactElement {
+function Graph({ samples, metric, color = COLORS[metric] }: { samples: Sample[]; metric: keyof Numbers; color?: string }): ReactElement {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(function draw() {
     const canvas = ref.current;
@@ -57,17 +53,16 @@ function Graph({ samples, metrics }: { samples: Sample[]; metrics: (keyof Number
     canvas.width = Math.round(clientWidth * devicePixelRatio);
     canvas.height = Math.round(height * devicePixelRatio);
     context.scale(devicePixelRatio, devicePixelRatio);
-    const areas: Area[] = metrics.length === 1 ? [{ color: isHigh(samples[samples.length - 1][metrics[0]]) ? HIGH_COLOR : COLORS[metrics[0]], top: 10, height: height - 10 }]
-      : [{ color: COLORS.up, top: 4, height: height / 2 - 5 }, { color: COLORS.down, top: height / 2 + 1, height: height / 2 - 5, hanging: true }];
-    metrics.forEach((key, i) => drawLine(context, samples, key, width, areas[i]));
+    drawLine(context, samples, metric, color, width, height);
     const glide = canvas.animate({ transform: ['none', `translateX(-${width}px)`] }, SPAN_MS);
     return () => glide.cancel();
-  }, [samples, metrics]);
+  }, [samples, metric, color]);
   return <canvas ref={ref} style={{ width: `${100 * OVERHANG}%` }} aria-hidden="true" />;
 }
 
-const SINGLE: Record<'cpu' | 'ram' | 'gpu', (keyof Numbers)[]> = { cpu: ['cpu'], ram: ['ram'], gpu: ['gpu'] };
-const NETWORK: (keyof Numbers)[] = ['up', 'down'];
+function Heartbeat(): ReactElement {
+  return <svg className="heartbeat" viewBox="0 0 32 18" aria-hidden="true"><path d="M1 9.5h7l2-3 3 8.5 3.5-13 3 9.5 1.5-2H31" pathLength="1" /></svg>;
+}
 
 export function StatsPanel(): ReactElement {
   const [samples, setSamples] = useState<Sample[]>([]);
@@ -86,20 +81,20 @@ export function StatsPanel(): ReactElement {
   const [title, hint] = words(pressure);
   return (
     <main className="stats-panel" aria-label="This Mac">
-      <header>
-        <div><h1 data-level={pressure.level}>{title}</h1><p>{hint}</p></div>
+      <header data-level={pressure.level}>
+        <h1>{title}</h1><Heartbeat /><p>{hint}</p>
         <CloseButton onClick={() => window.close()} />
       </header>
-      {METERS.map(({ key, name }) => (
-        <section key={key} data-high={now && isHigh(now[key]) ? '' : undefined}><h2>{name}</h2><strong>{now ? `${Math.round(now[key])}%` : '–'}</strong><Graph samples={samples} metrics={SINGLE[key]} /></section>
-      ))}
-      <section>
+      {METERS.map(({ key, name }) => {
+        const high = now && isHigh(now[key]);
+        return <section key={key} data-high={high ? '' : undefined}><h2>{name}</h2><strong>{now ? `${Math.round(now[key])}%` : '–'}</strong><Graph samples={samples} metric={key} color={high ? HIGH_COLOR : undefined} /></section>;
+      })}
+      <section className="stats-network">
         <h2>Network</h2>
         {(['up', 'down'] as const).map((key) => {
           const [amount, unit] = speed(now?.[key] ?? 0);
-          return <strong key={key} className="stats-speed" data-way={key} aria-label={`${key === 'up' ? 'Upload' : 'Download'} ${amount} ${unit}`}>{key === 'up' ? '↑' : '↓'} {amount} <small>{unit}</small></strong>;
+          return <div key={key}><strong data-way={key} aria-label={`${key === 'up' ? 'Upload' : 'Download'} ${amount} ${unit}`}>{key === 'up' ? '↑' : '↓'} {amount} <small>{unit}</small></strong><Graph samples={samples} metric={key} /></div>;
         })}
-        <Graph samples={samples} metrics={NETWORK} />
       </section>
     </main>
   );

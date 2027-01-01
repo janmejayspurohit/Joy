@@ -6,8 +6,8 @@ export type Cause = 'memory' | 'cpu' | 'heat' | 'gpu';
 export type Pressure = { level: 0 | 1 | 2; cause?: Cause };
 
 const HIGH_PERCENT = 85;
-const BUSY: Record<Cause, string> = { memory: 'Memory is climbing fast', cpu: 'The CPU is at full burn', heat: 'The Mac feels the sun', gpu: 'The GPU is painting like crazy' };
-const HEAVY: Partial<typeof BUSY> = { memory: 'Memory is flooding', cpu: 'The CPU is throwing lightning', heat: 'The Mac is a desert at noon' };
+const BUSY: Record<Cause, string> = { memory: 'Memory is climbing fast', cpu: 'CPU is at full burn', heat: 'Mac feels the sun', gpu: 'GPU is painting like crazy' };
+const HEAVY: Partial<typeof BUSY> = { memory: 'Memory is flooding', cpu: 'CPU is throwing lightning', heat: 'Mac is a desert at noon' };
 
 /** Judges the number as it is shown, so 85% is never red and 86% always is. */
 export function isHigh(percent: number): boolean {

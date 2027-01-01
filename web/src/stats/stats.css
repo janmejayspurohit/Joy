@@ -3,23 +3,29 @@ body:has(.stats-panel, .pressure-card) { background: none; cursor: default; user
 .stats-panel, .pressure-card { border: 1px solid rgb(255 255 255 / 0.14); border-radius: 18px; color: #e9e9ec; font-size: 13px; line-height: 1.45; }
 .stats-panel p, .pressure-card p { margin: 0; }
 .stats-panel { display: grid; grid-template: auto 1fr 1fr / 1fr 1fr; gap: 9px; height: 100%; padding: 14px; background: #15171c; }
-.stats-panel > header { grid-column: 1 / -1; display: flex; align-items: start; justify-content: space-between; margin-block-end: 2px; }
-.stats-panel h1 { margin: 0; color: #3fdc85; font: 600 17px/1.35 var(--display); }
-.stats-panel h1[data-level="1"] { color: #ffcd32; }
-.stats-panel h1[data-level="2"] { color: #ff5f5f; }
+.stats-panel > header { --level: #3fdc85; grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; margin-block-end: 2px; white-space: nowrap; }
+.stats-panel > header[data-level="1"] { --level: #ffcd32; }
+.stats-panel > header[data-level="2"] { --level: #ff5f5f; }
+.stats-panel h1 { margin: 0; color: var(--level); font: 600 17px/1.35 var(--display); }
 .stats-panel header p { color: #a3a5ad; font-size: 12.5px; }
+.stats-panel .preview-close { inline-size: 20px; min-block-size: 20px; margin-inline-start: auto; }
+.stats-panel .preview-close svg { width: 12px; height: 12px; }
+.heartbeat { flex: none; width: 32px; height: 18px; fill: none; stroke: var(--level); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .stats-panel section { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 10px 12px; border-radius: 13px; background: #0c0d11; overflow: hidden; }
 .stats-panel h2 { margin: 0; color: #a3a5ad; font: 500 12.5px/1.45 var(--display); }
 .stats-panel strong { font: 600 27px/1.25 var(--display); font-variant-numeric: tabular-nums; }
 .stats-panel section[data-high] { background: linear-gradient(#5c1216, #3a0b0e); box-shadow: inset 0 0 0 1px #ff4d5299; }
 .stats-panel [data-high] h2 { color: #ffb3b3; }
 .stats-panel [data-high] strong { color: #ff7376; }
-.stats-panel .stats-speed { font-size: 16.5px; line-height: 1.35; white-space: nowrap; }
-.stats-speed[data-way="up"] { color: #ff8a3a; }
-.stats-speed[data-way="down"] { color: #93a2ff; }
-.stats-speed small { color: #a3a5ad; font-size: 12.5px; }
-.stats-panel canvas { position: absolute; bottom: 0; left: 0; height: 76px; }
-.stats-panel .stats-speed ~ canvas { height: 62px; }
+.stats-panel canvas { position: absolute; bottom: 0; left: 0; height: 42px; }
+.stats-panel .stats-network { display: grid; grid-template: auto 1fr / 1fr 1fr; padding: 0; }
+.stats-network h2 { grid-column: 1 / -1; padding: 10px 12px 0; }
+.stats-network > div { position: relative; padding-inline-start: 12px; overflow: hidden; }
+.stats-network > div + div { padding-inline-start: 9px; border-inline-start: 1px solid rgb(255 255 255 / 0.08); }
+.stats-network strong { display: block; font-size: 15px; line-height: 1.5; white-space: nowrap; }
+.stats-network [data-way="up"] { color: #ff8a3a; }
+.stats-network [data-way="down"] { color: #93a2ff; }
+.stats-network small { color: #a3a5ad; font-size: 11.5px; }
 .pressure-card { display: grid; grid-template-columns: 38px 1fr; gap: 4px 12px; padding: 13px 14px; border-color: #ff4a4a88; background: #26282f; }
 .pressure-card h1 { margin: 0; font: 650 14px/1.45 var(--sans); }
 .pressure-card p { color: #d2d3d9; }
@@ -28,6 +34,8 @@ body:has(.stats-panel, .pressure-card) { background: none; cursor: default; user
 .pressure-card button:last-child { background: #0a7aff; }
 @media (prefers-reduced-motion: no-preference) {
   .stats-panel { animation: stats-in 0.16s var(--ease); }
+  .heartbeat path { stroke-dasharray: 0.7 0.3; animation: heart-beats 1.8s linear infinite; }
+  @keyframes heart-beats { to { stroke-dashoffset: -1; } }
   .pressure-card { animation: card-in 0.38s var(--ease); }
   @keyframes stats-in { from { opacity: 0; transform: translateY(-8px) scale(0.96); } }
   @keyframes card-in { from { opacity: 0; transform: translateX(100%); } }

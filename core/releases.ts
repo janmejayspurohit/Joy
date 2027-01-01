@@ -4,7 +4,7 @@ export type Release = { version: string; notes: Note[] };
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
   { version: '0.2.27', notes: [
-    { title: 'Tiles that turn red', text: 'CPU, RAM or GPU above 85% turns its whole tile red, and the words on top now say how the Mac feels. The CPU is electric blue, and the tiles have a close button.' },
+    { title: 'Tiles that turn red', text: 'CPU, RAM or GPU above 85% turns its whole tile red, and so does its small bar in the menu bar. The tiles are flatter, say how the Mac feels, and have a close button.' },
     { title: 'Your words stay readable', text: 'While you speak, the dark background and the sound bars stay when the menu bar numbers or another app come to the front.' },
     { title: 'What’s new keeps its size', text: 'This card no longer grows with the number of notes. The list scrolls inside it.' },
   ] },

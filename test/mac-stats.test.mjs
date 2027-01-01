@@ -54,7 +54,7 @@ test('a red tile never stands under a word that says all is fine', () => {
   assert.deepEqual([85, 85.4, 85.5, 100].map(isHigh), [false, false, true, true]);
   const say = (change) => words(new PressureWatch().judge({ ...CALM, ...change }, 0)).join(': ');
   assert.deepEqual([{}, { ram: 86 }, { cpu: 86 }, { gpu: 86 }, { heat: 2 }, { gpu: 99, pressure: 4 }].map(say),
-    ['Chilling: Give me more.', 'Engines lit: Memory is climbing fast', 'Engines lit: The CPU is at full burn', 'Engines lit: The GPU is painting like crazy', 'Engines lit: The Mac feels the sun', 'Perfect storm!: Memory is flooding']);
+    ['Chilling: Give me more.', 'Engines lit: Memory is climbing fast', 'Engines lit: CPU is at full burn', 'Engines lit: GPU is painting like crazy', 'Engines lit: Mac feels the sun', 'Perfect storm!: Memory is flooding']);
 });
 
 test('the helper reads this Mac, names the biggest app, and ends with Joy', async () => {

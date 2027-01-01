@@ -4,7 +4,7 @@ import { MacStats } from './macStats.ts';
 
 // Lets macOS keep the numbers where the user dragged them.
 const PLACE_ID = '7c6b3d0e-2f4b-4a53-9a52-6d1f0f6b8e21';
-const PANEL = { width: 372, height: 394 };
+const PANEL = { width: 372, height: 272 };
 const CARD = { width: 356, height: 128 };
 const MARGIN = 14;
 const MAX_CARD_HEIGHT = 400;
