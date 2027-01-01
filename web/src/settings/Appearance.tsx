@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { APP_ICONS } from '../appIcons.ts';
 import type { Settings } from '../client.ts';
 import { ACCENTS, THEMES } from '../themes.ts';
+import { CityPicker } from './CityPicker.tsx';
 import { Card, Choice, Row } from './rows.tsx';
 import { ThemePicture } from './ThemePicture.tsx';
 
@@ -21,6 +22,7 @@ export function Appearance({ settings, dark, set }: { settings: Settings; dark: 
       <label className="switch"><Row title="Sky in the sidebar" note={settings.sky ? 'On: the sky outside fills the strip, and moves with the weather logo' : 'Off: a plain strip, and the weather logo stands still'}>
         <input type="checkbox" role="switch" checked={settings.sky} onChange={(event) => set({ sky: event.target.checked })} />
       </Row></label>
+      <CityPicker city={settings.city} choose={(city) => set({ city })} />
     </Card>
     <Card title="App">
       <Row title="App icon" note="Also chooses the update animation"><Choice name="App icon" kind="icons" chosen={settings.icon} choose={(icon) => set({ icon })}

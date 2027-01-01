@@ -1,10 +1,9 @@
 import type { AppIcon, City } from '../../core/settings.ts';
-import type { AwakeDuration, AwakeState } from './awake.ts';
-import type { Microphones, Permission, Permissions } from './permissions.ts';
+import type { AwakeDuration } from './awake.ts';
+import type { Microphones, PermissionStatus } from './permissions.ts';
 import type { OutgoingFile } from './terminals/fileDrop.ts';
 import type { TerminalMetrics } from './terminals/terminalMetrics.ts';
 import type { EarLine } from './voice/dictation.ts';
-import type { SpaceShortcut, SpaceShortcutState } from './voice/spaceKeys.ts';
 import type { UpdateState } from './updates.ts';
 import type { Conditions } from './weather/conditions.ts';
 
@@ -25,8 +24,6 @@ declare global {
       terminalMetrics?: () => Promise<TerminalMetrics | undefined>;
       onFullScreen?: (fn: (full: boolean) => void) => () => void;
       onTerminalClose?: (fn: (scope: 'one' | 'all') => void) => () => void;
-      permissions?: () => Promise<Permissions | undefined>;
-      fixPermission?: (name: Permission) => Promise<Permissions | undefined>;
       setIcon?: (name: AppIcon) => void;
       quit?: () => void;
       findFiles?: (cwd: string, paths: string[]) => Promise<(string | undefined)[]>;
@@ -40,9 +37,9 @@ declare global {
       install: () => void;
     };
     joyAwake?: {
-      state: () => Promise<AwakeState>;
+      state: () => Promise<AwakeDuration | null>;
       set: (duration: AwakeDuration | null, onlyWhileActive?: boolean) => void;
-      onState: (fn: (state: AwakeState) => void) => () => void;
+      onState: (fn: (duration: AwakeDuration | null) => void) => () => void;
     };
     joyEar?: {
       start: (id: string) => void;
@@ -54,9 +51,10 @@ declare global {
       setRecordingsFolder?: (path: string | null) => void;
       chooseRecordingsFolder?: () => Promise<string | undefined>;
       showRecordings?: () => void;
-      spaceState?: () => Promise<SpaceShortcutState>;
-      onSpaceState?: (fn: (state: SpaceShortcutState) => void) => () => void;
-      onSpaceShortcut?: (fn: (gesture: SpaceShortcut) => void) => () => void;
+      access?: () => Promise<PermissionStatus | undefined>;
+      allow?: () => Promise<PermissionStatus | undefined>;
+      talkKey?: () => Promise<boolean | undefined>;
+      onTalkKey?: (fn: () => void) => () => void;
     };
   }
 }

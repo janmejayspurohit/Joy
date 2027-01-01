@@ -179,7 +179,6 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .stayup-slider { appearance: none; writing-mode: vertical-lr; direction: rtl; width: 12px; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; background: linear-gradient(var(--ink-3), var(--ink-3)) center / 4px 100% no-repeat; cursor: pointer; }
 .stayup-slider:focus-visible { outline: 0; }
 .stayup-slider::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 58%, transparent); }
-button.stayup-warning { display: grid; place-items: center; width: var(--icon-button-width); height: 20px; min-height: 0; padding: 0; border: 1px solid var(--grid); border-radius: var(--r-sm); background: var(--raised); color: var(--bad); font: 700 13px/1 var(--sans); }
 @media (prefers-reduced-motion: reduce) {
   .stayup-menu { transition: none; }
 }

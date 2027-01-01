@@ -65,7 +65,7 @@ async function openWindow() {
   serveUi(join(process.env.APP_DIR, 'web'));
   ipcMain.handle('terminal-metrics', readTerminalMetrics);
   ipcMain.handle('window-picture', (event, area) => takePicture(event.sender, area));
-  const services = new Services(process.env.APP_DIR);
+  const services = new Services(process.env.APP_DIR, () => {});
   const { port, token } = await services.start();
   const { webContents } = new BrowserWindow({ show: false, width: 1560, height: 980, webPreferences: {
     preload: join(process.env.APP_DIR, 'preload.cjs'), contextIsolation: true, sandbox: true,
@@ -100,7 +100,7 @@ scenario(async () => {
   result.page = await (await net.fetch('joy://app/')).text();
   result.outside = [await status('joy://app/..%2fsecret.txt'), await status('joy://other/index.html')];
 
-  const services = new Services(process.env.APP_DIR);
+  const services = new Services(process.env.APP_DIR, () => {});
   const link = await services.start();
   result.hello = await hello(link);
   await terminals({ op: 'open', id: 'kept', cmd: 'sleep 60' });
@@ -113,7 +113,7 @@ scenario(async () => {
   services.stop({ keepTerminals: true });
   await wait(300);
   result.keptAfterWindowRestart = await terminals();
-  const next = new Services(process.env.APP_DIR);
+  const next = new Services(process.env.APP_DIR, () => {});
   await next.start();
   result.adopted = await terminals();
   next.stop({ keepTerminals: false });
@@ -145,7 +145,6 @@ scenario(async () => {
   ipcMain.on('ear-stop', () => { stops += 1; });
   const space = () => webContents.executeJavaScript("document.querySelector('.xterm-helper-textarea').dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true, cancelable: true }))");
   for (let i = 0; i < 3; i += 1) await space();
-  webContents.send('ear-space-shortcut', 'space');
   await until(async () => dictation);
   const box = (selector) => webContents.executeJavaScript('(({ top, bottom, height }) => ({ top, bottom, height }))(document.querySelector(' + JSON.stringify(selector) + ').getBoundingClientRect())');
   const card = await box('.term-dictation-card');
@@ -157,6 +156,11 @@ scenario(async () => {
   result.stopsAfterThreeSpaces = stops;
   await space();
   result.stopsAfterLaterSpace = stops;
+  webContents.send('ear', { id: dictation, type: 'status', final: false, text: 'exited' });
+  const first = dictation;
+  await until(async () => { webContents.send('ear-talk'); await wait(50); return dictation !== first; });
+  webContents.send('ear-talk');
+  result.talkKeyStops = await until(async () => stops === 2).then(() => true, () => false);
   services.stop({ keepTerminals: false });
   await wait(300);
 });
@@ -577,15 +581,19 @@ class Tray {
   removeAllListeners() {}
   destroy() {}
 }
+// Presses ⌃⌥Space once the page listens, and again a second later.
+function register(key, press) {
+  if (key === 'Control+Alt+Space') electron.ipcMain.once('weather-city', () => { setTimeout(press, 500); setTimeout(press, 1500); });
+  return true;
+}
 const load = Module._load;
-Module._load = (name, ...rest) => name === 'electron' ? { ...electron, BrowserWindow, Tray, globalShortcut: { register() {}, unregisterAll() {} } } : load(name, ...rest);
+Module._load = (name, ...rest) => name === 'electron' ? { ...electron, BrowserWindow, Tray, globalShortcut: { register, unregisterAll() {} } } : load(name, ...rest);
 require('./main.cjs');
 `;
 
-// Double-taps space twice, a second apart. In between, it hears one phrase and is stopped in the middle of the next.
+// Hears one phrase and is stopped in the middle of the next.
 const EAR = `#!/bin/bash
 case "$1" in
-  --watch-space) echo ready; sleep 0.5; echo space; echo double-space; sleep 1; echo space; echo double-space; exec cat > /dev/null ;;
   --*) echo '{}' ;;
   *)
     trap 'echo "{\\"type\\":\\"text\\",\\"text\\":\\"The second phrase.\\",\\"final\\":true}"; echo "{\\"type\\":\\"status\\",\\"text\\":\\"stopped\\",\\"final\\":false}"; exit 0' TERM
@@ -599,7 +607,6 @@ esac
 // Is stopped while the speech model is still loading, and would only answer once that is done.
 const SLOW_EAR = `#!/bin/bash
 case "$1" in
-  --watch-space) echo ready; sleep 0.5; echo space; echo double-space; sleep 0.5; echo space; echo double-space; exec cat > /dev/null ;;
   --*) echo '{}' ;;
   *) trap '' TERM; exec sleep 30 ;;
 esac
@@ -633,13 +640,13 @@ test('Core and the terminals survive the restarts they should, and a quit ends e
   });
 });
 
-test('the built window draws its graphs, a full-screen program is whole again after a reload, and dictation survives a third space', { timeout: 40000 }, async (t) => {
+test('the built window draws its graphs, a full-screen program is whole again after a reload, dictation survives a third space, and ⌃⌥Space starts and stops it', { timeout: 40000 }, async (t) => {
   await buildApp();
   const program = join(mkdtempSync(join(tmpdir(), 'joy-program-')), 'program.mjs');
   t.after(() => rmSync(dirname(program), { recursive: true, force: true }));
   writeFileSync(program, FULL_SCREEN_PROGRAM);
   const { result, errors } = await runInElectron(t, WINDOW, { PROGRAM: `'${process.execPath}' '${program}'` });
-  assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true, linesMoveUp: true, stopsAfterThreeSpaces: 0, stopsAfterLaterSpace: 1 }, errors);
+  assert.deepEqual(result, { graphs: 3, panes: 1, terminals: 1, drawn: true, replayed: true, redrawn: true, linesMoveUp: true, stopsAfterThreeSpaces: 0, stopsAfterLaterSpace: 1, talkKeyStops: true }, errors);
 });
 
 function chatFolder(t) {
@@ -752,7 +759,7 @@ function savedRecording(dir) {
   return readFileSync(join(dir, files[0]), 'utf8');
 }
 
-test('double-tapping space off screen records to the Desktop or the chosen folder, and doing it again saves it', { timeout: 40000 }, async (t) => {
+test('⌃⌥Space off screen records to the Desktop or the chosen folder, and doing it again saves it', { timeout: 40000 }, async (t) => {
   await buildApp();
   const recordingsFolder = mkdtempSync(join(tmpdir(), 'joy-chosen-'));
   t.after(() => rmSync(recordingsFolder, { recursive: true, force: true }));

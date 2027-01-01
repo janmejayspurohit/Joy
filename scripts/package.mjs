@@ -26,9 +26,7 @@ const PLIST = {
   LSMinimumSystemVersion: '26.0',
   NSMicrophoneUsageDescription: 'Joy uses the microphone for on-device dictation.',
   NSSpeechRecognitionUsageDescription: 'Joy transcribes your dictation on this Mac.',
-  NSAppleEventsUsageDescription: 'Joy asks System Events for the key press that keeps you from showing as away. Programs in your terminals may ask too.',
-  NSLocationUsageDescription: 'Joy uses your approximate location to show local weather and daylight in the sidebar.',
-  NSLocationWhenInUseUsageDescription: 'Joy uses your approximate location to show local weather and daylight in the sidebar.',
+  NSAppleEventsUsageDescription: 'A program in one of your terminals wants to control another app.',
 };
 
 async function assemble() {
@@ -55,8 +53,8 @@ async function codesign(...args) {
 }
 
 async function sign() {
-  // --deep skips Resources, and macOS ties the location permission to the helper's own signature.
-  await codesign(...['joy-ear', 'joy-locate'].map((name) => join(contents, 'Resources', 'app', 'bin', name)));
+  // --deep skips Resources.
+  await codesign(join(contents, 'Resources', 'app', 'bin', 'joy-ear'));
   await codesign('--deep', JOY);
   await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', JOY]);
   return signer() === '-' ? 'no certificate' : signer();

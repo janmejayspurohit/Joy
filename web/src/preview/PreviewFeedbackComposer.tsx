@@ -138,17 +138,17 @@ export function PreviewFeedbackComposer({ value, onChange, onSubmit, images, onA
       previous = { time: event.timeStamp, draft, expected: `${draft.slice(0, first)} ${draft.slice(last)}`, caret: first + 1 };
     }
 
-    const offSpace = ear?.onSpaceShortcut?.((gesture) => {
+    const offTalkKey = ear?.onTalkKey?.(() => {
       if (!editor.current?.closest('dialog[open]')) return;
       const current = getPhase();
       if (current === 'listening') stopAndSend();
-      else if (current === 'idle' && gesture === 'double-space' && !document.hidden) toggleMic();
+      else if (current === 'idle' && !document.hidden) toggleMic();
     });
     window.addEventListener('keydown', shortcut, true);
     window.addEventListener('blur', resetTaps);
     window.addEventListener('pointerdown', resetTaps);
     return function cleanup(): void {
-      offSpace?.();
+      offTalkKey?.();
       window.removeEventListener('keydown', shortcut, true);
       window.removeEventListener('blur', resetTaps);
       window.removeEventListener('pointerdown', resetTaps);

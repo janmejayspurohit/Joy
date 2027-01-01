@@ -3,6 +3,13 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.26', notes: [
+    { title: 'Easy on the battery', text: 'Joy keeps the Mac awake while a terminal prints, and lets go 10 minutes after the last output on battery, or 30 minutes plugged in. Out of sight, it also stops looking up the weather and saving the layout.' },
+    { title: 'The coffee cup only keeps the Mac awake', text: 'It no longer presses keys.' },
+    { title: 'One permission instead of five', text: 'Joy needs only the microphone. You can switch off Accessibility, Automation, Input Monitoring and Location for Joy in System Settings.' },
+    { title: 'Talk from any app with ⌃⌥Space', text: 'Press it to start and again to stop. In Joy, Space twice works as before.' },
+    { title: 'Your city for the sky', text: 'Joy takes it from your time zone. Choose another one in Settings, Appearance, Sidebar.' },
+  ] },
   { version: '0.2.25', notes: [
     { title: 'Your half-typed message stays yours', text: 'When a preview answer is sent while you type in the chat, your words are put aside and come back right after it. Half a command, like /mod, comes back with Ctrl+S.' },
   ] },

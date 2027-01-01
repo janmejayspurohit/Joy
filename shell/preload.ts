@@ -1,8 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { SpaceShortcut, SpaceShortcutState } from '../web/src/voice/spaceKeys.ts';
 import type { AppIcon, City } from '../core/settings.ts';
 import type { AwakeDuration } from '../web/src/awake.ts';
-import type { Microphones, Permission, Permissions } from '../web/src/permissions.ts';
+import type { Microphones, PermissionStatus } from '../web/src/permissions.ts';
 import type { UpdateState } from '../web/src/updates.ts';
 import type { Conditions } from '../web/src/weather/conditions.ts';
 import type { OutgoingFile } from '../web/src/terminals/fileDrop.ts';
@@ -43,8 +42,6 @@ const joy = {
     return function stop(): void { awaitingInitial = false; off(); };
   },
   onTerminalClose: function onTerminalClose(fn: (scope: 'one' | 'all') => void): () => void { return listen('terminal-close', fn); },
-  permissions: function permissions(): Promise<Permissions | undefined> { return ipcRenderer.invoke('permissions'); },
-  fixPermission: function fixPermission(name: Permission): Promise<Permissions | undefined> { return ipcRenderer.invoke('permission-fix', name); },
   setIcon: function setIcon(name: AppIcon): void { ipcRenderer.send('app-icon', name); },
   quit: function quit(): void { ipcRenderer.send('main-quit'); },
   findFiles: function findFiles(cwd: string, paths: string[]): Promise<(string | undefined)[]> { return ipcRenderer.invoke('find-files', cwd, paths); },
@@ -52,9 +49,9 @@ const joy = {
 };
 
 const awake = {
-  state: function state(): Promise<unknown> { return ipcRenderer.invoke('awake-state'); },
+  state: function state(): Promise<AwakeDuration | null> { return ipcRenderer.invoke('awake-state'); },
   set: function set(duration: AwakeDuration | null, onlyWhileActive?: boolean): void { ipcRenderer.send('awake-set', duration, onlyWhileActive); },
-  onState: function onState(fn: (state: unknown) => void): () => void { return listen('awake-state', fn); },
+  onState: function onState(fn: (duration: AwakeDuration | null) => void): () => void { return listen('awake-state', fn); },
 };
 
 const updates = {
@@ -75,9 +72,10 @@ const ear = {
   setRecordingsFolder: function setRecordingsFolder(path: string | null): void { ipcRenderer.send('recordings-folder', path); },
   chooseRecordingsFolder: function chooseRecordingsFolder(): Promise<string | undefined> { return ipcRenderer.invoke('choose-recordings-folder'); },
   showRecordings: function showRecordings(): void { ipcRenderer.send('show-recordings'); },
-  spaceState: function spaceState(): Promise<SpaceShortcutState> { return ipcRenderer.invoke('ear-space-state'); },
-  onSpaceState: function onSpaceState(fn: (state: SpaceShortcutState) => void): () => void { return listen('ear-space-state', fn); },
-  onSpaceShortcut: function onSpaceShortcut(fn: (gesture: SpaceShortcut) => void): () => void { return listen('ear-space-shortcut', fn); },
+  access: function access(): Promise<PermissionStatus | undefined> { return ipcRenderer.invoke('microphone-access'); },
+  allow: function allow(): Promise<PermissionStatus | undefined> { return ipcRenderer.invoke('microphone-allow'); },
+  talkKey: function talkKey(): Promise<boolean | undefined> { return ipcRenderer.invoke('ear-talk-key'); },
+  onTalkKey: function onTalkKey(fn: () => void): () => void { return listen('ear-talk', fn); },
 };
 
 if (process.isMainFrame && isJoyPage(location.href, arg('joy-ui-origin'))) {
@@ -85,4 +83,5 @@ if (process.isMainFrame && isJoyPage(location.href, arg('joy-ui-origin'))) {
   contextBridge.exposeInMainWorld('joyAwake', awake);
   contextBridge.exposeInMainWorld('joyEar', ear);
   contextBridge.exposeInMainWorld('joyUpdates', updates);
+  document.addEventListener('visibilitychange', () => ipcRenderer.send('window-visible', !document.hidden));
 }

@@ -65,7 +65,7 @@
 .microphone-picker, .city-picker { position: relative; display: flex; align-items: center; gap: 12px; padding: 0 15px 12px; font-size: 13px; }
 .microphone-picker select { flex: 1; min-width: 0; }
 .city-picker input { flex: 1; min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid var(--grid); border-radius: 10px; background: var(--surface); }
-/* Location is the last permission, so there is room above it and none below. */
+/* The city is the last row of its card, so there is more room above it. */
 .city-list { position: absolute; inset: auto 15px calc(100% + 4px); z-index: 1; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--grid); border-radius: var(--r-sm); background: var(--raised); box-shadow: var(--glow); }
 .city-list li { padding: 7px 10px; border-radius: 6px; }
 .city-list [role="option"] { cursor: pointer; }

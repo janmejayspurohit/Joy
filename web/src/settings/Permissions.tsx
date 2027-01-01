@@ -1,45 +1,34 @@
-import { Fragment, useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { Settings } from '../client.ts';
-import { PERMISSIONS, type Microphones, type Permission, type Permissions as Statuses, type PermissionStatus } from '../permissions.ts';
-import { CityPicker } from './CityPicker.tsx';
+import type { Microphones, PermissionStatus } from '../permissions.ts';
 import { MicrophonePicker } from './MicrophonePicker.tsx';
 import { Card, Row, Status } from './rows.tsx';
 
 const STATUS: Record<PermissionStatus, string> = { granted: 'Allowed', denied: 'Not allowed', 'not-determined': 'Not asked yet', unknown: 'Could not check' };
-const NAMES = Object.keys(PERMISSIONS) as Permission[];
 
 export function Permissions({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }): ReactElement {
-  const [statuses, setStatuses] = useState<Statuses>();
+  const [access, setAccess] = useState<PermissionStatus>();
   const [microphones, setMicrophones] = useState<Microphones>();
   const check = useCallback(function check(): void {
     void window.joyEar?.microphones?.().then(setMicrophones);
-    void window.joy?.permissions?.().then((next) => { if (next) setStatuses(next); });
+    void window.joyEar?.access?.().then(setAccess);
   }, []);
   useEffect(function checkOnReturn() {
     check();
     window.addEventListener('focus', check);
     return () => window.removeEventListener('focus', check);
   }, [check]);
-  function fix(name: Permission): void {
-    void window.joy?.fixPermission?.(name).then((next) => { if (next) setStatuses(next); });
-  }
-  if (!statuses) return <p className="setting-note" role="status">Checking…</p>;
-  return (
+  if (!access) return <p className="setting-note" role="status">Checking…</p>;
+  const granted = access === 'granted';
+  const unplugged = granted && microphones?.devices.length === 0;
+  return <>
     <Card>
-      {NAMES.map((name) => {
-        const status = statuses[name];
-        const unplugged = name === 'microphone' && status === 'granted' && microphones?.devices.length === 0;
-        return (
-          <Fragment key={name}>
-            <Row title={PERMISSIONS[name].label} note={PERMISSIONS[name].why}>
-              <Status good={status === 'granted' && !unplugged}>{unplugged ? 'No microphone connected' : STATUS[status]}</Status>
-              {status !== 'granted' && <button type="button" aria-label={`Fix ${PERMISSIONS[name].label}`} onClick={() => fix(name)}>{status === 'not-determined' ? 'Allow…' : 'Fix…'}</button>}
-            </Row>
-            {name === 'microphone' && status === 'granted' && microphones && microphones.devices.length > 0 && <MicrophonePicker microphones={microphones} chosen={settings.microphone} choose={(microphone) => set({ microphone })} />}
-            {name === 'location' && status !== 'granted' && <CityPicker city={settings.city} choose={(city) => set({ city })} />}
-          </Fragment>
-        );
-      })}
+      <Row title="Microphone" note="Dictation: press Space twice and talk.">
+        <Status good={granted && !unplugged}>{unplugged ? 'No microphone connected' : STATUS[access]}</Status>
+        {!granted && <button type="button" aria-label="Fix Microphone" onClick={() => void window.joyEar?.allow?.().then(setAccess)}>{access === 'not-determined' ? 'Allow…' : 'Fix…'}</button>}
+      </Row>
+      {granted && microphones && microphones.devices.length > 0 && <MicrophonePicker microphones={microphones} chosen={settings.microphone} choose={(microphone) => set({ microphone })} />}
     </Card>
-  );
+    <p className="setting-note">Joy needs no other permission. macOS can still ask in Joy’s name when a program in a terminal wants something, such as your Desktop folder.</p>
+  </>;
 }

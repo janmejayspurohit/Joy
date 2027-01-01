@@ -16,6 +16,5 @@ export type Weather = {
 export type Conditions = {
   latitude: number;
   longitude: number;
-  source: 'device' | 'city' | 'timezone';
   weather?: Weather;
 };

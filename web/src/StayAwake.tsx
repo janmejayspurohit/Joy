@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { AWAKE_BLOCKED, AWAKE_DURATIONS, awakeLabel, type AwakeState } from './awake.ts';
+import { AWAKE_DURATIONS, awakeLabel, type AwakeDuration } from './awake.ts';
 import { CoffeeIcon } from './icons.tsx';
 
 const LAST_DURATION = AWAKE_DURATIONS.length - 1;
@@ -11,8 +11,8 @@ const PUFF: Keyframe[] = [
   { transform: 'translateY(0)', opacity: 1 },
 ];
 
-export function StayAwake({ openPermissions }: { openPermissions: () => void }): ReactElement | null {
-  const [state, setState] = useState<AwakeState>({ duration: null, failed: false });
+export function StayAwake(): ReactElement | null {
+  const [duration, setDuration] = useState<AwakeDuration | null>(null);
   const [draft, setDraft] = useState<number>();
   const timer = useRef<number>(undefined);
   const control = useRef<HTMLDivElement>(null);
@@ -23,19 +23,19 @@ export function StayAwake({ openPermissions }: { openPermissions: () => void }):
     let watching = true;
     const off = bridge.onState(function changed(next) {
       updated = true;
-      if (next.duration === null) {
+      if (next === null) {
         clearTimeout(timer.current);
         setDraft(undefined);
       }
-      setState(next);
+      setDuration(next);
     });
     void bridge.state().then(function initial(next) {
-      if (watching && !updated) setState(next);
+      if (watching && !updated) setDuration(next);
     }).catch(function unavailable() { return undefined; });
     return function stop(): void { watching = false; off(); clearTimeout(timer.current); };
   }, []);
 
-  const awake = state.duration !== null;
+  const awake = duration !== null;
   useEffect(function puffSteam() {
     if (!awake) return undefined;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -56,15 +56,13 @@ export function StayAwake({ openPermissions }: { openPermissions: () => void }):
   }, [awake]);
 
   if (!window.joyAwake) return null;
-  const on = state.duration !== null;
-  const index = draft ?? AWAKE_DURATIONS.indexOf(state.duration ?? 'indefinite');
+  const index = draft ?? AWAKE_DURATIONS.indexOf(duration ?? 'indefinite');
   const selected = AWAKE_DURATIONS[index] ?? 'indefinite';
-  const idle = state.failed ? 'Couldn’t start stay awake' : 'Stay awake';
 
   function toggle(): void {
     clearTimeout(timer.current);
     setDraft(undefined);
-    window.joyAwake?.set(on ? null : 'indefinite');
+    window.joyAwake?.set(awake ? null : 'indefinite');
   }
 
   function slide(next: number): void {
@@ -82,12 +80,11 @@ export function StayAwake({ openPermissions }: { openPermissions: () => void }):
         if (e.key !== 'Escape') return;
         (document.activeElement as HTMLElement | null)?.blur();
       }}>
-      <button type="button" className="icon" aria-pressed={on} title={on ? undefined : idle} onClick={toggle}>
+      <button type="button" className="icon" aria-pressed={awake} title={awake ? undefined : 'Stay awake'} onClick={toggle}>
         <CoffeeIcon /><span className="sr-only">Stay awake</span>
       </button>
-      {on && (
+      {awake && (
         <div className="stayup-menu">
-          {state.blocked && <button type="button" className="stayup-warning" title={AWAKE_BLOCKED} onClick={openPermissions}><span aria-hidden="true">!</span><span className="sr-only" role="alert">{AWAKE_BLOCKED}</span></button>}
           <div className="stayup-panel">
             <span className="stayup-marks" aria-hidden="true">
               {AWAKE_DURATIONS.map((duration, step) => <span key={duration} data-selected={step === index}>{duration === 'indefinite' ? '∞' : awakeLabel(duration)}</span>).reverse()}

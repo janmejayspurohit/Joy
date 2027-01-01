@@ -1,9 +1,7 @@
 import AVFoundation
 import Accelerate
 import CoreAudio
-import CoreGraphics
 import Foundation
-import IOKit.hid
 import os
 import Speech
 
@@ -136,78 +134,6 @@ private final class MicWaveform: @unchecked Sendable {
   }
 }
 
-private final class SpaceMonitor: @unchecked Sendable {
-  let interval: UInt64
-  var firstTap: UInt64?
-  var tap: CFMachPort?
-
-  init(milliseconds: UInt64) {
-    interval = milliseconds * 1_000_000
-  }
-
-  func receive(_ type: CGEventType, _ event: CGEvent) {
-    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-      firstTap = nil
-      if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-      return
-    }
-    let modifiers: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand, .maskSecondaryFn]
-    guard type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 49,
-          event.getIntegerValueField(.keyboardEventAutorepeat) == 0, event.flags.intersection(modifiers).isEmpty else {
-      firstTap = nil
-      return
-    }
-    let now = event.timestamp
-    if let firstTap, now >= firstTap, now - firstTap <= interval {
-      self.firstTap = nil
-      shortcutLine("double-space")
-    } else {
-      firstTap = now
-      shortcutLine("space")
-    }
-  }
-}
-
-private func shortcutLine(_ message: String) {
-  FileHandle.standardOutput.write(Data((message + "\n").utf8))
-}
-
-private func watchSpace(milliseconds: UInt64) {
-  let monitor = SpaceMonitor(milliseconds: milliseconds)
-  let input = FileHandle.standardInput.fileDescriptor
-  let parent = DispatchSource.makeReadSource(fileDescriptor: input, queue: .global())
-  parent.setEventHandler {
-    var byte: UInt8 = 0
-    let count = read(input, &byte, 1)
-    if count == 0 { exit(0) }
-    if count > 0 { DispatchQueue.main.async { monitor.firstTap = nil } }
-  }
-  parent.resume()
-  defer { parent.cancel() }
-
-  if !CGPreflightListenEventAccess() && !CGRequestListenEventAccess() {
-    shortcutLine("permission")
-    return
-  }
-  let mask = (CGEventMask(1) << CGEventType.keyDown.rawValue) | (CGEventMask(1) << CGEventType.flagsChanged.rawValue)
-  guard let tap = CGEvent.tapCreate(
-    tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly, eventsOfInterest: mask,
-    callback: { _, type, event, context in
-      if let context { Unmanaged<SpaceMonitor>.fromOpaque(context).takeUnretainedValue().receive(type, event) }
-      return Unmanaged.passUnretained(event)
-    },
-    userInfo: Unmanaged.passUnretained(monitor).toOpaque()
-  ), let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else {
-    shortcutLine("unavailable")
-    return
-  }
-  monitor.tap = tap
-  CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
-  CGEvent.tapEnable(tap: tap, enable: true)
-  shortcutLine("ready")
-  withExtendedLifetime(monitor) { CFRunLoopRun() }
-}
-
 private struct Microphones: Encodable {
   struct Device: Encodable {
     let id: String
@@ -236,58 +162,12 @@ private func connectedDevice(_ uid: String) -> AudioDeviceID? {
   return status == noErr && device != kAudioObjectUnknown ? device : nil
 }
 
-private func automationAccess(asking: Bool) -> OSStatus {
-  let events = NSAppleEventDescriptor(bundleIdentifier: "com.apple.systemevents")
-  return AEDeterminePermissionToAutomateTarget(events.aeDesc!, typeWildCard, typeWildCard, asking)
-}
-
-// macOS can only answer for an app that is running, and System Events quits when idle.
-private func openSystemEvents() throws {
-  try Process.run(URL(fileURLWithPath: "/usr/bin/open"), arguments: ["-gjb", "com.apple.systemevents"]).waitUntilExit()
-}
-
-private func automationStatus() -> String {
-  switch automationAccess(asking: false) {
-  case noErr: "granted"
-  case OSStatus(errAEEventNotPermitted): "denied"
-  case OSStatus(errAEEventWouldRequireUserConsent): "not-determined"
-  default: "unknown"
-  }
-}
-
-private func inputMonitoringStatus() -> String {
-  switch IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) {
-  case kIOHIDAccessTypeGranted: "granted"
-  case kIOHIDAccessTypeDenied: "denied"
-  default: "not-determined"
-  }
-}
-
 @main
 struct JoyEar {
   static func main() async throws {
     let args = CommandLine.arguments
-    if args.count == 2, args[1] == "--permissions" {
-      try openSystemEvents()
-      let statuses = ["automation": automationStatus(), "inputMonitoring": inputMonitoringStatus()]
-      FileHandle.standardOutput.write(try encoder.encode(statuses))
-      return
-    }
     if args.count == 2, args[1] == "--microphones" {
       FileHandle.standardOutput.write(try encoder.encode(Microphones.connected()))
-      return
-    }
-    if args.count == 3, args[1] == "--request" {
-      if args[2] == "inputMonitoring" { _ = CGRequestListenEventAccess() }
-      if args[2] == "automation" {
-        try openSystemEvents()
-        _ = automationAccess(asking: true)
-      }
-      return
-    }
-    if args.count == 3, args[1] == "--watch-space",
-       let milliseconds = UInt64(args[2]), (100...1000).contains(milliseconds) {
-      watchSpace(milliseconds: milliseconds)
       return
     }
     // Joy asks for a stop with SIGTERM once this has said it is listening; before that it simply ends the process.

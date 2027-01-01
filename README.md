@@ -42,11 +42,13 @@ npm run update                          # test, package, then restart the open J
 
 With Joy open, use `npm run update`: after `package` alone, macOS refuses the running copy the microphone until it restarts.
 
-Without `JOY_SIGN_ID` the app gets an ad hoc signature, and macOS asks for the microphone and location again after every build.
+Without `JOY_SIGN_ID` the app gets an ad hoc signature, and macOS asks for the microphone again after every build.
 
 ## Dictation and recordings
 
-Double-tap space to dictate into the terminal, also from another app while Joy is on screen. When Joy is hidden, minimized, covered or on another desktop, or has no terminal open, the same double tap records instead: what you say is saved as a text file, and double-tapping again stops it. Files go to `~/Desktop/Joy Recordings` unless you choose another folder in Settings → Terminals. File → Show Recordings opens it. Outside Joy this needs the Input Monitoring permission.
+Double-tap space to dictate into the terminal. From another app, ⌃⌥Space starts and stops dictation while Joy is on screen. When Joy is hidden, minimized, covered or on another desktop, or has no terminal open, it records instead: what you say is saved as a text file, and pressing it again stops it. Files go to `~/Desktop/Joy Recordings` unless you choose another folder in Settings → Terminals. File → Show Recordings opens it.
+
+The microphone is the only permission Joy needs. macOS can still ask in Joy's name when a program in a terminal wants something, such as the Desktop folder.
 
 ## The `joy` command
 

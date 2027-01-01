@@ -64,7 +64,9 @@ test('the request asks for the rounded place and exactly the values Joy uses', (
   });
 });
 
-async function service(t, locator, fetch) {
+const OSLO = { name: 'Oslo', latitude: 59.913, longitude: 10.746 };
+
+async function service(t, fetch) {
   const { outputFiles: [bundle] } = await build({
     entryPoints: [fileURLToPath(new URL('../shell/conditions.ts', import.meta.url))],
     bundle: true, platform: 'node', format: 'cjs', external: ['electron'], write: false,
@@ -75,64 +77,68 @@ async function service(t, locator, fetch) {
     module, exports: module.exports, console: { warn() {} }, Intl, Date, URLSearchParams, AbortSignal, setTimeout, clearTimeout,
     require: (name) => (name === 'electron' ? { net: { fetch } } : load(name)),
   });
-  const dir = mkdtempSync(join(tmpdir(), 'joy-weather-'));
-  const executable = join(dir, 'locate');
-  writeFileSync(executable, `#!/bin/sh\n${locator}\n`);
-  chmodSync(executable, 0o755);
   const published = [];
   let arrived;
   const weather = new Promise((resolve) => { arrived = resolve; });
-  const conditions = new module.exports.ConditionsService(executable, (next) => { published.push(next); if (next.weather) arrived(next); });
-  t.after(() => { conditions.stop(); rmSync(dir, { recursive: true, force: true }); });
+  const conditions = new module.exports.ConditionsService((next) => { published.push(next); if (next.weather) arrived(next); });
+  t.after(() => conditions.stop());
   return { conditions, published, weather };
 }
 
 test('the service publishes the rounded place first, then its weather', async (t) => {
   const requested = [];
-  const s = await service(t, `echo '{"latitude":12.97159,"longitude":77.59456}'`, async (url) => {
+  const s = await service(t, async (url) => {
     requested.push(String(url));
     return Response.json({ current: reading });
   });
+  s.conditions.setCity({ name: 'Bengaluru', latitude: 12.97159, longitude: 77.59456 });
   s.conditions.start();
   s.conditions.start();
   const latest = await s.weather;
   assert.deepEqual(requested, [forecastUrl(12.97, 77.59)]);
-  assert.deepEqual(JSON.parse(JSON.stringify(s.published[0])), { latitude: 12.97, longitude: 77.59, source: 'device' });
+  assert.deepEqual(JSON.parse(JSON.stringify(s.published[0])), { latitude: 12.97, longitude: 77.59 });
   assert.equal(latest.weather.summary, 'Partly cloudy');
   assert.equal(s.published.length, 2);
   assert.equal(s.conditions.current, latest);
 });
 
-test('a refused location falls back to the time zone city', async (t) => {
-  const s = await service(t, 'exit 2', async () => Response.json({ current: reading }));
+test('without a city the time zone says where, and choosing one or clearing it looks again', async (t) => {
+  const places = [];
+  const s = await service(t, async (url) => { places.push(new URL(url).searchParams.get('latitude')); return Response.json({ current: reading }); });
+  const until = async (count) => { while (places.length < count) await new Promise((resolve) => { setTimeout(resolve, 10); }); };
   s.conditions.start();
-  assert.equal((await s.weather).source, 'timezone');
-});
-
-test('a chosen city is used while the location is refused, and clearing it goes back', async (t) => {
-  const urls = [];
-  const s = await service(t, 'exit 2', async (url) => { urls.push(new URL(url).searchParams.get('latitude')); return Response.json({ current: reading }); });
-  const until = async (source) => { while (!(s.conditions.current?.source === source && s.conditions.current.weather)) await new Promise((r) => setTimeout(r, 10)); };
-  s.conditions.start();
-  s.conditions.setCity({ name: 'Oslo', latitude: 59.913, longitude: 10.746 });
-  await until('city');
-  assert.deepEqual([s.conditions.current.latitude, s.conditions.current.longitude], [59.91, 10.75]);
-  assert.equal(urls.at(-1), '59.91');
-  // The city arrived during the first lookup, so one more follows it.
-  await new Promise((r) => setTimeout(r, 200));
-  const asked = urls.length;
-  s.conditions.setCity({ name: 'Oslo', latitude: 59.913, longitude: 10.746 });
-  await new Promise((r) => setTimeout(r, 100));
-  assert.equal(urls.length, asked);
+  await until(1);
+  s.conditions.setCity(OSLO);
+  await until(2);
+  s.conditions.setCity({ ...OSLO });
   s.conditions.setCity(null);
-  await until('timezone');
+  await until(3);
+  assert.equal(places[1], '59.91');
+  assert.notEqual(places[0], '59.91');
+  assert.equal(places[2], places[0]);
 });
 
-test('the device location wins over a chosen city', async (t) => {
-  const s = await service(t, `echo '{"latitude":12.97,"longitude":77.59}'`, async () => Response.json({ current: reading }));
-  s.conditions.setCity({ name: 'Oslo', latitude: 59.913, longitude: 10.746 });
+test('a hidden window asks for no weather, and a due one is looked up once it shows', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let asked = 0;
+  const s = await service(t, async () => { asked += 1; return Response.json({ current: reading }); });
+  const settle = async () => { for (let i = 0; i < 20; i += 1) await new Promise((resolve) => { setImmediate(resolve); }); };
+  s.conditions.setCity(OSLO);
   s.conditions.start();
-  assert.equal((await s.weather).source, 'device');
+  await settle();
+  s.conditions.watch(false);
+  t.mock.timers.tick(60 * 60_000);
+  await settle();
+  assert.equal(asked, 1);
+  s.conditions.watch(true);
+  t.mock.timers.tick(1);
+  await settle();
+  assert.equal(asked, 2);
+  s.conditions.watch(false);
+  s.conditions.watch(true);
+  t.mock.timers.tick(9 * 60_000);
+  await settle();
+  assert.equal(asked, 2);
 });
 
 test('city search keeps populated places and names them fully', () => {

@@ -104,6 +104,21 @@ test('sessions are written to disk while Joy runs, until its window closes', asy
   assert.equal(joy.flushed.length, settled);
 });
 
+test('a hidden window saves its sessions once more and then rests until it is seen again', async (t) => {
+  const home = await terminalService(t, [{ id: 'started', cwd: '/work' }]);
+  const joy = JoyWindow([{ id: 'started', cwd: '/work' }]);
+  const pause = () => new Promise((resolve) => { setTimeout(resolve, 150); });
+
+  const track = loadShell(home).trackTerminalResume(joy.window, 20);
+  track(false);
+  await pause();
+  assert.equal(joy.flushed.length, 1);
+  track(true);
+  await pause();
+  assert.ok(joy.flushed.length > 2);
+  joy.close();
+});
+
 function terminalClient(sock) {
   const socket = connect(sock);
   socket.setEncoding('utf8');

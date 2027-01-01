@@ -1,20 +1,19 @@
-import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, shell, ipcMain, powerMonitor, session, systemPreferences, Tray, type MessageBoxOptions } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, shell, ipcMain, powerMonitor, session, Tray, type MessageBoxOptions } from 'electron';
 import { Console } from 'node:console';
 import { randomUUID } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { Stayup } from './stayup.ts';
-import { checkPermissions, fixPermission, listMicrophones } from './permissions.ts';
-import { SpaceShortcutMonitor } from './spaceShortcut.ts';
+import { allowMicrophone, listMicrophones, microphoneAccess } from './permissions.ts';
+import { WorkAwake } from './workAwake.ts';
 import { ConditionsService, searchCities } from './conditions.ts';
 import { takePicture } from './windowPicture.ts';
 import { readTerminalMetrics } from './terminalMetrics.ts';
-import { PERMISSIONS, type Microphones, type Permission, type Permissions } from '../web/src/permissions.ts';
+import type { Microphones, PermissionStatus } from '../web/src/permissions.ts';
 import type { TerminalMetrics } from '../web/src/terminals/terminalMetrics.ts';
 import { DEFAULT_RECORDINGS_FOLDER } from '../web/src/voice/recordings.ts';
-import type { SpaceShortcutState } from '../web/src/voice/spaceKeys.ts';
-import { AWAKE_DURATIONS, type AwakeDuration, type AwakeState } from '../web/src/awake.ts';
+import { AWAKE_DURATIONS, type AwakeDuration } from '../web/src/awake.ts';
 import type { City } from '../core/settings.ts';
 import type { UpdateState } from '../web/src/updates.ts';
 import type { Conditions } from '../web/src/weather/conditions.ts';
@@ -51,10 +50,9 @@ let confirmingQuit = false;
 let windowCloseRequested = false;
 let awakeLoaded = false;
 let placementLoaded = false;
-const stayup = new Stayup(join(BIN_DIR, 'stayup'), function publish(state) {
-  win?.webContents.send('awake-state', state);
-}, () => systemPreferences.isTrustedAccessibilityClient(false));
-const conditions = new ConditionsService(join(BIN_DIR, 'joy-locate'), function publish(next) { win?.webContents.send('weather-conditions', next); });
+let trackResume: ((visible: boolean) => void) | undefined;
+const stayup = new Stayup(function publish(duration) { win?.webContents.send('awake-state', duration); });
+const conditions = new ConditionsService(function publish(next) { win?.webContents.send('weather-conditions', next); });
 
 if (!app.requestSingleInstanceLock()) {
   app.exit(0);
@@ -63,7 +61,8 @@ if (!app.requestSingleInstanceLock()) {
   app.exit(1);
 }
 globalThis.console = new Console(new RotatingLog(join(LOG_DIR, 'joy.log')));
-const services = new Services(APP_DIR);
+const workAwake = new WorkAwake();
+const services = new Services(APP_DIR, () => workAwake.printed());
 
 const updates = app.isPackaged ? new Updates({
   version: app.getVersion(), bundle: resolve(APP_DIR, '../../..'), folder: join(JOY_HOME, 'update'),
@@ -115,7 +114,7 @@ function createWindow({ port, token }: CoreLink): BrowserWindow {
     });
   });
   loadPage(window);
-  trackTerminalResume(window);
+  trackResume = trackTerminalResume(window);
   // Holding ⌘W to close the last terminal would otherwise repeat and quit Joy.
   window.webContents.on('before-input-event', function ignoreHeldClose(event, input): void {
     if (input.type === 'keyDown' && input.isAutoRepeat && input.meta && input.key.toLowerCase() === 'w') event.preventDefault();
@@ -186,19 +185,13 @@ let microphoneId: string | null = null;
 const EAR = join(BIN_DIR, 'joy-ear');
 const EAR_STOP_MS = 3000;
 const MAX_EAR_LINE = 256 * 1024;
-const spaceShortcut = new SpaceShortcutMonitor(
-  function gesture(message) {
-    if (recording) {
-      if (message === 'double-space') stopEar(recording.id);
-      return;
-    }
-    if (!quitting && win && !win.isFocused()) win.webContents.send('ear-space-shortcut', message);
-  },
-  function status(state) {
-    win?.webContents.send('ear-space-state', state);
-    console.info('Joy background dictation shortcut:', state);
-  },
-);
+// Works in every app, and needs no permission.
+const TALK_KEY = 'Control+Alt+Space';
+let talkKeyReady = false;
+function onTalkKey(): void {
+  if (recording) stopEar(recording.id);
+  else if (!quitting) win?.webContents.send('ear-talk');
+}
 
 function earSend(id: string, line: Record<string, unknown>): void {
   win?.webContents.send('ear', { ...line, id });
@@ -246,7 +239,6 @@ function startEar(id: string, send: EarLineSink): void {
   const p = spawn(EAR, microphoneId ? ['--microphone', microphoneId] : [], { stdio: ['ignore', 'pipe', 'ignore'] });
   const session: EarSession = { id, send, process: p, listening: false, stopping: false, finished: false, failed: false };
   ear = session;
-  spaceShortcut.resetTaps();
   let buf = '';
   p.stdout?.setEncoding('utf8');
   p.stdout?.on('data', function data(d: string) {
@@ -293,7 +285,6 @@ function stopEar(id: string | undefined, immediate = false): void {
   if (immediate) { session.process.kill('SIGKILL'); return; }
   if (session.stopping) return;
   session.stopping = true;
-  spaceShortcut.resetTaps();
   // Nothing has been heard yet, and the helper could only answer once its speech model is loaded.
   if (!session.listening) { session.process.kill('SIGKILL'); return; }
   session.deadline = setTimeout(function stopStalledHelper() {
@@ -316,7 +307,7 @@ function startRecording(): void {
   const words = new Recording(recordingsDir, FALLBACK_RECORDINGS_DIR);
   const note = new Tray(nativeImage.createEmpty());
   note.setTitle('● Recording');
-  note.setToolTip('Double-tap space or click here to stop and save');
+  note.setToolTip('Press ⌃⌥Space or click here to stop and save');
   note.on('click', function stop(): void { stopEar(id); });
   const { promise: exited, resolve: exit } = Promise.withResolvers<void>();
   let problem: string | undefined;
@@ -396,7 +387,7 @@ async function saveWindow(): Promise<void> {
   if (win && !win.isDestroyed() && isJoyPage(win.webContents.getURL(), UI_ORIGIN)) {
     await Promise.all([
       placementLoaded ? saveWindowPlacement(win) : undefined,
-      awakeLoaded ? saveAwakeDuration(win, stayup.state().duration) : undefined,
+      awakeLoaded ? saveAwakeDuration(win, stayup.duration) : undefined,
       saveTerminalResume(win),
     ]);
   }
@@ -435,15 +426,12 @@ function stopHelpers(keepTerminals: boolean): void {
   quitting = true;
   services.stop({ keepTerminals });
   conditions.stop();
-  spaceShortcut.stop();
   stopEar(ear?.id, true);
   stayup.set(null);
 }
 
-ipcMain.handle('ear-space-state', function shortcutState(event): SpaceShortcutState | undefined {
-  if (quitting || !fromWindow(event)) return undefined;
-  spaceShortcut.start(EAR);
-  return spaceShortcut.state;
+ipcMain.handle('ear-talk-key', function onTalkKeyState(event): boolean | undefined {
+  return fromWindow(event) ? talkKeyReady : undefined;
 });
 ipcMain.handle('weather-conditions', function currentConditions(event): Conditions | undefined {
   if (quitting || !fromWindow(event)) return undefined;
@@ -465,6 +453,12 @@ ipcMain.handle('city-search', function onCitySearch(event, name: unknown): Promi
 });
 ipcMain.handle('window-full-screen', function windowFullScreen(event): boolean | undefined {
   return fromWindow(event) ? win?.isFullScreen() : undefined;
+});
+// Hidden also means covered by other windows, which only the page is told.
+ipcMain.on('window-visible', function onVisible(event, visible: unknown): void {
+  if (quitting || !fromWindow(event) || typeof visible !== 'boolean') return;
+  trackResume?.(visible);
+  conditions.watch(visible);
 });
 ipcMain.on('window-front', function comeToFront(event): void {
   if (fromWindow(event)) app.focus({ steal: true });
@@ -503,26 +497,17 @@ ipcMain.on('app-icon', function onAppIcon(event, name: unknown): void {
   if (fromWindow(event) && (name === 'sharingan' || name === 'rasengan')) app.dock?.setIcon(join(APP_DIR, 'icons', `${name}.png`));
 });
 
-// Whatever gave up for lack of a permission starts again here once it is granted.
-async function currentPermissions(): Promise<Permissions> {
-  const permissions = await checkPermissions(BIN_DIR);
-  if (permissions.inputMonitoring === 'granted' && spaceShortcut.state === 'permission') spaceShortcut.start(EAR);
-  if (permissions.location === 'granted' && conditions.current && conditions.current.source !== 'device') conditions.relocate();
-  return permissions;
-}
 ipcMain.on('ear-microphone', function onMicrophone(event, id: unknown): void {
   if (fromWindow(event) && (id === null || typeof id === 'string')) microphoneId = id;
 });
 ipcMain.handle('microphones', function onMicrophones(event): Promise<Microphones | undefined> | undefined {
-  return !quitting && fromWindow(event) ? listMicrophones(BIN_DIR) : undefined;
+  return !quitting && fromWindow(event) ? listMicrophones(EAR) : undefined;
 });
-ipcMain.handle('permissions', function onPermissions(event): Promise<Permissions> | undefined {
-  return !quitting && fromWindow(event) ? currentPermissions() : undefined;
+ipcMain.handle('microphone-access', function onMicrophoneAccess(event): PermissionStatus | undefined {
+  return fromWindow(event) ? microphoneAccess() : undefined;
 });
-ipcMain.handle('permission-fix', async function onPermissionFix(event, name: unknown): Promise<Permissions | undefined> {
-  if (quitting || !fromWindow(event) || typeof name !== 'string' || !Object.hasOwn(PERMISSIONS, name)) return undefined;
-  await fixPermission(BIN_DIR, name as Permission);
-  return currentPermissions();
+ipcMain.handle('microphone-allow', function onMicrophoneAllow(event): Promise<PermissionStatus> | undefined {
+  return !quitting && fromWindow(event) ? allowMicrophone() : undefined;
 });
 ipcMain.on('main-quit', function onMainQuit(event): void {
   if (!fromWindow(event)) return;
@@ -533,14 +518,12 @@ ipcMain.on('main-quit', function onMainQuit(event): void {
 function isAwakeDuration(duration: unknown): duration is AwakeDuration | null {
   return duration === null || AWAKE_DURATIONS.some(function matches(option): boolean { return option === duration; });
 }
-ipcMain.handle('awake-state', function awakeState(event): AwakeState | undefined {
-  return fromWindow(event) ? stayup.state() : undefined;
+ipcMain.handle('awake-state', function awakeState(event): AwakeDuration | null | undefined {
+  return fromWindow(event) ? stayup.duration : undefined;
 });
 ipcMain.on('awake-set', function setAwake(event, duration: unknown, onlyWhileActive?: unknown): void {
   if (quitting || !fromWindow(event) || !isAwakeDuration(duration)) return;
-  if (onlyWhileActive === true && stayup.state().duration === null) return;
-  // The key presses fail silently without this permission; asking shows the macOS prompt.
-  if (duration !== null) systemPreferences.isTrustedAccessibilityClient(true);
+  if (onlyWhileActive === true && stayup.duration === null) return;
   awakeLoaded = true;
   stayup.set(duration);
 });
@@ -602,6 +585,7 @@ app.whenReady().then(function ready() {
     app.exit(1);
   });
   globalShortcut.register('CommandOrControl+Shift+J', showMain);
+  talkKeyReady = globalShortcut.register(TALK_KEY, onTalkKey);
   powerMonitor.on('lock-screen', () => void installWhileAway());
 });
 
@@ -613,10 +597,6 @@ app.on('second-instance', function again(_event, argv): void {
   else showMain();
 });
 app.on('activate', showMain);
-// Coming back from System Settings, the coffee button's warning may no longer be true.
-app.on('browser-window-focus', function recheckAwake(): void {
-  if (stayup.state().duration !== null) win?.webContents.send('awake-state', stayup.state());
-});
 app.on('browser-window-focus', () => void updates?.checkIfDue());
 app.on('window-all-closed', function keep() { return undefined; });
 app.on('will-quit', function cleanup() { globalShortcut.unregisterAll(); });

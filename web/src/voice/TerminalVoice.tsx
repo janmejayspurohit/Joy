@@ -112,9 +112,6 @@ export function TerminalVoice({ focusedId }: { focusedId?: string }): ReactEleme
 
   useEffect(function reportFailure() { if (error) core.showError(error); }, [error]);
 
-  // Asking for the state is what starts the background key monitor.
-  useEffect(function startBackgroundKeys() { void window.joyEar?.spaceState?.().catch(() => undefined); }, []);
-
   useEffect(function voiceKeys() {
     if (!available) return undefined;
     const taps = terminalSpaceTaps(begin);
@@ -153,11 +150,11 @@ export function TerminalVoice({ focusedId }: { focusedId?: string }): ReactEleme
     };
   }, [available, begin, getPhase, getTerminalTarget, stillTapping, stopAndSend]);
 
-  useEffect(function backgroundKeys() {
-    return window.joyEar?.onSpaceShortcut?.(function gesture(press) {
+  useEffect(function talkKey() {
+    return window.joyEar?.onTalkKey?.(function pressed() {
       const current = getPhase();
-      if (current === 'listening' && !stillTapping()) stopAndSend();
-      if (current !== 'idle' || press !== 'double-space') return;
+      if (current === 'listening') stopAndSend();
+      if (current !== 'idle') return;
       // Without a terminal in sight, what is said goes to a file instead.
       if (document.hidden) {
         window.joyEar?.record?.();
@@ -169,7 +166,7 @@ export function TerminalVoice({ focusedId }: { focusedId?: string }): ReactEleme
       if (target) begin(target);
       else window.joyEar?.record?.();
     });
-  }, [begin, getPhase, stillTapping, stopAndSend]);
+  }, [begin, getPhase, stopAndSend]);
 
   useEffect(function escapeKey() {
     function onKey(event: KeyboardEvent): void {

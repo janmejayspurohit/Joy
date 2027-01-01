@@ -19,6 +19,7 @@ export type CoreLink = CoreReady & { token: string };
 // Starts the terminal daemon and Core, and brings either back if it stops.
 export class Services {
   readonly #appDir: string;
+  readonly #onPrinted: () => void;
   readonly #token = randomBytes(24).toString('hex');
   readonly #coreLog = new RotatingLog(join(LOG_DIR, 'core.log'));
   #core: UtilityProcess | undefined;
@@ -27,12 +28,12 @@ export class Services {
   #ptyd: Socket | undefined;
   #stopping = false;
 
-  constructor(appDir: string) {
+  constructor(appDir: string, onPrinted: () => void) {
     this.#appDir = appDir;
+    this.#onPrinted = onPrinted;
   }
 
   async start(): Promise<CoreLink> {
-    spawn('/usr/bin/caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' });
     const [core] = await Promise.all([this.#startCore(), this.#watchPtyd()]);
     return { ...core, token: this.#token };
   }
@@ -40,8 +41,13 @@ export class Services {
   // A drawing that waits for its answer would be gone after a restart.
   hasWaitingPreviews(): Promise<boolean> {
     return new Promise((resolve) => {
-      this.#core?.once('message', ({ waiting }: { waiting: boolean }) => resolve(waiting));
-      this.#core?.postMessage('waiting-previews');
+      const core = this.#core;
+      core?.on('message', function answer(message: { waiting?: boolean }) {
+        if (message.waiting === undefined) return;
+        core.off('message', answer);
+        resolve(message.waiting);
+      });
+      core?.postMessage('waiting-previews');
     });
   }
 
@@ -78,6 +84,7 @@ export class Services {
       core.once('message', (started: CoreReady) => {
         this.#corePort = started.port;
         ready(started);
+        core.on('message', (message) => { if (message === 'printed') this.#onPrinted(); });
       });
       core.once('exit', (code) => {
         if (this.#stopping) return;

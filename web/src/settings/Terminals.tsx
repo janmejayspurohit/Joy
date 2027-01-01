@@ -3,33 +3,10 @@ import { core, type Settings } from '../client.ts';
 import { TERMINAL_FONTS, TERMINAL_SIZES, WEIGHT_NAMES, terminalTypeface } from '../fonts.ts';
 import type { Resolved } from '../themes.ts';
 import { DEFAULT_RECORDINGS_FOLDER } from '../voice/recordings.ts';
-import type { SpaceShortcutState } from '../voice/spaceKeys.ts';
 import { Card, Row, Status } from './rows.tsx';
 import { TerminalColorsSettings } from './TerminalColorsSettings.tsx';
 
-const BACKGROUND_SHORTCUT: Record<SpaceShortcutState, string> = {
-  starting: 'Starting…',
-  ready: 'On',
-  permission: 'Needs macOS Input Monitoring',
-  unavailable: 'Unavailable',
-};
-
 type Props = { settings: Settings; set: (patch: Partial<Settings>) => void };
-
-function useBackgroundShortcut(): SpaceShortcutState {
-  const [state, setState] = useState<SpaceShortcutState>('starting');
-  useEffect(function watchSpaceState() {
-    const ear = window.joyEar;
-    let pending = true;
-    const unsubscribe = ear?.onSpaceState?.(function update(next) {
-      pending = false;
-      setState(next);
-    });
-    void ear?.spaceState?.().then((next) => { if (pending) setState(next); }, () => { if (pending) setState('unavailable'); });
-    return function cleanup(): void { pending = false; unsubscribe?.(); };
-  }, []);
-  return state;
-}
 
 function Font({ settings, set }: Props): ReactElement {
   const { family, size, weight, weights } = terminalTypeface(settings.terminalFont, settings.terminalFontSize, settings.terminalFontWeight);
@@ -43,8 +20,9 @@ function Font({ settings, set }: Props): ReactElement {
   </Card>;
 }
 
-function Dictation({ settings: { recordingsFolder: chosen }, set, openPermissions }: Props & { openPermissions: () => void }): ReactElement {
-  const shortcut = useBackgroundShortcut();
+function Dictation({ settings: { recordingsFolder: chosen }, set }: Props): ReactElement {
+  const [talkKey, setTalkKey] = useState<boolean>();
+  useEffect(function askForTalkKey() { void window.joyEar?.talkKey?.().then(setTalkKey); }, []);
   const { home } = core.snap;
   const folder = chosen?.startsWith(`${home}/`) ? `~${chosen.slice(home.length)}` : chosen ?? `~/${DEFAULT_RECORDINGS_FOLDER}`;
   function pick(): void {
@@ -52,9 +30,8 @@ function Dictation({ settings: { recordingsFolder: chosen }, set, openPermission
   }
   return <Card title="Dictation">
     <Row title="Talk in a terminal" note={<><kbd>Space</kbd> twice to start, <kbd>Space</kbd> or <kbd>Return</kbd> to send, <kbd>Esc</kbd> to insert it without sending</>} />
-    <Row title="Record while Joy is off screen" note={<><kbd>Space</kbd> twice to start and twice to stop</>}>
-      <span role="status"><Status good={shortcut === 'ready'}>{BACKGROUND_SHORTCUT[shortcut]}</Status></span>
-      {shortcut === 'permission' && <button type="button" onClick={openPermissions}>Fix…</button>}
+    <Row title="Talk from any app" note="Press it to start and again to stop. While Joy is off screen, what you say is saved as a recording.">
+      <span className="setting-controls">{talkKey === false && <Status good={false}>Another app uses it</Status>}<kbd>⌃⌥Space</kbd></span>
     </Row>
     <Row title="Recordings" note={`Saved to ${folder}`}><span className="setting-controls">
       {chosen !== null && <button type="button" onClick={() => set({ recordingsFolder: null })}>Use Desktop</button>}
@@ -64,11 +41,11 @@ function Dictation({ settings: { recordingsFolder: chosen }, set, openPermission
   </Card>;
 }
 
-export function Terminals({ settings, theme, set, openPermissions }: Props & { theme: Resolved; openPermissions: () => void }): ReactElement {
+export function Terminals({ settings, theme, set }: Props & { theme: Resolved }): ReactElement {
   return <>
     <Font settings={settings} set={set} />
     <TerminalColorsSettings settings={settings} theme={theme} set={set} />
-    <Dictation settings={settings} set={set} openPermissions={openPermissions} />
+    <Dictation settings={settings} set={set} />
     <Card title="Shortcuts">
       <Row title="Split right"><span><kbd>⌘E</kbd> or <kbd>⌘D</kbd></span></Row>
       <Row title="Split below"><span><kbd>⌘⇧E</kbd> or <kbd>⌘⇧D</kbd></span></Row>

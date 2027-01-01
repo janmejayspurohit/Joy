@@ -51,11 +51,20 @@ export async function saveTerminalResume(window: BrowserWindow): Promise<void> {
 }
 
 // Chromium can hold storage writes in memory for a minute, so a crash would lose them without the flush.
-export function trackTerminalResume(window: BrowserWindow, intervalMs = TRACK_INTERVAL_MS): void {
-  const timer = setInterval(function capture(): void {
+// Returns what to call when the window is hidden or seen again: hidden, it saves once more and then rests.
+export function trackTerminalResume(window: BrowserWindow, intervalMs = TRACK_INTERVAL_MS): (visible: boolean) => void {
+  let timer: NodeJS.Timeout | undefined;
+  function capture(): void {
     void saveTerminalResume(window).then(function flush(): void {
       if (!window.isDestroyed()) window.webContents.session.flushStorageData();
     });
-  }, intervalMs);
+  }
+  function track(visible: boolean): void {
+    clearInterval(timer);
+    if (visible) timer = setInterval(capture, intervalMs);
+    else capture();
+  }
+  track(true);
   window.once('closed', function stop(): void { clearInterval(timer); });
+  return track;
 }

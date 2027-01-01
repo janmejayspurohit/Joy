@@ -47,7 +47,7 @@ export function Settings({ settings, theme, update, initialTab = 'look', showNew
         <header><h2>{TABS.find(({ id }) => id === tab)?.label}</h2><CloseButton onClick={dismiss} /></header>
         <div key={tab} className="settings-scroll" role="tabpanel">
           {tab === 'look' && <Appearance settings={settings} dark={theme.dark} set={set} />}
-          {tab === 'terminal' && <Terminals settings={settings} theme={theme} set={set} openPermissions={() => setTab('permissions')} />}
+          {tab === 'terminal' && <Terminals settings={settings} theme={theme} set={set} />}
           {tab === 'permissions' && <Permissions settings={settings} set={set} />}
           {tab === 'updates' && <Updates settings={settings} state={update} set={set} showNews={showNews} />}
         </div>

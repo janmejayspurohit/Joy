@@ -43,7 +43,7 @@ export function Sidebar({ connected, conditions, showSky, light, freshPreviews, 
       <PreviewControl fresh={freshPreviews} onItsWay={answerOnItsWay} onClick={openPreviews} />
       <div className="app-controls">
         {!connected && <span className="reconnect" role="status" title="Core is restarting…"><span className="sr-only">Core is restarting…</span></span>}
-        <StayAwake openPermissions={() => openSettings('permissions')} />
+        <StayAwake />
         <button type="button" className="icon settings-button" aria-haspopup="dialog" disabled={!settingsReady} onClick={() => openSettings(title === 'Settings' ? undefined : 'updates')} title={title}>
           <GearIcon />{update?.asked && <UpdateRing update={update} icon={icon} />}{update?.status === 'ready' && <span className="update-badge" aria-hidden="true">1</span>}<span className="sr-only">{title}</span>
         </button>
