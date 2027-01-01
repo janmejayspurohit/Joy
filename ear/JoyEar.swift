@@ -80,15 +80,18 @@ private func bandDecibels(_ samples: [Float], rate: Float, dft: vDSP_DFT_Setup) 
   }
 }
 
-// Sets the top of the bars to how loud the speaker is, near the microphone or far from it.
+// The height of the bars is the real loudness, but a soft voice is met half way.
 struct VoiceRange {
+  private static let normal: Float = -17
   private static let quietest: Float = -45
-  private static let fallPerSecond: Float = 8
-  private var loudest: Float = -40
+  private static let fallPerSecond: Float = 4
+  private static let span: Float = 38
+  private var loudest = normal
 
   mutating func levels(_ decibels: [Float], seconds: Float) -> [Float] {
-    loudest = max(decibels.max() ?? Self.quietest, loudest - Self.fallPerSecond * seconds, Self.quietest)
-    return decibels.map { max(0, min(1, ($0 - loudest + 28) / 26)) }
+    loudest = max(min(Self.normal, decibels.max() ?? Self.quietest), loudest - Self.fallPerSecond * seconds, Self.quietest)
+    let top = (Self.normal + loudest) / 2
+    return decibels.map { max(0, min(1, ($0 - top) / Self.span + 1)) }
   }
 }
 
