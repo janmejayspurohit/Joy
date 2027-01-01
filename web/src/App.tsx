@@ -15,7 +15,7 @@ import { readPanes } from './terminals/paneNames.ts';
 import { Terminals } from './terminals/Terminals.tsx';
 import { focusTerminal, openTerminal, requestTerminalOpen, splitTerminal } from './terminals/terminalCommands.ts';
 import { lostTerminals, readTerminalWorkspace, terminalStartupPlan, type SavedTerminal } from './terminals/terminalSession.ts';
-import { terminalColors } from './terminalColors.ts';
+import { chosenScheme, terminalColors } from './terminalColors.ts';
 import { applyTheme, resolveTheme } from './themes.ts';
 import { useUpdateState } from './updates.ts';
 import type { News } from './updating/WhatsNew.tsx';
@@ -96,6 +96,7 @@ export function App(): ReactElement {
   useEffect(function paintTerminals() {
     document.documentElement.style.setProperty('--terminal', colors.background);
     document.documentElement.style.setProperty('--terminal-ink', colors.foreground);
+    document.documentElement.toggleAttribute('data-selection-edge', !chosenScheme(s?.terminalColors, s?.customTerminalColors));
   }, [colors]);
   const icon = snap.settings?.icon;
   const numbers = s?.menuBarStats;

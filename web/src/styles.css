@@ -217,6 +217,8 @@ svg.i { width: 16px; height: 16px; flex: none; }
 @media (hover: hover) {
   .term-host .xterm-scrollable-element > .scrollbar.vertical:not(:hover) > .slider:not(.active) { opacity: 0; }
 }
+/* One line around the whole selection, which xterm builds from up to three boxes. */
+:root[data-selection-edge] .xterm-selection { filter: drop-shadow(1px 0 var(--accent)) drop-shadow(-1px 0 var(--accent)) drop-shadow(0 1px var(--accent)) drop-shadow(0 -1px var(--accent)); }
 /* xterm renders truecolor prompt backgrounds inline, so only override matching cells. */
 :root[data-theme="dark"] .term-host .xterm-rows
   :is(.xterm-bg-235, span[style*="background-color:#252627;"]):not(.xterm-cursor-block, .xterm-decoration-top) {

@@ -35,13 +35,14 @@ export const THEMES: Record<string, { label: string; dark: Palette; light: Palet
   },
 };
 
-export const ACCENTS: Record<string, { label: string; dark: string; light: string }> = {
+// Dark orange and dark yellow look brown, so their `tint` for a dim background leans toward red.
+export const ACCENTS: Record<string, { label: string; dark: string; light: string; tint?: string }> = {
   electric: { label: 'Electric', dark: '#3ad7ff', light: '#0074a8' },
   ultra: { label: 'Ultra violet', dark: '#a98bff', light: '#5a35d6' },
-  solar: { label: 'Solar', dark: '#ffc84a', light: '#8f6200' },
+  solar: { label: 'Solar', dark: '#ffc84a', light: '#8f6200', tint: '#ffb000' },
   plasma: { label: 'Plasma', dark: '#ff5fc8', light: '#b0007a' },
   volt: { label: 'Volt', dark: '#b6f03c', light: '#4a7a00' },
-  orange: { label: 'Neon orange', dark: '#ff6a00', light: '#b84a00' },
+  orange: { label: 'Neon orange', dark: '#ff6a00', light: '#b84a00', tint: '#ff4a00' },
   red: { label: 'Neon red', dark: '#ff2f45', light: '#c4142b' },
 };
 
@@ -50,14 +51,14 @@ const METRIC_COLORS = {
   light: { memory: '#0b7a43', receive: '#3346d1', send: '#e85500' },
 };
 
-export type Resolved = { dark: boolean; palette: Palette; accent: string; memory: string; receive: string; send: string };
+export type Resolved = { dark: boolean; palette: Palette; accent: string; tint: string; memory: string; receive: string; send: string };
 
 export function resolveTheme(mode: Mode, theme: string, accent: string): Resolved {
   const dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const t = THEMES[theme] ?? THEMES.graphite;
   const palette = dark ? t.dark : t.light;
   const a = ACCENTS[accent] ?? ACCENTS.electric;
-  return { dark, palette, accent: dark ? a.dark : a.light, ...(dark ? METRIC_COLORS.dark : METRIC_COLORS.light) };
+  return { dark, palette, accent: dark ? a.dark : a.light, tint: a.tint ?? a.dark, ...(dark ? METRIC_COLORS.dark : METRIC_COLORS.light) };
 }
 
 export function applyTheme(r: Resolved): void {

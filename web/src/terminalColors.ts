@@ -32,15 +32,19 @@ function mix(top: string, under: string, share: number): string {
   return `#${[1, 3, 5].map((at) => Math.round(channel(top, at) * share + channel(under, at) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
 }
 
-function matchingJoy({ palette, accent }: Resolved): TerminalColors {
+function matchingJoy({ dark, palette, accent, tint }: Resolved): TerminalColors {
   const ansi = XTERM.split(' ');
   ansi[8] = palette.ink3;
-  return { background: palette.sunken, foreground: palette.ink, cursor: accent, selection: mix(accent, palette.sunken, 0.27), ansi };
+  return { background: palette.sunken, foreground: palette.ink, cursor: accent, selection: mix(tint, palette.sunken, dark ? 0.17 : 0.2), ansi };
+}
+
+/** The scheme that replaces Joy's own colors, if one is chosen. */
+export function chosenScheme(name?: string, custom?: TerminalColors): TerminalColors | undefined {
+  return name === 'custom' && custom ? custom : TERMINAL_SCHEMES[name ?? '']?.colors;
 }
 
 export function terminalColors(theme: Resolved, name?: string, custom?: TerminalColors): TerminalColors {
-  if (name === 'custom' && custom) return custom;
-  return TERMINAL_SCHEMES[name ?? '']?.colors ?? matchingJoy(theme);
+  return chosenScheme(name, custom) ?? matchingJoy(theme);
 }
 
 export function xtermTheme({ background, foreground, cursor, selection, ansi }: TerminalColors): Record<string, string> {

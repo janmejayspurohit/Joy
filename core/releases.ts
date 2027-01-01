@@ -13,6 +13,7 @@ export const RELEASES: Release[] = [
     { title: 'A sidebar that hides itself', text: 'Switch it on in Settings, Appearance, Sidebar. Move the cursor to the right edge and it glides back in. An orange dot there says that a preview waits.' },
     { title: 'The Mac’s numbers in the menu bar', text: 'CPU, RAM, GPU and network. Click them for the moving graphs. The graphs above the terminal are now off, which gives it more room. Settings, Appearance, This Mac has the switches.' },
     { title: 'A card when the Mac struggles', text: 'When memory is nearly full or the CPU has been flat out for a minute, Joy says so and names the app that uses the most. The card stays until you dismiss it.' },
+    { title: 'A clearer selection', text: 'Selected text in the terminal is see-through with a thin line in your accent around it, so orange no longer turns brown. Color schemes keep their own selection.' },
     { title: 'Voice bars that glide', text: 'They slide up and down instead of jumping, and a soft voice now shows lower than a loud one.' },
   ] },
   { version: '0.2.25', notes: [
