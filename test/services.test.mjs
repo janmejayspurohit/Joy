@@ -407,6 +407,29 @@ scenario(async () => {
 });
 `;
 
+// The picture of an update is drawn in Settings, and again where it grows over the window.
+const UPDATE = `
+scenario(async () => {
+  let state = { version: '0.0.1', asked: true, status: 'downloading', next: '0.0.2', percent: 60, size: 1e8 };
+  let installed = false;
+  ipcMain.handle('update-state', () => state);
+  ipcMain.on('update-install', () => { installed = true; });
+  const { services, webContents } = await openWindow();
+  const { page } = driver(webContents);
+  await until(async () => (await terminals()).length === 1);
+  await wait(500);
+  const drawn = (selector) => until(() => page("(() => { const c = document.querySelector('" + selector + "'); if (!c?.clientWidth) return false; const shown = c.width && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean); return [Boolean(shown), c.width / c.clientWidth / devicePixelRatio >= 1]; })()"));
+  webContents.send('update-open');
+  result.settings = await drawn('.update-emblem');
+  state = { ...state, status: 'ready', percent: 100 };
+  webContents.send('update-state', state);
+  result.growing = await drawn('.update-finish-emblem');
+  result.restarts = await until(async () => installed);
+  services.stop({ keepTerminals: false });
+  await wait(300);
+});
+`;
+
 // Comments are pinned on a page and on a picture, sent, found again and changed.
 const PINS = `
 scenario(async () => {
@@ -666,6 +689,12 @@ test('a plan opens beside its chat, takes comments, shows the next version in pl
     kept: ['Make it 30. Or 40.', 'By when?'], listMakesRoom: true, closesToList: true, answersToTerminals: true,
     approved: 'I approve your plan (Joy preview ID). Go ahead.',
   }, errors);
+});
+
+test('the picture of an update is drawn in Settings and while it grows over the window', { timeout: 40000 }, async (t) => {
+  await buildApp();
+  const { result, errors } = await runInElectron(t, UPDATE);
+  assert.deepEqual(result, { settings: [true, true], growing: [true, true], restarts: true }, errors);
 });
 
 test('comments pinned on a preview reach the chat with their place and a picture, and can be changed later', { timeout: 40000 }, async (t) => {

@@ -5,6 +5,7 @@ export type Release = { version: string; notes: Note[] };
 export const RELEASES: Release[] = [
   { version: '0.2.24', notes: [
     { title: 'Enter sends your comments', text: 'After a comment on a preview or a plan, the cursor goes back to the answer below, so the next Enter sends everything.' },
+    { title: 'Calmer lines around the eye', text: 'The lines that circle the eye and the blue ball are fewer and thicker, and no longer break into dots when they are small.' },
   ] },
   { version: '0.2.23', notes: [
     { title: 'The eye slows into the black', text: 'Before a restart it grows gently out of its spin, slows down all the way, and you sink into the black of its middle.' },

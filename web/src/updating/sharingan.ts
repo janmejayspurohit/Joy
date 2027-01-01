@@ -11,6 +11,7 @@ const TOMOE = new Path2D('M512 283C570 277 640 308 693.3 336.9C644 334 596 322 5
 const TOMOE_SCALE = RADIUS / 292;
 const TOMOE_AT = [0.06, 0.36, 0.66];
 const BLADE = new Path2D('M0 -20C-34 -24 -62 -58 -46 -92C-37 -80 -20 -75 2 -84C22 -92 44 -88 58 -74C38 -76 22 -68 15 -52C10 -40 16 -28 20 -10Z');
+const MIST_LINES = 20;
 const MIST_STEPS = 9;
 const CHANGE_SECONDS = 2;
 // So large that the black between the blades fills the window.
@@ -20,8 +21,9 @@ let latestTurn = 0;
 
 function prepare(canvas: HTMLCanvasElement): Draw {
   const c = drawingContext(canvas);
+  const pixel = EMBLEM_WIDTH / canvas.width;
   const drawIris = prepareIris();
-  const mist = many(64, () => ({ angle: between(0, TURN), start: Math.random(), speed: between(0.16, 0.42), width: between(0.6, 2.1), length: between(0.02, 0.05) }));
+  const mist = many(MIST_LINES, (index) => ({ angle: (index + Math.random()) * TURN / MIST_LINES, start: Math.random(), speed: between(0.16, 0.42), width: between(0.6, 2.1), length: between(0.02, 0.05) }));
   let turn = latestTurn;
 
   // The eye opens and closes as a slit that widens past its own light.
@@ -39,7 +41,7 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     c.lineCap = 'round';
     for (const line of mist) {
       const progress = (line.start + seconds * line.speed) % 1;
-      c.lineWidth = line.width;
+      c.lineWidth = 2.6 * line.width + 1.1 * pixel * window.devicePixelRatio;
       c.strokeStyle = `rgba(255, ${50 + 60 * progress}, ${50 + 30 * progress}, ${1.35 * progress * (1 - progress) * (0.4 + 0.6 * part)})`;
       c.beginPath();
       for (let step = 0; step < MIST_STEPS; step += 1) {
@@ -63,7 +65,7 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     c.translate(-512, -512);
     if (sharp && grown < 1) {
       c.shadowColor = '#ff5040';
-      c.shadowBlur = 26 * (1 - grown);
+      c.shadowBlur = 13 / pixel * (1 - grown);
     }
     c.fill(TOMOE);
     c.restore();
@@ -119,7 +121,7 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     if (!part) return;
     c.save();
     c.shadowColor = '#ff2b34';
-    c.shadowBlur = 10;
+    c.shadowBlur = 5 / pixel;
     c.lineCap = 'round';
     c.strokeStyle = '#ff5a55';
     c.lineWidth = 2.2;

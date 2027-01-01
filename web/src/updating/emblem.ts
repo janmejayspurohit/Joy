@@ -28,13 +28,18 @@ export function many<T>(count: number, make: (index: number) => T): T[] {
   return Array.from({ length: count }, (_, index) => make(index));
 }
 
+/** A small picture is drawn at the size it has on screen: a larger one that the window shrinks breaks its thin lines into dots. One that grows over the window gets at least twice its size. */
 export function drawingContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
-  const scale = Math.max(2, window.devicePixelRatio * canvas.clientWidth / EMBLEM_WIDTH);
-  canvas.width = EMBLEM_WIDTH * scale;
-  canvas.height = EMBLEM_HEIGHT * scale;
+  // Unlike clientWidth, this also knows the size in a dialog that has not opened yet.
+  const width = parseFloat(getComputedStyle(canvas).width);
+  const shown = window.devicePixelRatio * width / EMBLEM_WIDTH;
+  const scale = width < EMBLEM_WIDTH ? shown : Math.max(2, shown);
+  canvas.width = Math.round(EMBLEM_WIDTH * scale);
+  canvas.height = Math.round(EMBLEM_HEIGHT * scale);
   const c = canvas.getContext('2d');
   if (!c) throw new Error('This window cannot draw.');
   c.scale(scale, scale);
+  c.imageSmoothingQuality = 'high';
   return c;
 }
 

@@ -2,6 +2,7 @@ import { EMBLEM_HEIGHT, EMBLEM_WIDTH, TURN, between, circle, clamp, drawingConte
 
 const X = EMBLEM_WIDTH / 2;
 const Y = EMBLEM_HEIGHT / 2 + 6;
+const WIND_LINES = 22;
 const WIND_STEPS = 7;
 
 type Color = [red: number, green: number, blue: number, alpha: number];
@@ -12,11 +13,12 @@ function mix(from: Color, to: Color, part: number): string {
 
 function prepare(canvas: HTMLCanvasElement): Draw {
   const c = drawingContext(canvas);
+  const pixel = EMBLEM_WIDTH / canvas.width;
   const strands = many(46, () => ({
     angle: between(0, TURN), tilt: between(0, Math.PI), flat: between(0.18, 0.98), radius: between(0.45, 1.07),
     speed: between(1.6, 4.2) * (Math.random() < 0.2 ? -1 : 1), length: between(0.7, 2.2), width: between(0.6, 2.8),
   }));
-  const wind = many(70, () => ({ angle: between(0, TURN), start: Math.random(), speed: between(0.35, 0.85), width: between(0.5, 1.8) }));
+  const wind = many(WIND_LINES, (index) => ({ angle: (index + Math.random()) * TURN / WIND_LINES, start: Math.random(), speed: between(0.35, 0.85), width: between(0.5, 1.8) }));
   const sparks = many(300, () => ({
     angle: between(0, TURN), reach: between(0.5, 2.3), start: between(0.15, 0.95),
     width: between(0.8, 4), length: between(8, 40), bright: between(0.35, 1),
@@ -26,7 +28,7 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     for (const line of wind) {
       const progress = (line.start + seconds * line.speed) % 1;
       c.strokeStyle = `rgba(150, 215, 255, ${1.65 * progress * (1 - progress)})`;
-      c.lineWidth = line.width;
+      c.lineWidth = 2.6 * line.width + 1.1 * pixel * window.devicePixelRatio;
       c.beginPath();
       for (let step = 0; step < WIND_STEPS; step += 1) {
         const at = progress - step * 0.018;
