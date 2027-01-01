@@ -8,8 +8,8 @@ body:has(.stats-panel, .pressure-card) { background: none; cursor: default; user
 .stats-panel > header[data-level="2"] { --level: #ff5f5f; }
 .stats-panel h1 { margin: 0; color: var(--level); font: 600 17px/1.35 var(--display); }
 .stats-panel header p { color: #a3a5ad; font-size: 12.5px; }
-.stats-panel .preview-close { inline-size: 20px; min-block-size: 20px; margin-inline-start: auto; }
-.stats-panel .preview-close svg { width: 12px; height: 12px; }
+:is(.stats-panel, .clips) .preview-close { inline-size: 20px; min-block-size: 20px; margin-inline-start: auto; }
+:is(.stats-panel, .clips) .preview-close svg { width: 12px; height: 12px; }
 .heartbeat { flex: none; width: 32px; height: 18px; fill: none; stroke: var(--level); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .stats-panel section { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 10px 12px; border-radius: 13px; background: #0c0d11; overflow: hidden; }
 .stats-panel h2 { margin: 0; color: #a3a5ad; font: 500 12.5px/1.45 var(--display); }

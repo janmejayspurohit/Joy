@@ -1,0 +1,46 @@
+.two-screens { display: flex; flex-direction: column; height: 100%; overflow: hidden; border: 1px solid rgb(255 255 255 / 0.14); border-radius: 18px; background: #15171c; color: #e9e9ec; font-size: 13px; line-height: 1.45; }
+.two-screens > div { position: relative; flex: 1; display: flex; min-height: 0; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+.two-screens > div[data-drags] { scroll-snap-type: none; }
+.two-screens > div > * { flex: none; width: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.two-screens .stats-panel { padding: 13px 13px 4px; border: 0; border-radius: 0; background: none; animation: none; }
+.two-screens nav { flex: none; display: flex; justify-content: center; gap: 2px; }
+.two-screens nav button { width: 18px; height: 17px; min-height: 0; padding: 0; border: 0; background: none; }
+.two-screens nav button::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: #5b606c; transition: width 0.2s, background 0.2s; }
+.two-screens nav button[aria-current] { width: 28px; }
+.two-screens nav button[aria-current]::before { width: 17px; background: #e9e9ec; }
+.two-screens nav button:hover::before { background: #fff; }
+
+.clips { display: flex; flex-direction: column; min-width: 0; padding: 13px 13px 0; }
+.clips header { display: flex; align-items: center; gap: 9px; margin-block-end: 8px; }
+.clips label { flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0; height: 28px; padding: 0 10px; border-radius: 9px; background: #0c0d11; color: #8d919c; }
+.clips label:focus-within { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22); }
+.clips label svg { flex: none; width: 14px; height: 14px; }
+.clips input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: #e9e9ec; font-size: 13px; user-select: text; }
+.clips input::placeholder { color: #8d919c; }
+.clips button { border: 0; padding: 0; }
+.clips .clips-wipe { flex: none; width: 17px; min-height: 17px; margin-inline-end: -4px; border-radius: 50%; background: #4a4f5b; color: #fff; }
+.clips .clips-wipe:hover { background: #6a7080; }
+.clips .clips-wipe svg { width: 11px; height: 11px; stroke-width: 2.6; }
+.clips .clips-clear { min-height: 28px; padding: 0 9px; border-radius: 9px; background: none; color: #a3a5ad; font-size: 12.5px; white-space: nowrap; }
+.clips .clips-clear:hover:enabled { background: rgb(255 255 255 / 0.08); color: #fff; }
+.clips .clips-clear[data-asks] { background: #e5484d !important; color: #fff; font-weight: 600; }
+.clips ul { flex: 1; min-height: 0; margin: 0 -9px 0 -5px; padding: 0 4px 0 0; list-style: none; overflow: hidden auto; scrollbar-width: auto; scrollbar-color: auto; mask-image: linear-gradient(#000 calc(100% - 16px), transparent); }
+.clips ul::-webkit-scrollbar { width: 5px; }
+.clips ul::-webkit-scrollbar-track { margin-block: 2px 14px; }
+.clips ul::-webkit-scrollbar-thumb { border-radius: 3px; background: #565b67; }
+.clips ul::-webkit-scrollbar-thumb:hover { background: #7b818f; }
+.clips li { display: flex; align-items: center; gap: 8px; height: 35px; padding: 0 3px 0 8px; border-radius: 9px; }
+.clips li:hover { background: rgb(255 255 255 / 0.06); }
+.clips li[data-copied] { background: #2ed17618; }
+.clips img { flex: none; width: 34px; height: 23px; border-radius: 4px; object-fit: cover; }
+.clips span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clips mark { background: none; color: #ffcd32; }
+.clips :is(em, time) { flex: none; color: #8d919c; font-size: 11.5px; font-style: normal; }
+.clips time { margin-inline-start: auto; }
+.clips li button { flex: none; width: 27px; min-height: 27px; border-radius: 8px; background: none; color: #8d919c; }
+.clips li button svg { width: 15px; height: 15px; }
+.clips li:hover button { color: #e9e9ec; }
+.clips li button:hover { background: rgb(255 255 255 / 0.12); color: #fff; }
+.clips li[data-copied] :is(time, button) { color: #3fdc85; }
+.clips > p { flex: 1; display: grid; place-items: center; margin: 0 0 20px; color: #8d919c; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) { .two-screens { animation: stats-in 0.16s var(--ease); } }

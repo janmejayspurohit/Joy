@@ -25,6 +25,8 @@ export type Settings = {
   hideSidebar: boolean;
   /** The Mac's numbers in the menu bar, with the tiles under them. */
   menuBarStats: boolean;
+  /** The last things that were copied, on a second screen beside the tiles. */
+  clipboardHistory: boolean;
   /** The bar with graphs above the terminal. */
   terminalGraphs: boolean;
   /** A card when the Mac is under heavy pressure. */
@@ -37,7 +39,7 @@ export type Settings = {
   seenVersion: string | null;
 };
 
-const DEFAULTS: Settings = { mode: 'system', theme: 'graphite', accent: 'electric', terminalFont: 'ptmono', terminalFontSize: 13, terminalFontWeight: 400, terminalColors: 'joy', icon: 'sharingan', sky: true, hideSidebar: false, menuBarStats: true, terminalGraphs: false, pressureAlert: true, city: null, microphone: null, recordingsFolder: null, hideWhatsNew: false, seenVersion: null };
+const DEFAULTS: Settings = { mode: 'system', theme: 'graphite', accent: 'electric', terminalFont: 'ptmono', terminalFontSize: 13, terminalFontWeight: 400, terminalColors: 'joy', icon: 'sharingan', sky: true, hideSidebar: false, menuBarStats: true, clipboardHistory: false, terminalGraphs: false, pressureAlert: true, city: null, microphone: null, recordingsFolder: null, hideWhatsNew: false, seenVersion: null };
 
 export class SettingsStore {
   #db: DatabaseSync;

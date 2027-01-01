@@ -102,7 +102,8 @@ export function App(): ReactElement {
   const numbers = s?.menuBarStats;
   const graphs = s?.terminalGraphs;
   const alert = s?.pressureAlert;
-  useEffect(function chooseStats() { if (numbers !== undefined && graphs !== undefined && alert !== undefined) window.joyStats?.choose({ numbers, graphs, alert }); }, [numbers, graphs, alert]);
+  const clipboard = s?.clipboardHistory;
+  useEffect(function chooseStats() { if (numbers !== undefined && graphs !== undefined && alert !== undefined && clipboard !== undefined) window.joyStats?.choose({ numbers, graphs, alert, clipboard }); }, [numbers, graphs, alert, clipboard]);
   useEffect(function paintStats() {
     if (!numbers) { forgetMenuBar(); return undefined; }
     return window.joyStats?.onNumbers((next) => void paintMenuBar(next).then((picture) => { if (picture) window.joyStats?.show(picture); }));

@@ -9,6 +9,11 @@ import { ThemePicture } from './ThemePicture.tsx';
 
 const MODES: { value: Settings['mode']; label: string }[] = [{ value: 'system', label: 'Match macOS' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }];
 
+function clipboardNote({ menuBarStats, clipboardHistory }: Settings): string {
+  if (!menuBarStats) return 'Needs the numbers in the menu bar';
+  return clipboardHistory ? 'On: the last 50 things you copied, beside the tiles' : 'Off: Joy never looks at the clipboard';
+}
+
 export function Appearance({ settings, dark, set }: { settings: Settings; dark: boolean; set: (patch: Partial<Settings>) => void }): ReactElement {
   const shade = dark ? 'dark' : 'light';
   return <>
@@ -31,6 +36,9 @@ export function Appearance({ settings, dark, set }: { settings: Settings; dark: 
     <Card title="This Mac">
       <label className="switch"><Row title="Show the Mac’s numbers in the menu bar" note="CPU, RAM, GPU and network. Off also hides the tiles.">
         <input type="checkbox" role="switch" checked={settings.menuBarStats} onChange={(event) => set({ menuBarStats: event.target.checked })} />
+      </Row></label>
+      <label className="switch"><Row title="Keep a clipboard history" note={clipboardNote(settings)}>
+        <input type="checkbox" role="switch" checked={settings.menuBarStats && settings.clipboardHistory} disabled={!settings.menuBarStats} onChange={(event) => set({ clipboardHistory: event.target.checked })} />
       </Row></label>
       <label className="switch"><Row title="Show graphs above the terminal" note="CPU, RAM and network">
         <input type="checkbox" role="switch" checked={settings.terminalGraphs} onChange={(event) => set({ terminalGraphs: event.target.checked })} />

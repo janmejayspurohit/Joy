@@ -67,7 +67,7 @@ const workAwake = new WorkAwake();
 const services = new Services(APP_DIR, () => workAwake.printed());
 
 const menuBar = new MenuBar({
-  helper: join(BIN_DIR, 'joy-stats'),
+  programs: BIN_DIR,
   average: (numbers) => win?.webContents.send('stats-numbers', numbers),
   open(page, bounds) {
     const window = new BrowserWindow({
@@ -487,13 +487,15 @@ ipcMain.handle('window-picture', function windowPicture(event, area: unknown): P
 });
 ipcMain.on('stats-choice', function onStatsChoice(event, choice: unknown): void {
   if (quitting || !fromWindow(event) || typeof choice !== 'object' || choice === null) return;
-  const { numbers, graphs, alert } = choice as Partial<StatsChoice>;
-  menuBar.choose({ numbers: numbers === true, graphs: graphs === true, alert: alert === true });
+  const { numbers, graphs, alert, clipboard } = choice as Partial<StatsChoice>;
+  menuBar.choose({ numbers: numbers === true, graphs: graphs === true, alert: alert === true, clipboard: clipboard === true });
 });
 ipcMain.on('stats-picture', function onStatsPicture(event, picture: unknown): void {
   if (fromWindow(event) && picture instanceof Uint8Array) menuBar.show(picture);
 });
 ipcMain.on('stats-ready', function onStatsReady(event, height: unknown): void { menuBar.ready(event, height); });
+ipcMain.on('clip-copy', function onClipCopy(event, id: unknown): void { menuBar.copyClip(event, id); });
+ipcMain.on('clips-clear', function onClipsClear(event): void { menuBar.clearClips(event); });
 ipcMain.on('stats-graphs', function onStatsGraphs(event): void { menuBar.showGraphs(event); });
 ipcMain.handle('stats-alert', function onStatsAlert(event): string | undefined { return menuBar.reasonFor(event); });
 

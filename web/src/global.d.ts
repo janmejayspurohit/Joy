@@ -2,6 +2,7 @@ import type { AppIcon, City } from '../../core/settings.ts';
 import type { AwakeDuration } from './awake.ts';
 import type { AtLogin, Microphones, PermissionStatus } from './permissions.ts';
 import type { OutgoingFile } from './terminals/fileDrop.ts';
+import type { Clip } from './stats/clips.ts';
 import type { Numbers, Pressure, Sample } from './stats/stats.ts';
 import type { EarLine } from './voice/dictation.ts';
 import type { UpdateState } from './updates.ts';
@@ -32,13 +33,16 @@ declare global {
       openFile?: (path: string, line?: number, column?: number) => void;
     };
     joyStats?: {
-      choose: (choice: { numbers: boolean; graphs: boolean; alert: boolean }) => void;
+      choose: (choice: { numbers: boolean; graphs: boolean; alert: boolean; clipboard: boolean }) => void;
       onNumbers: (fn: (numbers: Numbers) => void) => () => void;
       show: (picture: Uint8Array) => void;
       ready: (height?: number) => void;
       onSample: (fn: (next: { samples: Sample[]; pressure: Pressure }) => void) => () => void;
       alert: () => Promise<string | undefined>;
       showGraphs: () => void;
+      onClips: (fn: (clips: Clip[]) => void) => () => void;
+      copyClip: (id: number) => void;
+      clearClips: () => void;
     };
     joyUpdates?: {
       state: () => Promise<UpdateState | undefined>;

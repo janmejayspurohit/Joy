@@ -1,6 +1,5 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createInterface } from 'node:readline';
 import { isHigh, type Cause, type Numbers, type Pressure, type Sample } from '../web/src/stats/stats.ts';
+import { Helper } from './helper.ts';
 
 export type Reading = Numbers & { pressure: number; heat: number };
 type Biggest = { most: string; bytes?: number };
@@ -8,7 +7,6 @@ type Biggest = { most: string; bytes?: number };
 const HISTORY_MS = 70_000;
 const CALM_SECONDS = 5;
 const WATCHED_SECONDS = 1;
-const RESTART_MS = 5000;
 // The timer of the helper may be a little early.
 const AVERAGE_MS = CALM_SECONDS * 900;
 
@@ -54,10 +52,8 @@ type Listener = {
 
 /** Reads the Mac through one small helper: every five seconds, or every second while someone watches the graphs. */
 export class MacStats {
-  #helper: string;
+  #helper: Helper;
   #listener: Listener;
-  #process: ChildProcess | undefined;
-  #restart: NodeJS.Timeout | undefined;
   #watch = new PressureWatch();
   #pending: Sample[] = [];
   #averagedAt = 0;
@@ -66,41 +62,23 @@ export class MacStats {
   pressure: Pressure = { level: 0 };
 
   constructor(helper: string, listener: Listener) {
-    this.#helper = helper;
     this.#listener = listener;
-  }
-
-  run(on: boolean): void {
-    if (!on) { this.#stop(); return; }
-    if (this.#process) return;
-    const helper = spawn(this.#helper, [], { stdio: ['pipe', 'pipe', 'ignore'] });
-    this.#process = helper;
-    helper.on('error', () => undefined);
-    helper.stdin.on('error', () => undefined);
-    createInterface({ input: helper.stdout }).on('line', (line) => {
-      if (this.#process !== helper) return;
+    this.#helper = new Helper(helper, (line) => {
       const message = JSON.parse(line) as Reading | Biggest;
       if ('most' in message) this.#answered?.(message);
       else this.#take(message);
     });
-    helper.on('close', () => {
-      if (this.#process !== helper) return;
-      this.#stop();
-      this.#restart = setTimeout(() => this.run(true), RESTART_MS);
-    });
+  }
+
+  run(on: boolean): void {
+    this.#helper.run(on);
+    if (on) return;
+    this.history = [];
+    this.#pending = [];
   }
 
   watch(watched: boolean): void {
-    this.#process?.stdin?.write(`${watched ? WATCHED_SECONDS : CALM_SECONDS}\n`);
-  }
-
-  #stop(): void {
-    clearTimeout(this.#restart);
-    const helper = this.#process;
-    this.#process = undefined;
-    helper?.stdin?.end();
-    this.history = [];
-    this.#pending = [];
+    this.#helper.tell(String(watched ? WATCHED_SECONDS : CALM_SECONDS));
   }
 
   #take(reading: Reading): void {
@@ -125,7 +103,7 @@ export class MacStats {
     if (cause === 'heat') return 'The Mac is very hot, so macOS slows it down.';
     const { promise, resolve } = Promise.withResolvers<Biggest | undefined>();
     this.#answered = resolve;
-    this.#process?.stdin?.write(`${cause}\n`);
+    this.#helper.tell(cause);
     setTimeout(resolve, 3000, undefined).unref();
     const biggest = await promise;
     const most = biggest && ` ${biggest.most} uses the most${biggest.bytes === undefined ? '' : `: ${(biggest.bytes / 1024 ** 3).toFixed(1)} GB`}.`;

@@ -5,8 +5,10 @@ import type { AtLogin, Microphones, PermissionStatus } from '../web/src/permissi
 import type { UpdateState } from '../web/src/updates.ts';
 import type { Conditions } from '../web/src/weather/conditions.ts';
 import type { OutgoingFile } from '../web/src/terminals/fileDrop.ts';
+import type { Clip } from '../web/src/stats/clips.ts';
 import type { Numbers, Pressure, Sample } from '../web/src/stats/stats.ts';
 import { isJoyPage } from './desktopPolicy.ts';
+import type { StatsChoice } from './menuBar.ts';
 
 function arg(name: string): string {
   const hit = process.argv.find(function m(a) { return a.startsWith(`--${name}=`); });
@@ -57,13 +59,16 @@ const awake = {
 };
 
 const stats = {
-  choose: function choose(choice: { numbers: boolean; graphs: boolean; alert: boolean }): void { ipcRenderer.send('stats-choice', choice); },
+  choose: function choose(choice: StatsChoice): void { ipcRenderer.send('stats-choice', choice); },
   onNumbers: function onNumbers(fn: (numbers: Numbers) => void): () => void { return listen('stats-numbers', fn); },
   show: function show(picture: Uint8Array): void { ipcRenderer.send('stats-picture', picture); },
   ready: function ready(height?: number): void { ipcRenderer.send('stats-ready', height); },
   onSample: function onSample(fn: (next: { samples: Sample[]; pressure: Pressure }) => void): () => void { return listen('stats-sample', fn); },
   alert: function alert(): Promise<string | undefined> { return ipcRenderer.invoke('stats-alert'); },
   showGraphs: function showGraphs(): void { ipcRenderer.send('stats-graphs'); },
+  onClips: function onClips(fn: (clips: Clip[]) => void): () => void { return listen('clips', fn); },
+  copyClip: function copyClip(id: number): void { ipcRenderer.send('clip-copy', id); },
+  clearClips: function clearClips(): void { ipcRenderer.send('clips-clear'); },
 };
 
 const updates = {
