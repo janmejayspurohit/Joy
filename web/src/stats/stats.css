@@ -3,12 +3,17 @@ body:has(.stats-panel, .pressure-card) { background: none; cursor: default; user
 .stats-panel, .pressure-card { border: 1px solid rgb(255 255 255 / 0.14); border-radius: 18px; color: #e9e9ec; font-size: 13px; line-height: 1.45; }
 .stats-panel p, .pressure-card p { margin: 0; }
 .stats-panel { display: grid; grid-template: auto 1fr 1fr / 1fr 1fr; gap: 9px; height: 100%; padding: 14px; background: #15171c; }
-.stats-panel > header { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-block-end: 2px; }
-.stats-panel h1 { margin: 0; font: 600 17px/1.35 var(--display); }
+.stats-panel > header { grid-column: 1 / -1; display: flex; align-items: start; justify-content: space-between; margin-block-end: 2px; }
+.stats-panel h1 { margin: 0; color: #3fdc85; font: 600 17px/1.35 var(--display); }
+.stats-panel h1[data-level="1"] { color: #ffcd32; }
+.stats-panel h1[data-level="2"] { color: #ff5f5f; }
 .stats-panel header p { color: #a3a5ad; font-size: 12.5px; }
 .stats-panel section { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 10px 12px; border-radius: 13px; background: #0c0d11; overflow: hidden; }
 .stats-panel h2 { margin: 0; color: #a3a5ad; font: 500 12.5px/1.45 var(--display); }
 .stats-panel strong { font: 600 27px/1.25 var(--display); font-variant-numeric: tabular-nums; }
+.stats-panel section[data-high] { background: linear-gradient(#5c1216, #3a0b0e); box-shadow: inset 0 0 0 1px #ff4d5299; }
+.stats-panel [data-high] h2 { color: #ffb3b3; }
+.stats-panel [data-high] strong { color: #ff7376; }
 .stats-panel .stats-speed { font-size: 16.5px; line-height: 1.35; white-space: nowrap; }
 .stats-speed[data-way="up"] { color: #ff8a3a; }
 .stats-speed[data-way="down"] { color: #93a2ff; }

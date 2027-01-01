@@ -1,10 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import type { Numbers, Pressure, Sample } from '../web/src/stats/stats.ts';
+import { isHigh, type Cause, type Numbers, type Pressure, type Sample } from '../web/src/stats/stats.ts';
 
 export type Reading = Numbers & { pressure: number; heat: number };
 type Biggest = { most: string; bytes?: number };
-export type Cause = 'memory' | 'cpu' | 'heat';
 
 const HISTORY_MS = 70_000;
 const CALM_SECONDS = 5;
@@ -25,21 +24,23 @@ export class PressureWatch {
   #told = false;
 
   /** `alert` is true once, and again only after a calm minute. */
-  judge({ cpu, ram, pressure, heat }: Reading, now: number): Pressure & { cause?: Cause; alert: boolean } {
+  judge({ cpu, ram, gpu, pressure, heat }: Reading, now: number): Pressure & { alert: boolean } {
     this.#busySince = cpu >= BUSY_CPU ? this.#busySince ?? now : undefined;
     const busyFor = this.#busySince === undefined ? 0 : now - this.#busySince;
-    const signs: { level: Pressure['level']; cause: Cause; reason: string }[] = [
-      { level: pressure >= 4 ? 2 : pressure >= 2 ? 1 : 0, cause: 'memory', reason: pressure >= 4 ? 'Memory is nearly full' : 'Memory is getting tight' },
-      { level: busyFor >= BUSY_HEAVY_MS ? 2 : busyFor >= BUSY_LIGHT_MS ? 1 : 0, cause: 'cpu', reason: busyFor >= BUSY_HEAVY_MS ? 'The CPU has been flat out for a minute' : 'The CPU is working hard' },
-      { level: heat >= 3 ? 2 : heat === 2 ? 1 : 0, cause: 'heat', reason: heat >= 3 ? 'The Mac is very hot' : 'The Mac is getting hot' },
+    const signs: Required<Pressure>[] = [
+      { level: pressure >= 4 ? 2 : pressure >= 2 || isHigh(ram) ? 1 : 0, cause: 'memory' },
+      { level: busyFor >= BUSY_HEAVY_MS ? 2 : isHigh(cpu) ? 1 : 0, cause: 'cpu' },
+      { level: heat >= 3 ? 2 : heat === 2 ? 1 : 0, cause: 'heat' },
+      { level: isHigh(gpu) ? 1 : 0, cause: 'gpu' },
     ];
     const worst = signs.reduce((a, b) => (b.level > a.level ? b : a));
-    this.#calmSince = worst.level === 0 ? this.#calmSince ?? now : undefined;
+    // A full but healthy memory is calm too, or the card would never come back on a Mac that keeps it full.
+    const calm = pressure < 2 && busyFor < BUSY_LIGHT_MS && heat < 2;
+    this.#calmSince = calm ? this.#calmSince ?? now : undefined;
     if (this.#calmSince !== undefined && now - this.#calmSince >= CALM_MS) this.#told = false;
     const alert = worst.level === 2 && !this.#told;
     if (alert) this.#told = true;
-    if (worst.level > 0) return { ...worst, alert };
-    return { level: 0, reason: ram < 80 && heat === 0 ? 'Plenty of memory free, the Mac is cool' : 'Everything runs smoothly', alert };
+    return worst.level > 0 ? { ...worst, alert } : { level: 0, alert };
   }
 }
 
@@ -62,7 +63,7 @@ export class MacStats {
   #averagedAt = 0;
   #answered: ((biggest: Biggest) => void) | undefined;
   history: Sample[] = [];
-  pressure: Pressure = { level: 0, reason: '' };
+  pressure: Pressure = { level: 0 };
 
   constructor(helper: string, listener: Listener) {
     this.#helper = helper;
@@ -106,8 +107,8 @@ export class MacStats {
     const at = Date.now();
     const { cpu, ram, gpu, up, down } = reading;
     const sample = { at, cpu, ram, gpu, up, down };
-    const { alert, cause, level, reason } = this.#watch.judge(reading, at);
-    this.pressure = { level, reason };
+    const { alert, ...pressure } = this.#watch.judge(reading, at);
+    this.pressure = pressure;
     this.history = [...this.history.filter((known) => at - known.at < HISTORY_MS), sample];
     this.#listener.sample(sample, this.pressure);
     this.#pending.push(sample);
@@ -117,17 +118,17 @@ export class MacStats {
       this.#pending = [];
       this.#averagedAt = at;
     }
-    if (alert && cause) void this.#explain(cause, reason, ram).then(this.#listener.alert);
+    if (alert && pressure.cause) void this.#explain(pressure.cause, ram).then(this.#listener.alert);
   }
 
-  async #explain(cause: Cause, reason: string, ram: number): Promise<string> {
-    if (cause === 'heat') return `${reason}, so macOS slows it down.`;
+  async #explain(cause: Cause, ram: number): Promise<string> {
+    if (cause === 'heat') return 'The Mac is very hot, so macOS slows it down.';
     const { promise, resolve } = Promise.withResolvers<Biggest | undefined>();
     this.#answered = resolve;
     this.#process?.stdin?.write(`${cause}\n`);
     setTimeout(resolve, 3000, undefined).unref();
     const biggest = await promise;
     const most = biggest && ` ${biggest.most} uses the most${biggest.bytes === undefined ? '' : `: ${(biggest.bytes / 1024 ** 3).toFixed(1)} GB`}.`;
-    return `${cause === 'memory' ? `Memory is ${Math.round(ram)}% full.` : `${reason}.`}${most ?? ''}`;
+    return `${cause === 'memory' ? `Memory is ${Math.round(ram)}% full.` : 'The CPU has been flat out for a minute.'}${most ?? ''}`;
   }
 }

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { APP_DIR } from '../scripts/build.mjs';
 import { PressureWatch } from '../shell/macStats.ts';
 import { calm, tone } from '../web/src/stats/menuBar.ts';
-import { speed } from '../web/src/stats/stats.ts';
+import { isHigh, speed, words } from '../web/src/stats/stats.ts';
 
 const CALM = { cpu: 8, ram: 62, gpu: 3, up: 0, down: 0, pressure: 1, heat: 0 };
 
@@ -31,22 +31,29 @@ test('the bars go from green over yellow to red', () => {
 test('the card comes once for full memory, and again only after a calm minute', () => {
   const watch = new PressureWatch();
   const at = (seconds, change = {}) => watch.judge({ ...CALM, ...change }, seconds * 1000);
-  assert.deepEqual(at(0), { level: 0, reason: 'Plenty of memory free, the Mac is cool', alert: false });
+  assert.deepEqual(at(0), { level: 0, alert: false });
   assert.equal(at(5, { pressure: 2 }).level, 1);
-  assert.deepEqual(at(10, { pressure: 4 }), { level: 2, cause: 'memory', reason: 'Memory is nearly full', alert: true });
+  assert.deepEqual(at(10, { pressure: 4 }), { level: 2, cause: 'memory', alert: true });
   assert.equal(at(15, { pressure: 4 }).alert, false);
   at(20);
   assert.equal(at(40, { pressure: 4 }).alert, false);
-  at(45);
-  at(105);
+  at(45, { ram: 92, gpu: 99 });
+  at(105, { ram: 92 });
   assert.equal(at(110, { pressure: 4 }).alert, true);
 });
 
 test('a flat out processor counts after a minute, and one pause starts the minute again', () => {
   const watch = new PressureWatch();
   const level = (seconds, cpu) => watch.judge({ ...CALM, cpu }, seconds * 1000).level;
-  assert.deepEqual([level(0, 99), level(20, 99), level(55, 99), level(60, 99)], [0, 1, 1, 2]);
-  assert.deepEqual([level(65, 40), level(70, 99), level(125, 99), level(130, 99)], [0, 0, 1, 2]);
+  assert.deepEqual([level(0, 99), level(20, 99), level(55, 99), level(60, 99)], [1, 1, 1, 2]);
+  assert.deepEqual([level(65, 40), level(70, 99), level(125, 99), level(130, 99)], [0, 1, 1, 2]);
+});
+
+test('a red tile never stands under a word that says all is fine', () => {
+  assert.deepEqual([85, 85.4, 85.5, 100].map(isHigh), [false, false, true, true]);
+  const say = (change) => words(new PressureWatch().judge({ ...CALM, ...change }, 0)).join(': ');
+  assert.deepEqual([{}, { ram: 86 }, { cpu: 86 }, { gpu: 86 }, { heat: 2 }, { gpu: 99, pressure: 4 }].map(say),
+    ['Chilling: Give me more.', 'Engines lit: Memory is climbing fast', 'Engines lit: The CPU is at full burn', 'Engines lit: The GPU is painting like crazy', 'Engines lit: The Mac feels the sun', 'Perfect storm!: Memory is flooding']);
 });
 
 test('the helper reads this Mac, names the biggest app, and ends with Joy', async () => {

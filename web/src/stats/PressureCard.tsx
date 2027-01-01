@@ -9,7 +9,7 @@ export function PressureCard(): ReactElement {
   useEffect(function show() { if (reason && card.current) window.joyStats?.ready(card.current.offsetHeight); }, [reason]);
   return (
     <main ref={card} className="pressure-card" role="alert">
-      <PressureEye level={2} />
+      <PressureEye />
       <div><h1>Your Mac is under heavy pressure</h1><p>{reason}</p></div>
       <footer>
         <button type="button" onClick={() => window.joyStats?.showGraphs()}>Show the graphs</button>
