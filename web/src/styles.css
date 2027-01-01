@@ -130,6 +130,12 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .update-ring[data-icon="rasengan"] { stroke: #5cb8ff; }
 .update-ring[data-failed] { stroke: var(--bad); }
 .update-ring circle:first-child { stroke: var(--grid); }
+/* Before the restart the ring turns faster and faster, and then it is gone. */
+.update-ring[data-ends] { transition: scale 0.35s, opacity 0.35s; animation: ring-starts 1.5s cubic-bezier(0.33, 0, 0.67, 0.33), ring-turns 0.19s 1.5s linear infinite; }
+.update-ring[data-ends] circle:first-child { stroke: none; }
+.update-ring[data-leaving] { scale: 0; opacity: 0; }
+@keyframes ring-starts { to { rotate: 1440deg; } }
+@keyframes ring-turns { to { rotate: 360deg; } }
 .reconnect { display: grid; place-items: center; color: var(--accent); width: 16px; height: 16px; }
 .reconnect::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1s infinite; }
 .brand-orb { position: relative; width: 36px; height: 36px; flex: none; }

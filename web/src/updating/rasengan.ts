@@ -57,8 +57,8 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     }
   }
 
-  // The ball breaks into sparks that fly past the edges of the window, in a blue light.
-  function drawBurst(radius: number, flown: number, thin: number): void {
+  // The ball breaks into sparks, in a blue light.
+  function drawBurst(radius: number, flown: number): void {
     const wide = Math.min(EMBLEM_HEIGHT / 2 - 7, radius * (1 + 0.9 * flown));
     c.fillStyle = radialLight(c, X, Y, wide * 0.75 * flown, wide,
       [[0, 'rgba(30, 110, 255, 0)'], [0.45, `rgba(40, 130, 255, ${0.55 * (1 - flown) ** 0.7})`], [1, 'rgba(20, 80, 220, 0)']]);
@@ -70,26 +70,25 @@ function prepare(canvas: HTMLCanvasElement): Draw {
       const tail = Math.max(radius * start * 0.6, head - length * (0.4 + out));
       const turned = angle + out * 0.5;
       c.strokeStyle = `rgba(${90 + 80 * bright}, ${175 + 50 * bright}, 255, ${bright * strength})`;
-      c.lineWidth = width * thin;
+      c.lineWidth = width;
       c.beginPath();
       c.moveTo(X + Math.cos(turned - 0.1) * tail, Y + Math.sin(turned - 0.1) * tail);
       c.lineTo(X + Math.cos(turned) * head, Y + Math.sin(turned) * head);
       c.stroke();
     }
     c.strokeStyle = `rgba(90, 180, 255, ${(1 - flown) * 0.9})`;
-    c.lineWidth = 3 * thin;
+    c.lineWidth = 3;
     circle(c, X, Y, radius * (1 + 1.4 * flown));
     c.stroke();
   }
 
-  // Over the whole window a white core would be a flash, so it cools to blue and stays small before the ball bursts.
+  // It cools to blue before the ball bursts.
   return function draw({ seconds, part, finish, leaving }) {
     const done = clamp(finish / 0.9);
     const cool = ease(leaving / 0.45);
     const flown = clamp((leaving - 0.46) / 0.54);
     const body = 1 - ease(flown / 0.75);
     const opened = ease(flown / 0.3);
-    const thin = 1 / (1 + 3 * leaving ** 3);
     const radius = (14 + 74 * ease(part) + 3 * Math.sin(seconds * 9) * part) * (1 - 0.12 * Math.sin(clamp(leaving / 0.42) * Math.PI));
     c.clearRect(0, 0, EMBLEM_WIDTH, EMBLEM_HEIGHT);
     c.globalCompositeOperation = 'lighter';
@@ -104,17 +103,14 @@ function prepare(canvas: HTMLCanvasElement): Draw {
     circle(c, X, Y, radius);
     c.fill();
     const left = (1 - flown) ** 1.3;
-    drawStrands(seconds, radius * (1 + 1.1 * flown), 1 + done * 2, (0.5 + radius / 90) * thin, mix([215, 244, 255, 0.42 * left], [120, 200, 255, 0.5 * left], cool));
-    c.fillStyle = radialLight(c, X, Y, 0, radius * 0.5 / (1 + 9 * leaving ** 2.6) * (1 + 2 * opened),
+    drawStrands(seconds, radius * (1 + 1.1 * flown), 1 + done * 2, 0.5 + radius / 90, mix([215, 244, 255, 0.42 * left], [120, 200, 255, 0.5 * left], cool));
+    c.fillStyle = radialLight(c, X, Y, 0, radius * 0.5 * (1 + 2 * opened),
       [[0, `rgba(255, 255, 255, ${(1 - 0.35 * cool) * (1 - opened)})`], [1, 'rgba(190, 235, 255, 0)']]);
     c.fillRect(X - radius, Y - radius, radius * 2, radius * 2);
-    if (flown > 0 && flown < 1) drawBurst(radius, flown, thin);
+    if (flown > 0 && flown < 1) drawBurst(radius, flown);
     shockwaves(c, X, Y, radius, '170, 225, 255', [done / 0.8, (done - 0.18) / 0.8]);
     c.globalCompositeOperation = 'source-over';
   };
 }
 
-export const rasengan: Emblem = {
-  prepare,
-  ending: { stay: 1.7, grow: 1.5, easing: 'cubic-bezier(0.45, 0, 0.8, 0.4)', steps: 1, view: (from, full, at) => (at ? { ...full, scale: full.scale * 2.6, opacity: 0 } : from) },
-};
+export const rasengan: Emblem = { prepare };

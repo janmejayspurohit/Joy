@@ -18,12 +18,12 @@ import { lostTerminals, readTerminalWorkspace, terminalStartupPlan, type SavedTe
 import { chosenScheme, terminalColors } from './terminalColors.ts';
 import { applyTheme, resolveTheme } from './themes.ts';
 import { useUpdateState } from './updates.ts';
+import { useRestart } from './updating/useRestart.ts';
 import type { News } from './updating/WhatsNew.tsx';
 import { afterDictation } from './voice/afterDictation.ts';
 import { useConditions } from './weather/WeatherBar.tsx';
 
 const TERMINAL_RESTORE_SETTLE_MS = 3000;
-const UpdateFinish = lazy(() => import('./updating/UpdateFinish.tsx').then(({ UpdateFinish }) => ({ default: UpdateFinish })));
 const WhatsNew = lazy(() => import('./updating/WhatsNew.tsx').then(({ WhatsNew }) => ({ default: WhatsNew })));
 const PreviewGallery = lazy(() => import('./preview/PreviewGallery.tsx').then(({ PreviewGallery }) => ({ default: PreviewGallery })));
 const PlanPanel = lazy(() => import('./plan/PlanPanel.tsx').then(({ PlanPanel }) => ({ default: PlanPanel })));
@@ -256,7 +256,9 @@ export function App(): ReactElement {
   useEffect(function markSeen() { if (unseenPreview) core.send({ t: 'preview.seen', id: lookingAt }); }, [unseenPreview, lookingAt]);
   const reading = Boolean(looking) || previewListOpen || Boolean(news?.open);
   // An answer that is being written comes first. The update waits for it.
-  const finishesUpdate = !reading && update?.asked && ['ready', 'installing'].includes(update.status);
+  const finishesUpdate = Boolean(!reading && update?.asked && ['ready', 'installing'].includes(update.status));
+  const leaving = useRestart(finishesUpdate, s?.icon);
+  const shownUpdate = update && { ...update, leaving };
   const free = workspaceReady && !reading && !showSettings && !finishesUpdate;
   useEffect(function showNewsOnce() {
     if (!free || !s || !version || s.seenVersion === version) return undefined;
@@ -296,7 +298,7 @@ export function App(): ReactElement {
         <Terminals ptys={snap.ptys} workspaceReady={workspaceReady} restoring={restoringWorkspace} isRestoringTerminal={isRestoringTerminal} listReady={snap.ptyListReady} listUnavailable={snap.ptyListUnavailable} typeface={typeface} colors={colors} cwd={cwd} graphs={Boolean(graphs)} />
         <Sidebar connected={snap.connected} conditions={conditions} showSky={Boolean(s?.sky)} light={!theme.dark}
           freshPreviews={snap.previews.filter(({ seen }) => !seen).length} answerOnItsWay={snap.previews.some(({ onItsWay }) => onItsWay)} openPreviews={() => setPreviewListOpen(true)}
-          settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} update={update} icon={s?.icon} />
+          settingsReady={Boolean(s) && snap.connected} openSettings={openSettings} update={shownUpdate} icon={s?.icon} />
         {visiblePlan && <Suspense fallback={null}>
           <PlanPanel key={visiblePlan.id} plan={visiblePlan} from={askingPane(visiblePlan) ?? 'this chat'} reviews={planReviews.current} mediaUrl={previewMediaUrl}
             onSubmit={async (fileIds, feedback) => {
@@ -305,8 +307,7 @@ export function App(): ReactElement {
             }} onClose={closePlan} />
         </Suspense>}
       </main>
-      {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} update={update} initialTab={settingsTab} showNews={() => version && setNews({ version, releases: unseenReleases(version, null), open: true })} onClose={() => setSettingsDialog(undefined)} />}
-      {finishesUpdate && s && <Suspense fallback={null}><UpdateFinish state={update} icon={s.icon} /></Suspense>}
+      {SettingsDialog && s && <SettingsDialog settings={s} theme={theme} update={shownUpdate} initialTab={settingsTab} showNews={() => version && setNews({ version, releases: unseenReleases(version, null), open: true })} onClose={() => setSettingsDialog(undefined)} />}
       {news && s && <Suspense fallback={null}><WhatsNew news={news} icon={s.icon} onOpen={() => setNews({ ...news, open: true })} onClose={() => setNews(undefined)} /></Suspense>}
       {visiblePreview && <Suspense fallback={null}>
         <PreviewGallery preview={visiblePreview} from={askingPane(visiblePreview)} mediaUrl={previewMediaUrl} initialDraft={previewDrafts.current.get(visiblePreview.id)}

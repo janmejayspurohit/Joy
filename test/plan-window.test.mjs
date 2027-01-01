@@ -105,13 +105,15 @@ scenario(async () => {
   const { page } = driver(webContents);
   await until(async () => (await terminals()).length === 1);
   await wait(500);
-  const drawn = (selector) => until(() => page("(() => { const c = document.querySelector('" + selector + "'); if (!c?.clientWidth) return false; const shown = c.width && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean); return [Boolean(shown), c.width / c.clientWidth / devicePixelRatio >= 1]; })()"));
+  const eye = () => page("(() => { const c = document.querySelector('.update-emblem'); return c?.clientWidth && { drawn: c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean), sharp: c.width / c.clientWidth / devicePixelRatio >= 1 }; })()");
   webContents.send('update-open');
-  result.settings = await drawn('.update-emblem');
+  result.settings = await until(eye);
   state = { ...state, status: 'ready', percent: 100 };
   webContents.send('update-state', state);
-  result.growing = await drawn('.update-finish-emblem');
+  result.gone = await until(async () => !(await eye()).drawn);
   result.restarts = await until(async () => installed);
+  webContents.send('update-state', { ...state, status: 'failed' });
+  result.backAfterFailure = await until(async () => (await eye()).drawn);
   services.stop({ keepTerminals: false });
   await wait(300);
 });
@@ -134,7 +136,7 @@ test('a plan opens beside its chat, takes comments, shows the next version in pl
   }, errors);
 });
 
-test('the picture of an update is drawn in Settings and while it grows over the window', { timeout: 40000 }, async (t) => {
+test('the picture of an update is drawn in Settings, and is gone before the restart', { timeout: 40000 }, async (t) => {
   const { result, errors } = await runInElectron(t, UPDATE);
-  assert.deepEqual(result, { settings: [true, true], growing: [true, true], restarts: true }, errors);
+  assert.deepEqual(result, { settings: { drawn: true, sharp: true }, gone: true, restarts: true, backAfterFailure: true }, errors);
 });

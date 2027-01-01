@@ -18,9 +18,10 @@ type Props = {
 
 // Only an update someone asked for shows here.
 function UpdateRing({ update, icon }: { update: UpdateState; icon?: AppIcon }): ReactElement | null {
-  const percent = update.status === 'failed' ? 100 : downloaded(update);
+  const ends = ['ready', 'installing'].includes(update.status);
+  const percent = update.status === 'failed' ? 100 : ends ? 38 : downloaded(update);
   if (percent === undefined) return null;
-  return <svg className="update-ring" viewBox="0 0 36 36" data-icon={icon} data-failed={update.status === 'failed' ? '' : undefined} aria-hidden="true">
+  return <svg className="update-ring" viewBox="0 0 36 36" data-icon={icon} data-failed={update.status === 'failed' ? '' : undefined} data-ends={ends ? '' : undefined} data-leaving={update.leaving ? '' : undefined} aria-hidden="true">
     <circle cx="18" cy="18" r="16.5" /><circle cx="18" cy="18" r="16.5" pathLength="100" strokeDasharray={`${percent} 100`} />
   </svg>;
 }
