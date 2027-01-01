@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import type { Release } from '../../../core/releases.ts';
 import type { AppIcon } from '../../../core/settings.ts';
 import { CloseButton } from '../preview/CloseButton.tsx';
@@ -38,24 +38,21 @@ function OpeningEmblem({ icon }: { icon: AppIcon }): ReactElement {
 
 function NewsCard({ news: { version, from, releases }, icon, onClose }: Omit<Props, 'onOpen'>): ReactElement {
   const dialog = useModal();
-  const done = useRef<HTMLButtonElement>(null);
-  // An opening dialog gives the keyboard to a list that scrolls before it gives it to a button.
-  useLayoutEffect(function readyForEnter() { done.current?.focus(); }, []);
   return (
     <dialog ref={dialog} className="whats-new" data-icon={icon} aria-labelledby="whats-new-title" closedby="any"
-      onCancel={(event) => { event.preventDefault(); onClose(); }}>
+      onCancel={(event) => { event.preventDefault(); onClose(); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); onClose(); } }}>
       <header>
         <OpeningEmblem icon={icon} />
         <h2 id="whats-new-title">Joy {version}</h2>
         {from && <p>Updated from {from}</p>}
       </header>
+      <h3>What’s new</h3>
       <div className="whats-new-list">
         {releases.map((release) => <section key={release.version}>
-          {releases.length > 1 && <h3>{release.version}</h3>}
+          {releases.length > 1 && <h4>{release.version}</h4>}
           {release.notes.map(({ title, text }) => <article key={title}><b>{title}</b><p>{text}</p></article>)}
         </section>)}
       </div>
-      <footer><span>Read it again in Settings → Updates</span><button ref={done} type="button" onClick={onClose}>Done</button></footer>
       <CloseButton onClick={onClose} />
     </dialog>
   );

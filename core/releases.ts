@@ -3,6 +3,9 @@ export type Release = { version: string; notes: Note[] };
 
 /** What is new in each version, newest first. Joy shows it after an update, and GitHub shows it with the release. */
 export const RELEASES: Release[] = [
+  { version: '0.2.27', notes: [
+    { title: 'What’s new keeps its size', text: 'This card no longer grows with the number of notes. The list scrolls inside it.' },
+  ] },
   { version: '0.2.26', notes: [
     { title: 'Easy on the battery', text: 'Joy keeps the Mac awake while a terminal prints, and lets go 10 minutes after the last output on battery, or 30 minutes plugged in. Out of sight, it also stops looking up the weather and saving the layout.' },
     { title: 'Closed means closed', text: 'When you close Joy, programs that were started inside it and would keep running are ended within a few seconds, so its dot leaves the Dock.' },
