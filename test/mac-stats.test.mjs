@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { test } from 'node:test';
-import { APP_DIR, buildApp } from '../scripts/build.mjs';
+import { APP_DIR } from '../scripts/build.mjs';
 import { PressureWatch } from '../shell/macStats.ts';
 import { calm, tone } from '../web/src/stats/menuBar.ts';
 import { speed } from '../web/src/stats/stats.ts';
@@ -50,7 +50,6 @@ test('a flat out processor counts after a minute, and one pause starts the minut
 });
 
 test('the helper reads this Mac, names the biggest app, and ends with Joy', async () => {
-  await buildApp({ web: false });
   const helper = spawn(join(APP_DIR, 'bin', 'joy-stats'), { stdio: ['pipe', 'pipe', 'inherit'] });
   const lines = createInterface({ input: helper.stdout })[Symbol.asyncIterator]();
   const next = async () => JSON.parse((await lines.next()).value);

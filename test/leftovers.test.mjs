@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { APP_DIR, buildApp } from '../scripts/build.mjs';
+import { APP_DIR } from '../scripts/build.mjs';
 
 const runs = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const until = async (done) => { for (let i = 0; i < 200 && !done(); i += 1) await new Promise((resolve) => { setTimeout(resolve, 50); }); };
@@ -22,7 +22,6 @@ sleep 0.5
 `;
 
 test('everything started inside an app ends with it, and nothing of an app Joy was started from', async (t) => {
-  await buildApp({ web: false });
   const helper = join(APP_DIR, 'bin', 'joy-end');
   const folder = mkdtempSync(join(tmpdir(), 'joy-leftovers-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));

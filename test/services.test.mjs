@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import installedElectron from 'electron';
 import { SettingsStore } from '../core/settings.ts';
-import { APP_DIR, buildApp, buildServices } from '../scripts/build.mjs';
+import { APP_DIR } from '../scripts/build.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 
@@ -638,7 +638,6 @@ test('Core and the terminals survive the restarts they should, and a quit ends e
   writeFileSync(join(web, 'index.html'), 'the page');
   writeFileSync(join(tmpdir(), 'secret.txt'), 'secret');
   t.after(() => rmSync(join(tmpdir(), 'secret.txt'), { force: true }));
-  await buildServices();
   const { result } = await runInElectron(t, RESTARTS, { WEB: web });
   assert.deepEqual(result, {
     page: 'the page', outside: [404, 404], hello: 'hello', afterCoreRestart: 'hello',
@@ -647,7 +646,6 @@ test('Core and the terminals survive the restarts they should, and a quit ends e
 });
 
 test('the built window paints the numbers for the menu bar, a full-screen program is whole again after a reload, dictation survives a third space, and ⌃⌥Space starts and stops it', { timeout: 40000 }, async (t) => {
-  await buildApp();
   const program = join(mkdtempSync(join(tmpdir(), 'joy-program-')), 'program.mjs');
   t.after(() => rmSync(dirname(program), { recursive: true, force: true }));
   writeFileSync(program, FULL_SCREEN_PROGRAM);
@@ -665,13 +663,11 @@ function chatFolder(t) {
 }
 
 test('an error lies over the terminal without moving it, and leaves', { timeout: 40000 }, async (t) => {
-  await buildApp();
   const { result, errors } = await runInElectron(t, ERROR);
   assert.deepEqual(result, { message: ['The terminal request is too large or the terminal is busy.'], terminalStays: true, leaves: true }, errors);
 });
 
 test('previews from two panes stay with their chats, and every answer reaches the chat that asked', { timeout: 40000 }, async (t) => {
-  await buildApp();
   const { folder, env } = chatFolder(t);
   for (const name of ['left-1', 'left-2', 'right-1', 'right-2']) writeFileSync(join(folder, `${name}.svg`), '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" />');
   const { result, errors } = await runInElectron(t, PREVIEWS, env);
@@ -687,7 +683,6 @@ test('previews from two panes stay with their chats, and every answer reaches th
 });
 
 test('a plan opens beside its chat, takes comments, shows the next version in place and is approved', { timeout: 40000 }, async (t) => {
-  await buildApp();
   const { folder, env } = chatFolder(t);
   writeFileSync(join(folder, 'plan.md'), '# Second listener\n\n1. Record 20 sentences\n2. Try **three** listeners\n\nThen pick the best one.\n');
   const { result, errors } = await runInElectron(t, PLAN, env);
@@ -705,13 +700,11 @@ test('a plan opens beside its chat, takes comments, shows the next version in pl
 });
 
 test('the picture of an update is drawn in Settings and while it grows over the window', { timeout: 40000 }, async (t) => {
-  await buildApp();
   const { result, errors } = await runInElectron(t, UPDATE);
   assert.deepEqual(result, { settings: [true, true], growing: [true, true], restarts: true }, errors);
 });
 
 test('comments pinned on a preview reach the chat with their place and a picture, and can be changed later', { timeout: 40000 }, async (t) => {
-  await buildApp();
   const { folder, env } = chatFolder(t);
   writeFileSync(join(folder, 'page.html'), '<!doctype html><style>body > * { position: absolute; left: 20px; margin: 0; width: 200px; height: 40px }</style>'
     + '<p style="top: 100px">Qwen is the listener</p><button style="top: 200px" onclick="this.textContent = \'Pressed\'">Press</button><p style="top: 3000px">The end</p>');
@@ -766,7 +759,6 @@ function savedRecording(dir) {
 }
 
 test('⌃⌥Space off screen records to the Desktop or the chosen folder, and doing it again saves it', { timeout: 40000 }, async (t) => {
-  await buildApp();
   const recordingsFolder = mkdtempSync(join(tmpdir(), 'joy-chosen-'));
   t.after(() => rmSync(recordingsFolder, { recursive: true, force: true }));
   const [{ home }, , unheard] = await Promise.all([recordOffScreen(t), recordOffScreen(t, { settings: { recordingsFolder } }), recordOffScreen(t, { ear: SLOW_EAR, note: 'Nothing recorded' })]);

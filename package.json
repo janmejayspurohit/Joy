@@ -13,6 +13,7 @@
     "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && install-electron",
     "update": "npm test && JOY_SIGN_ID=\"Joy Signing\" npm run package && dist/Joy.app/Contents/Resources/app/bin/joy restart window",
     "release": "node scripts/release.mjs",
+    "pretest": "npm run build",
     "test": "node --test --test-timeout=20000 --test-force-exit \"test/**/*.test.mjs\""
   },
   "dependencies": {
