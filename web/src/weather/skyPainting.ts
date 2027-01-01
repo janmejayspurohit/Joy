@@ -187,7 +187,7 @@ function drawStars(context: Picture, width: number, height: number, seconds: num
 function drawClouds(context: Picture, width: number, height: number, seconds: number, color: Color, alpha: number): void {
   context.fillStyle = css(color, alpha);
   CLOUDS.forEach(({ x: across, size, pace }, index) => {
-    const x = wrap(across * (width + 50) + seconds * (0.8 + pace * 1.2), width + 50) - 25;
+    const x = wrap(across * (width + 50) + seconds * (4 + pace * 4), width + 50) - 25;
     const y = (0.13 + index * 0.17) * height;
     context.beginPath();
     context.ellipse(x, y, 10.5 + size * 8.4, 4, 0, 0, FULL_CIRCLE);
