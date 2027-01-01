@@ -173,7 +173,7 @@ export function useDictation(setText: (text: string) => void): Dictation {
     if (current.stopping) return;
     current.stopping = true;
     setPhase('stopping');
-    setStatus('Finishing dictation…');
+    setStatus(current.terminal ? 'Finishing dictation…' : '');
     window.joyEar?.stop(current.id);
   }, [setText]);
   const start = useCallback(function start(draft: string, terminal?: TerminalDictationTarget): void {
@@ -189,7 +189,8 @@ export function useDictation(setText: (text: string) => void): Dictation {
       if (session.current === current) stop();
     });
     setError(undefined);
-    setStatus('Starting the microphone…');
+    // In a text box, a line that comes and goes would make the box jump.
+    setStatus(terminal ? 'Starting the microphone…' : '');
     setPhase('listening');
     ear.start(id);
   }, [stop]);
