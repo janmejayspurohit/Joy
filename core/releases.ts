@@ -8,7 +8,7 @@ export const RELEASES: Release[] = [
     { title: 'Joy opens with the Mac', text: 'Switch it on in Settings, Appearance, App, and Joy opens by itself after you log in.' },
     { title: 'Colors instead of bars', text: 'In the menu bar, the words CPU, RAM and GPU go from green over yellow and orange to red. Solid arrows show the network.' },
     { title: 'Your words stay readable', text: 'While you speak, the dark background and the sound bars stay when the menu bar numbers or another app come to the front.' },
-    { title: 'Comment boxes hold still', text: 'The line “Starting the microphone…” is gone, so the box no longer jumps when you start to speak.' },
+    { title: 'Comment boxes hold still', text: 'The line “Starting the microphone…” is gone, so the box no longer jumps when you start to speak. Long text wraps beside the buttons and no longer runs behind them.' },
     { title: 'What’s new keeps its size', text: 'This card no longer grows with the number of notes. The list scrolls inside it.' },
   ] },
   { version: '0.2.26', notes: [

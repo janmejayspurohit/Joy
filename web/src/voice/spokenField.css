@@ -1,2 +1,4 @@
-.spoken-field { --box: var(--surface); --line: 20px; --lines: 7; --button: 25px; min-inline-size: 0; font-size: 13px; }
+.spoken-field { --box: var(--surface); --line: 20px; --lines: 7; --above: 1px; --below: 1px; --button: 22px; min-inline-size: 0; font-size: 13px; }
+/* No higher than the buttons beside them. */
+.spoken-field .composer-actions > .mic-waveform { zoom: 0.72; }
 .spoken-field > [role="status"] { display: block; color: var(--ink-2); font-size: 12px; }

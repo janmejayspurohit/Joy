@@ -1,10 +1,12 @@
-/* Each box sets its own --box (background), --line (line height), --lines (before it scrolls) and --button (size). */
+/* Each box sets its own --box (background), --line (line height), --lines (before it scrolls), --above and --below (space around the text) and --button (size). */
 :is(.composer, .spoken-field, .comment-card) { --speaking: 0 0 0 1px var(--accent), 0 0 26px 3px color-mix(in srgb, var(--accent) 55%, transparent); }
-.composer-body { max-block-size: calc(5px + var(--lines) * var(--line)); overflow-y: auto; line-height: var(--line); scrollbar-width: none; }
+.composer-body { max-block-size: calc(var(--above) + var(--lines) * var(--line) + var(--below)); padding-block-end: var(--below); overflow-y: auto; overflow-anchor: none; line-height: var(--line); scrollbar-width: none; }
 /* Covers the last sliver of a line that has scrolled away. */
-.composer-body::before { content: ''; position: sticky; z-index: 1; inset-block-start: 0; display: block; block-size: 5px; background: var(--box); }
-/* Beside the first line only: the margins let the second line use the full width. */
-.composer-actions { float: right; position: sticky; z-index: 1; inset-block-start: 0; display: flex; align-items: center; gap: 6px; block-size: var(--button); margin: -5px 0 -5px 10px; background: var(--box); }
+.composer-body::before { content: ''; position: sticky; z-index: 1; inset-block-start: 0; display: block; block-size: var(--above); background: var(--box); }
+/* As high as the text that has scrolled away. */
+.composer-spacer { float: right; }
+/* Beside the top line only: the margins let the next line use the full width. */
+.composer-actions { float: right; clear: right; position: sticky; z-index: 1; inset-block-start: 0; display: flex; align-items: center; gap: 6px; block-size: var(--button); margin: calc(-1 * var(--above)) 0 -5px 10px; background: var(--box); }
 .composer-actions::before { content: ''; position: absolute; inset-block: 0; inset-inline-end: 100%; inline-size: 10px; background: linear-gradient(to left, var(--box), transparent); }
 .composer-actions > button:not(.tiny) { inline-size: var(--button); min-block-size: var(--button); padding: 0; }
 .composer-actions .i { inline-size: calc(var(--button) * 0.52); block-size: calc(var(--button) * 0.52); }

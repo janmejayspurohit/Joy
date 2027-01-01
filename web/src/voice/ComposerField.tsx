@@ -22,6 +22,17 @@ function placeCaret(field: HTMLElement, offset: number): void {
   window.getSelection()?.collapse(...textPlace(field, offset));
 }
 
+const MAX_PASSES = 5;
+
+// The buttons keep their place in the text at the line that is on top now, so that line always wraps beside them.
+function wrapBesideButtons(body: HTMLElement, spacer: HTMLElement, field: HTMLElement): void {
+  const line = parseFloat(getComputedStyle(body).lineHeight);
+  const above = Math.round(body.scrollTop / line) * line;
+  spacer.style.blockSize = `${above}px`;
+  // The new wrapping can need one line less. Without this, the box would scroll back and wrap again.
+  field.style.minBlockSize = above ? `${above + Math.floor(body.clientHeight / line) * line}px` : '';
+}
+
 type Props = {
   field: RefObject<HTMLDivElement | null>;
   value: string;
@@ -40,6 +51,7 @@ type Props = {
 // The box for every text that can be spoken. A textarea cannot wrap its text around the buttons, so this is an editable block.
 export function ComposerField({ field, value, onChange, onKeyDown, readOnly, placeholder, describedBy, id, label, maxLength, children }: Props): ReactElement {
   const body = useRef<HTMLDivElement>(null);
+  const spacer = useRef<HTMLDivElement>(null);
   const caret = useRef<number>(undefined);
 
   useLayoutEffect(function showValue() {
@@ -48,9 +60,33 @@ export function ComposerField({ field, value, onChange, onKeyDown, readOnly, pla
     node.textContent = value;
     caret.current = undefined;
     if (document.activeElement === node) placeCaret(node, value.length);
-    // Spoken words arrive at the end.
-    body.current?.scrollTo({ top: body.current.scrollHeight });
   }, [field, value]);
+
+  function wrap(): void {
+    if (body.current && spacer.current && field.current) wrapBesideButtons(body.current, spacer.current, field.current);
+  }
+
+  // Dictation changes the width of the buttons, and its words arrive at the end.
+  useLayoutEffect(function followText() {
+    const box = body.current;
+    const node = field.current;
+    if (!box || !node) return;
+    node.style.minBlockSize = '';
+    if (caretRange(node).end < value.length) { wrap(); return; }
+    // Each new wrapping can add a line below.
+    for (let pass = 0; pass < MAX_PASSES; pass += 1) {
+      box.scrollTop = box.scrollHeight;
+      wrap();
+      if (box.scrollTop + box.clientHeight >= box.scrollHeight - 1) return;
+    }
+  }, [field, readOnly, value]);
+
+  // Never rests on half a line.
+  function settle(): void {
+    const box = body.current;
+    const above = spacer.current?.offsetHeight ?? 0;
+    if (box && Math.abs(box.scrollTop - above) > 1) box.scrollTo({ top: above, behavior: 'smooth' });
+  }
 
   function readInput(node: HTMLDivElement): void {
     const draft = readDraft(node);
@@ -66,7 +102,8 @@ export function ComposerField({ field, value, onChange, onKeyDown, readOnly, pla
   }
 
   return (
-    <div ref={body} className="composer-body">
+    <div ref={body} className="composer-body" onScroll={wrap} onScrollEnd={settle}>
+      <div ref={spacer} className="composer-spacer" />
       <div className="composer-actions">{children}</div>
       <div className="composer-slot" data-empty={!value}>
         {!value && <span className="composer-placeholder" aria-hidden="true">{placeholder}</span>}

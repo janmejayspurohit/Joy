@@ -1,4 +1,4 @@
-.composer { --box: var(--surface); --line: 24px; --lines: round(down, min(8, 25vh / 24px), 1); --button: 30px; display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; padding: 9px 9px 11px 17px; border-radius: 22px; background: var(--box); border: 1px solid var(--grid); box-shadow: var(--glow); transition: border-color 0.2s, box-shadow 0.2s; }
+.composer { --box: var(--surface); --line: 24px; --lines: round(down, min(8, 25vh / 24px), 1); --above: 5px; --below: 0px; --button: 30px; display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; padding: 9px 9px 11px 17px; border-radius: 22px; background: var(--box); border: 1px solid var(--grid); box-shadow: var(--glow); transition: border-color 0.2s, box-shadow 0.2s; }
 .composer:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--grid)); box-shadow: var(--glow), 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }
 .composer.listening { border-color: var(--accent); box-shadow: var(--speaking); }
 .composer .composer-field { min-block-size: clamp(2.375rem, 8vh, 4.5rem); }
